@@ -92,6 +92,7 @@
         loaded: Boolean(viewer?.loaded),
         loading: Boolean(viewer?.loading || viewer?.readyPromise),
         pdfTransport: viewer?.useFullFileTransport ? 'full-file' : 'range',
+        loadRetryCount: Number(viewer?.loadRetryCount) || 0,
         currentPage: viewer ? getCurrentDisplayPage(tab) : null,
         retainedPages: Number(viewer?.app?.pdfViewer?._buffer?.size) || null,
       });
@@ -399,7 +400,7 @@
     return document.getElementById('viewerFrame');
   }
 
-  function buildViewerSrc(book, displayPage, scaleValue, useFullFileTransport = false) {
+  function buildViewerSrc(book, displayPage, scaleValue, useFullFileTransport = false, retryCount = 0) {
     const pdfPage = toPdfPage(book, displayPage);
     const zoom = isMobileViewerMode()
       ? 'page-width'
@@ -408,8 +409,9 @@
     // The viewer.html file lives in libs/pdfjs/web/, so this path resolves from there.
     const filePath = `../../../${book.file}`;
     const fullFileTransport = useFullFileTransport ? '&disableRange=true' : '';
+    const retryMarker = retryCount ? `&gmRetry=${retryCount}` : '';
 
-    return `libs/pdfjs/web/viewer.html?v=6.5.438-ios-cache-transport-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}#page=${pdfPage}${
+    return `libs/pdfjs/web/viewer.html?v=6.5.438-ios-cache-retry-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}${retryMarker}#page=${pdfPage}${
       zoom ? `&zoom=${encodeURIComponent(zoom)}` : ''
     }`;
   }
@@ -456,6 +458,8 @@
       rangeFallbackAttempted: false,
       useFullFileTransport: false,
       cacheTransportResolved: false,
+      loadRetryAttempted: false,
+      loadRetryCount: 0,
       ignoreScaleEvents: true,
       programmaticDisplayPage: null,
       programmaticPdfPage: null,
@@ -800,18 +804,23 @@
         error: diagnosticError(event?.error || event?.message || event),
       });
 
-      // A malformed initial HTTP byte range can make PDF.js reject the book
-      // even though a complete cached copy opens correctly. Retry that one
-      // viewer with a full-file request; the service worker will cache the
-      // successful 200 response for later opens.
       const viewer = viewerState.viewers.get(tab);
-      if (!/Bad end offset/i.test(reason) || !viewer || viewer.rangeFallbackAttempted || viewer.useFullFileTransport) return;
+      if (!viewer || viewer.loadRetryAttempted) return;
 
-      viewer.rangeFallbackAttempted = true;
-      viewer.useFullFileTransport = true;
-      recordPdfDiagnostic('viewer-retry-full-file-after-range-error', {
+      const badRange = /Bad end offset/i.test(reason);
+      const safariFetchFailure = isIosMobileViewerMode() && /Load failed/i.test(reason);
+      if (!badRange && !safariFetchFailure) return;
+      if (badRange && viewer.useFullFileTransport) return;
+
+      viewer.loadRetryAttempted = true;
+      viewer.loadRetryCount += 1;
+      if (badRange || safariFetchFailure) viewer.useFullFileTransport = true;
+      viewer.rangeFallbackAttempted = viewer.rangeFallbackAttempted || badRange;
+      recordPdfDiagnostic('viewer-retry-after-pdf-load-error', {
         tab,
         file: book.file,
+        retry: viewer.loadRetryCount,
+        pdfTransport: viewer.useFullFileTransport ? 'full-file' : 'range',
         reason: reason.slice(0, 300),
       });
 
@@ -1008,7 +1017,7 @@
 
         const scaleValue = resolveScaleValue(tab);
         const displayPage = getDisplayPage(tab);
-        const src = buildViewerSrc(viewer.book, displayPage, scaleValue, viewer.useFullFileTransport);
+        const src = buildViewerSrc(viewer.book, displayPage, scaleValue, viewer.useFullFileTransport, viewer.loadRetryCount);
 
         if (!viewer.iframe.src || viewer.iframe.src !== src) {
           viewer.iframe.src = src;
@@ -1028,6 +1037,7 @@
             pages: Number(app?.pdfDocument?.numPages) || null,
             pdfjsVersion: String(viewer.iframe.contentWindow?.pdfjsLib?.version || ''),
             pdfTransport: viewer.useFullFileTransport ? 'full-file' : 'range',
+            loadRetryCount: viewer.loadRetryCount,
           });
           if (viewer.pendingDisplayPage !== null && viewer.pendingDisplayPage !== undefined) {
             const pendingPage = Number(viewer.pendingDisplayPage) || getDisplayPage(tab);
