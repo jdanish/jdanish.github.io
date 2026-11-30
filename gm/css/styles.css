@@ -5309,6 +5309,14 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   background: var(--accent) !important;
   border-color: var(--accent-strong) !important;
 }
+.workspace-tab-icon {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.savage-worlds-tab-icon { border-radius: 50%; }
 .tools-tab-group {
   display: flex;
   align-items: stretch;

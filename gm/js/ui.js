@@ -597,8 +597,8 @@
   }
 
   const SIDEBAR_TAB_META = {
-    rules: { label: 'Rules', icon: '📚' },
-    current: { label: 'Current', icon: '🎲' },
+    rules: { label: 'Rules', icon: '' },
+    current: { label: 'Current', icon: '📅' },
     search: { label: 'Search', icon: '🔍' },
   };
 
@@ -2472,7 +2472,11 @@
       button.className = 'sidebar-tab-button';
       button.dataset.sidebarTab = tab;
       button.setAttribute('aria-pressed', String(tab === getSidebarTab()));
-      button.textContent = `${meta.icon} ${meta.label}`;
+      if (tab === 'rules') {
+        button.innerHTML = '<img class="workspace-tab-icon savage-worlds-tab-icon" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true"><span>Rules</span>';
+      } else {
+        button.textContent = `${meta.icon} ${meta.label}`;
+      }
       button.classList.toggle('active', tab === getSidebarTab());
       button.addEventListener('click', () => setSidebarTab(tab));
       dom.sidebarTabsEl.appendChild(button);
@@ -2483,7 +2487,7 @@
         indexButton.className = 'sidebar-tab-button sidebar-data-button icon-button';
         indexButton.setAttribute('aria-label', 'Open Reference Index');
         indexButton.title = 'Open Reference Index';
-        indexButton.textContent = 'Index';
+        indexButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="6" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="18" r="1.4" fill="currentColor"/><path d="M9 6h10M9 12h10M9 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
         indexButton.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
         dom.sidebarTabsEl.appendChild(indexButton);
 
