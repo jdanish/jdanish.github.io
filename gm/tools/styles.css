@@ -481,3 +481,4 @@ html[data-theme="light"] .combatant-portrait.is-monster{background:#f5f0fa;borde
 .extra-count-control input{width:48px;padding:7px 4px;text-align:center}
 html[data-theme="light"] .add-form select,html[data-theme="light"] .extra-count-control,html[data-theme="light"] .extra-count-control input{background:#fff;color:#1f2937;border-color:#cbd5e1}
 @media(max-width:520px){.add-form{flex-wrap:wrap}.add-form>input{flex:1 1 100%}.add-form select{flex:1 1 120px;min-height:40px}.extra-count-control{flex:1 1 110px;justify-content:center}.add-form .button-add,.add-form .import-open-button{flex:1;min-height:40px}}
+html.popout .sound-toggle span{display:none}

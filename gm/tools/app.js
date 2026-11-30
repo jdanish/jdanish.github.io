@@ -161,7 +161,8 @@
   function syncSoundToggle() {
     const button = $('#soundToggle');
     if (!button) return;
-    button.innerHTML = `${soundEnabled ? '🔊' : '🔇'} <span>Sound ${soundEnabled ? 'on' : 'off'}</span>`;
+    const icon = soundEnabled ? '🔊' : '🔇';
+    button.innerHTML = IS_POPOUT ? icon : `${icon} <span>Sound ${soundEnabled ? 'on' : 'off'}</span>`;
     button.title = `Turn sounds ${soundEnabled ? 'off' : 'on'}`;
     button.setAttribute('aria-pressed', String(soundEnabled));
     button.setAttribute('aria-label', button.title);
