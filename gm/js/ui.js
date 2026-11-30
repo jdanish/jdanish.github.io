@@ -597,9 +597,16 @@
   }
 
   const SIDEBAR_TAB_META = {
-    rules: { label: 'Rules', icon: '' },
-    current: { label: 'Current', icon: '📅' },
-    search: { label: 'Search', icon: '🔍' },
+    rules: { label: 'Rules', icon: 'brand' },
+    current: { label: 'Current', icon: 'calendar' },
+    search: { label: 'Search', icon: 'search' },
+  };
+
+  const NAV_ICON_SVG = {
+    calendar: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    search: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    list: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><path d="M9 6h10M9 12h10M9 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    book: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   };
 
   const SIDEBAR_TABS = ['rules', 'current', 'search'];
@@ -2472,10 +2479,18 @@
       button.className = 'sidebar-tab-button';
       button.dataset.sidebarTab = tab;
       button.setAttribute('aria-pressed', String(tab === getSidebarTab()));
-      if (tab === 'rules') {
-        button.innerHTML = '<img class="workspace-tab-icon savage-worlds-tab-icon" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true"><span>Rules</span>';
+      if (meta.icon === 'brand') {
+        button.innerHTML = '<img class="nav-icon nav-icon-brand" width="22" height="22" referrerpolicy="no-referrer" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true"><span>Rules</span>';
+        const brandIcon = button.querySelector('.nav-icon-brand');
+        brandIcon?.addEventListener('error', () => {
+          const fallback = document.createElement('span');
+          fallback.className = 'nav-icon-fallback';
+          fallback.setAttribute('aria-hidden', 'true');
+          fallback.innerHTML = NAV_ICON_SVG.book;
+          brandIcon.replaceWith(fallback);
+        }, { once: true });
       } else {
-        button.textContent = `${meta.icon} ${meta.label}`;
+        button.innerHTML = `${NAV_ICON_SVG[meta.icon] || ''}<span>${meta.label}</span>`;
       }
       button.classList.toggle('active', tab === getSidebarTab());
       button.addEventListener('click', () => setSidebarTab(tab));
@@ -2487,7 +2502,7 @@
         indexButton.className = 'sidebar-tab-button sidebar-data-button icon-button';
         indexButton.setAttribute('aria-label', 'Open Reference Index');
         indexButton.title = 'Open Reference Index';
-        indexButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="6" r="1.4" fill="currentColor"/><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="5" cy="18" r="1.4" fill="currentColor"/><path d="M9 6h10M9 12h10M9 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        indexButton.innerHTML = NAV_ICON_SVG.list;
         indexButton.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
         dom.sidebarTabsEl.appendChild(indexButton);
 
