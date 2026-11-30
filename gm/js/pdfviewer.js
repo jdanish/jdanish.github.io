@@ -388,7 +388,7 @@
     return document.getElementById('viewerFrame');
   }
 
-  function buildViewerSrc(book, displayPage, scaleValue) {
+  function buildViewerSrc(book, displayPage, scaleValue, useFullFileTransport = false) {
     const pdfPage = toPdfPage(book, displayPage);
     const zoom = isMobileViewerMode()
       ? 'page-width'
@@ -396,8 +396,11 @@
 
     // The viewer.html file lives in libs/pdfjs/web/, so this path resolves from there.
     const filePath = `../../../${book.file}`;
+    const fullFileTransport = useFullFileTransport
+      ? '&disableRange=true&disableStream=true&disableAutoFetch=true'
+      : '';
 
-    return `libs/pdfjs/web/viewer.html?v=6.5.438-ios-memory-release-20261127&file=${encodeURIComponent(filePath)}#page=${pdfPage}${
+    return `libs/pdfjs/web/viewer.html?v=6.5.438-range-retry-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}#page=${pdfPage}${
       zoom ? `&zoom=${encodeURIComponent(zoom)}` : ''
     }`;
   }
@@ -441,6 +444,8 @@
       readyPromise: null,
       loaded: false,
       loading: false,
+      rangeFallbackAttempted: false,
+      useFullFileTransport: false,
       ignoreScaleEvents: true,
       programmaticDisplayPage: null,
       programmaticPdfPage: null,
@@ -777,11 +782,48 @@
       if (viewer) viewer.lastRenderedAt = renderedAt;
       if (event?.error) recordPdfDiagnostic('page-render-error', { tab, file: book.file, page: event.pageNumber, error: diagnosticError(event.error) });
     };
-    const onDocumentError = (event) => recordPdfDiagnostic('pdf-document-error', {
-      tab,
-      file: book.file,
-      error: diagnosticError(event?.error || event?.message || event),
-    });
+    const onDocumentError = (event) => {
+      const reason = String(event?.reason || event?.error?.message || event?.message || '');
+      recordPdfDiagnostic('pdf-document-error', {
+        tab,
+        file: book.file,
+        error: diagnosticError(event?.error || event?.message || event),
+      });
+
+      // A malformed initial HTTP byte range can make PDF.js reject the book
+      // even though a complete cached copy opens correctly. Retry that one
+      // viewer with a full-file request; the service worker will cache the
+      // successful 200 response for later opens.
+      const viewer = viewerState.viewers.get(tab);
+      if (!/Bad end offset/i.test(reason) || !viewer || viewer.rangeFallbackAttempted) return;
+
+      viewer.rangeFallbackAttempted = true;
+      viewer.useFullFileTransport = true;
+      recordPdfDiagnostic('viewer-retry-full-file-after-range-error', {
+        tab,
+        file: book.file,
+        reason: reason.slice(0, 300),
+      });
+
+      const currentReadyPromise = viewer.readyPromise;
+      window.setTimeout(async () => {
+        try {
+          if (currentReadyPromise) await currentReadyPromise.catch(() => {});
+          if (viewer.disposing || viewerState.viewers.get(tab) !== viewer) return;
+
+          viewer.app = null;
+          viewer.loaded = false;
+          viewer.readyPromise = null;
+          await ensureViewerLoaded(tab);
+        } catch (error) {
+          recordPdfDiagnostic('viewer-full-file-retry-error', {
+            tab,
+            file: book.file,
+            error: diagnosticError(error),
+          });
+        }
+      }, 0);
+    };
     bus.on('pagerendered', onPageRendered);
     bus.on('documenterror', onDocumentError);
     diagnosticHandlers.push(['pagerendered', onPageRendered], ['documenterror', onDocumentError]);
@@ -943,7 +985,7 @@
       try {
         const scaleValue = resolveScaleValue(tab);
         const displayPage = getDisplayPage(tab);
-        const src = buildViewerSrc(viewer.book, displayPage, scaleValue);
+        const src = buildViewerSrc(viewer.book, displayPage, scaleValue, viewer.useFullFileTransport);
 
         if (!viewer.iframe.src || viewer.iframe.src !== src) {
           viewer.iframe.src = src;

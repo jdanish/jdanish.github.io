@@ -478,12 +478,10 @@
         }
         return pages;
       } finally {
-        // Release the PDF.js worker and buffers after extracting this book's
-        // text; indexing runs sequentially and should not retain PDF documents.
         try {
           await (doc ? doc.destroy() : loadingTask.destroy());
         } catch {
-          // Preserve the original indexing error if PDF.js was already torn down.
+          // Keep a PDF.js teardown failure from masking an indexing error.
         }
       }
     };
@@ -495,10 +493,7 @@
       const errorText = [err?.message, err?.details, err?.stack].filter(Boolean).join(' ');
       if (!/Bad end offset/i.test(errorText)) throw err;
 
-      // Some servers/proxies return inconsistent byte ranges. The PDF viewer
-      // can still render those books, but PDF.js's search indexer rejects the
-      // misaligned range. Retry only that case with a single full-file fetch,
-      // avoiding the range transport while leaving normal viewing untouched.
+      // Retry only books whose server/proxy returns inconsistent byte ranges.
       const response = await fetch(fileUrl, { cache: 'no-store' });
       if (!response.ok) {
         throw new Error(`Could not fetch ${book.title || tab} for search indexing (${response.status})`);
