@@ -78,6 +78,98 @@ function isImageRequest(request, url) {
     || /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:$|[?#])/i.test(url.pathname + url.search);
 }
 
+function parseByteRange(rangeHeader, totalLength) {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(String(rangeHeader || '').trim());
+  if (!match || (!match[1] && !match[2])) return { invalid: true };
+
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffixLength = Number(match[2]);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return { invalid: true };
+    start = Math.max(0, totalLength - suffixLength);
+    end = totalLength - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : totalLength - 1;
+  }
+
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start) {
+    return { invalid: true };
+  }
+  if (start >= totalLength) return { unsatisfiable: true };
+  return { start, end: Math.min(end, totalLength - 1) };
+}
+
+function buildRangeResponse(bytes, start, end, totalLength, headers) {
+  const partialHeaders = new Headers(headers);
+  partialHeaders.set('Accept-Ranges', 'bytes');
+  partialHeaders.set('Content-Range', `bytes ${start}-${end}/${totalLength}`);
+  partialHeaders.set('Content-Length', String(bytes.byteLength));
+  partialHeaders.delete('Content-Encoding');
+  return new Response(bytes, { status: 206, statusText: 'Partial Content', headers: partialHeaders });
+}
+
+async function cachedByteRangeResponse(response, rangeHeader) {
+  if (!rangeHeader) return response;
+
+  const declaredLength = Number(response.headers.get('content-length')) || 0;
+  const hasContentEncoding = Boolean(response.headers.get('content-encoding'));
+  if (!declaredLength || hasContentEncoding || !response.body?.getReader) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const range = parseByteRange(rangeHeader, bytes.length);
+    if (range.unsatisfiable) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${bytes.length}` },
+      });
+    }
+    if (range.invalid) return null;
+    return buildRangeResponse(bytes.slice(range.start, range.end + 1), range.start, range.end, bytes.length, response.headers);
+  }
+
+  const range = parseByteRange(rangeHeader, declaredLength);
+  if (range.unsatisfiable) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${declaredLength}` },
+    });
+  }
+  if (range.invalid) return null;
+
+  const output = new Uint8Array(range.end - range.start + 1);
+  const reader = response.body.getReader();
+  let position = 0;
+  try {
+    while (position <= range.end) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      const chunkEnd = position + chunk.byteLength;
+      const copyStart = Math.max(range.start, position);
+      const copyEnd = Math.min(range.end + 1, chunkEnd);
+      if (copyEnd > copyStart) {
+        output.set(
+          chunk.subarray(copyStart - position, copyEnd - position),
+          copyStart - range.start
+        );
+      }
+      position = chunkEnd;
+    }
+  } finally {
+    try { await reader.cancel(); } catch {}
+  }
+
+  if (position <= range.end) return null;
+  const partialHeaders = new Headers(response.headers);
+  partialHeaders.set('Accept-Ranges', 'bytes');
+  partialHeaders.set('Content-Range', `bytes ${range.start}-${range.end}/${declaredLength}`);
+  partialHeaders.set('Content-Length', String(output.byteLength));
+  partialHeaders.delete('Content-Encoding');
+  return new Response(output, { status: 206, statusText: 'Partial Content', headers: partialHeaders });
+}
+
 async function warmPdfCache(urlString) {
   const url = new URL(urlString, self.location.href);
   if (url.origin !== self.location.origin || !isPdfUrl(url)) return false;
@@ -147,10 +239,14 @@ self.addEventListener('fetch', (event) => {
         cached = await pdfCache.match(canonicalRequest);
 
         // Cached PDFs are complete 200 responses. Record whether PDF.js asked
-        // for a range and what response semantics the worker supplied.
+        // for a range, and answer with a real partial response when it did.
         if (cached) {
-          tracePdfResponse(event, url, event.request, cached, true, startedAt);
-          return cached;
+          const rangeHeader = event.request.headers.get('range');
+          const response = rangeHeader
+            ? await cachedByteRangeResponse(cached.clone(), rangeHeader) || cached
+            : cached;
+          tracePdfResponse(event, url, event.request, response, true, startedAt);
+          return response;
         }
 
         const response = await fetch(event.request);

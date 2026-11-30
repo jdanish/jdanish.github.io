@@ -18,7 +18,7 @@
     }
 
     try {
-      pwaRegistration = await navigator.serviceWorker.register('./sw.js?v=pdf-response-trace-20261130', { scope: './' });
+      pwaRegistration = await navigator.serviceWorker.register('./sw.js?v=pdf-range-206-cache-20261130', { scope: './' });
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!pwaReloadPending) return;
         pwaReloadPending = false;
