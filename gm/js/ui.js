@@ -611,6 +611,34 @@
 
   const dirtyWorkspaceDocumentPaths = new Set();
 
+  function updateReadOnlyInterface() {
+    const status = window.GM.data?.getStatus?.() || {};
+    const readOnly = Boolean(status.readOnly);
+    const indicator = document.getElementById('dataModeIndicator');
+    if (indicator) {
+      indicator.hidden = !readOnly;
+      indicator.setAttribute('aria-hidden', String(!readOnly));
+      indicator.title = readOnly
+        ? 'Server data cannot be edited here. Download a copy and connect that folder to make changes.'
+        : '';
+    }
+    document.querySelectorAll('[data-readonly-sensitive="true"]').forEach((button) => {
+      button.disabled = readOnly;
+      const title = readOnly ? button.dataset.readOnlyTitle : button.dataset.enabledTitle;
+      if (title) button.title = title;
+      else button.removeAttribute('title');
+    });
+    return readOnly;
+  }
+
+  function markReadOnlySensitive(button, message = 'Disabled because server data is read-only. Download a copy to edit.') {
+    if (!button) return;
+    button.dataset.readonlySensitive = 'true';
+    button.dataset.readOnlyTitle = message;
+    button.dataset.enabledTitle = button.title || '';
+    updateReadOnlyInterface();
+  }
+
   function setWorkspaceDocumentDirty(path, dirty) {
     const documentPath = String(path || '');
     if (!documentPath) return;
@@ -1968,6 +1996,7 @@
       edit.textContent = '';
       edit.title = `Edit ${label.textContent}`;
       edit.setAttribute('aria-label', `Edit ${label.textContent}`);
+      markReadOnlySensitive(edit);
       edit.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -1987,6 +2016,7 @@
       rename.title = `Rename ${label.textContent}`;
       rename.setAttribute('aria-label', `Rename ${label.textContent}`);
       rename.disabled = !!window.GM.data?.getStatus?.().readOnly;
+      markReadOnlySensitive(rename, 'Renaming is disabled because server data is read-only. Download a copy to edit.');
       rename.addEventListener('click', async (event) => {
         event.preventDefault(); event.stopPropagation();
         try {
@@ -2813,6 +2843,10 @@
 
   function openSidebarMarkdownEditor(kind) {
     const activeDoc = kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.() || null) : null;
+    if (window.GM.data?.getStatus?.().readOnly) {
+      window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit.');
+      return;
+    }
     sidebarMarkdownEditorState.kind = kind;
     sidebarMarkdownEditorState.documentPath = String(activeDoc?.path || '');
     sidebarMarkdownEditorState.dirty = false;
@@ -2894,7 +2928,7 @@
     const hint = document.createElement('p');
     hint.className = 'book-visibility-intro';
     hint.textContent = window.GM.data?.getStatus?.().readOnly
-      ? 'Server data is read-only. You can inspect and edit this copy on this device, but it cannot be saved back to the server.'
+      ? 'Editing is disabled for read-only server data. Download a copy and connect that folder to edit.'
       : 'Edit the Markdown source for this sidebar file. Use headings, lists, tables, and wiki links for PDF navigation.';
 
     let portraitInput = null;
@@ -3870,6 +3904,8 @@
       const status = window.GM.data?.getStatus?.() || {};
       connectBtn.textContent = status.readOnly ? 'Reconnect Server Data' : (status.connected ? 'Reconnect Folder' : 'Connect Data Folder');
       indexSaveBtn.disabled = !status.connected || status.readOnly;
+      updateReadOnlyInterface();
+      window.dispatchEvent(new CustomEvent('gm-data-connection-changed', { detail: status }));
     };
 
     folderActions.append(connectBtn, serverBtn, newFolderBtn, downloadFolderBtn, generateServerDataBtn, docsBtn, updateAppBtn);
@@ -3896,6 +3932,7 @@
       const loadBtn = document.createElement('button');
       loadBtn.type = 'button';
       loadBtn.textContent = `Load ${title} Markdown`;
+      markReadOnlySensitive(loadBtn, 'Loading Markdown into server data is disabled. Download a copy to edit.');
       loadBtn.addEventListener('click', async () => {
         const input = document.createElement('input');
         input.type = 'file';
@@ -3942,6 +3979,7 @@
       const resetBtn = document.createElement('button');
       resetBtn.type = 'button';
       resetBtn.textContent = `Reset ${title}`;
+      markReadOnlySensitive(resetBtn, 'Resetting server data is disabled. Download a copy to edit.');
       resetBtn.addEventListener('click', async () => {
         if (!window.confirm(`Reset ${title} to its Markdown default?`)) return;
         await window.GM.sidebarData?.resetKind?.(kind);
@@ -3953,6 +3991,7 @@
         editBtn.className = 'sidebar-data-edit-button';
         editBtn.textContent = `Edit ${title}`;
         editBtn.setAttribute('aria-label', `Edit ${title}`);
+        markReadOnlySensitive(editBtn);
         editBtn.addEventListener('click', () => openSidebarMarkdownEditor(kind));
         group.appendChild(editBtn);
       }
@@ -4254,6 +4293,9 @@
       siteSoundToggleEl: document.getElementById('siteSoundToggle'),
       bookVisibilityButtonEl: document.getElementById('bookVisibilityButton'),
     };
+
+    updateReadOnlyInterface();
+    window.addEventListener('gm-data-connection-changed', updateReadOnlyInterface);
 
     applyThemeMode();
     bindThemeMediaListener();

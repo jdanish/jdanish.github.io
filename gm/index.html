@@ -33,13 +33,17 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=ui-polish-workspace-20261129">
+  <link rel="stylesheet" href="css/styles.css?v=readonly-data-ui-20261129">
 </head>
 <body>
   <div class="app">
     <aside class="sidebar">
       <header class="panel-header">
         <h1>Quick Reference</h1>
+        <div id="dataModeIndicator" class="data-mode-indicator" role="status" aria-live="polite" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="10" width="15" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Read-only server data · Download a copy to edit</span>
+        </div>
         <div class="sidebar-tools">
           <div class="sidebar-search-row">
             <input id="sidebarSearch" type="search" placeholder="Search notes, books, pages" autocomplete="off" />
@@ -119,7 +123,7 @@
         <main class="gm-help-content">
           <section id="help-start" class="gm-help-section">
             <h2>Getting started</h2>
-            <p>The app has two workspaces: <strong>Rulebooks</strong> for PDFs and your sidebar, and <strong>Tools</strong> for initiative and table aids. The sidebar has <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong> tabs. Your view, theme, open documents, and table tool state are saved in this browser.</p>
+            <p>The app has two workspaces: <strong>Rulebooks</strong> (book icon) for PDFs and your sidebar, and <strong>Tools</strong> (die icon) for initiative and table aids. Sidebar tabs are <strong>Rules</strong> (Savage Worlds logo), <strong>Current</strong> (calendar), and <strong>Search</strong> (magnifying glass). Open the Reference Index with the bulleted-list icon beside Search. Your view, theme, open documents, and table tool state are saved in this browser.</p>
             <div class="gm-help-actions"><button type="button" data-help-action="search">Try Search</button><button type="button" data-help-action="data">Open data management</button></div>
           </section>
 
@@ -145,7 +149,7 @@
           <section id="help-books" class="gm-help-section">
             <h2>Rulebooks and reading</h2>
             <ul>
-              <li>Choose <strong>Rulebooks</strong>, then select a book tab. Page shortcuts and bookmarks are in the navigation strip below the workspace tabs.</li>
+              <li>Choose <strong>Rulebooks</strong> (book icon), then select a book tab. Page shortcuts and bookmarks are in the navigation strip below the workspace tabs.</li>
               <li>Use <strong>Books</strong> to choose which books appear as tabs. Hidden books can still be opened by links and included in search.</li>
               <li>Use the navigation-strip toggle (<strong>▣</strong> to collapse, <strong>▢</strong> to expand) to show or hide book shortcuts and bookmarks. PDF.js controls provide page navigation, zoom, and presentation options.</li>
               <li>Select <strong>↗</strong> beside <strong>Books</strong> to open the current PDF at the current page in your browser’s built-in PDF viewer.</li>
@@ -157,7 +161,7 @@
 
           <section id="help-data" class="gm-help-section">
             <h2>Set up an editable local data folder</h2>
-            <p>Server data is read-only. To edit and keep your own character, monster, and note files, download a copy and connect the extracted folder.</p>
+            <p>When server data is connected, a read-only status appears below <strong>Quick Reference</strong>, and file and index editing controls are disabled. To edit and keep your own character, monster, and note files, download a copy and connect the extracted folder.</p>
             <ol>
               <li>Open the sidebar’s <strong>Search</strong> tab and choose its data/Markdown tools button (<strong>✎</strong>), or use <strong>Open data management</strong> below.</li>
               <li>Select <strong>Download Data Folder</strong>. The app downloads a ZIP containing the current data files. Unzip it to a folder you can keep and back up.</li>
@@ -182,14 +186,14 @@
 
           <section id="help-current-rules" class="gm-help-section">
             <h2>Rules and Current</h2>
-            <p><strong>Rules</strong> is your persistent rules reference. <strong>Current</strong> holds the active character, monster, note, or campaign file. Open documents appear as tabs; drag tabs to reorder them and use × to close a tab. Closing a tab does not delete its file.</p>
+            <p><strong>Rules</strong>, marked by the Savage Worlds logo, is your persistent rules reference. <strong>Current</strong>, marked by a calendar icon, holds the active character, monster, note, or campaign file. Open documents appear as tabs; drag tabs to reorder them and use × to close a tab. An amber dot marks unsaved edits. Closing a tab does not delete its file.</p>
             <p>The sidebar’s data/Markdown panel (✎) can edit or download Rules, load Markdown, browse documents, manage the data folder, and open the Reference Index. Markdown headings, lists, tables, checkboxes, and PDF links render in the sidebar. In a connected writable folder, edits can be saved to the active file.</p>
             <p>In the editor, <strong>Link note</strong> opens a picker for characters, monsters, and notes, then inserts a link that opens the chosen document in Current. Its Markdown format is <code>[[note:characters/hero.md|Hero]]</code>. <strong>Insert image</strong> copies a selected image into <code>images/</code> in your connected data folder and inserts the Markdown at the cursor. Identical image content is reused; a same-name image with different content gets a numbered filename. These actions require a writable local data folder.</p>
           </section>
 
           <section id="help-tools" class="gm-help-section">
             <h2>Table tools</h2>
-            <p>Open <strong>Tools</strong> for the initiative tracker and other table aids:</p>
+            <p>Choose <strong>Tools</strong> (die icon) for the initiative tracker and other table aids:</p>
             <ul>
               <li><strong>Initiative:</strong> deal and order Action Cards, track rounds and Jokers, and manage combatant status. Character and monster Shaken, Wounds, and Extra counts connect to their notes.</li>
               <li><strong>Dice:</strong> roll Trait pools with optional Wild Die and acing. Use the 3D tray or <strong>Quick roll</strong>; choose how multiple dice are evaluated. Themes and sound controls are local to the app.</li>
@@ -204,7 +208,7 @@
 
           <section id="help-index" class="gm-help-section">
             <h2>Reference Index</h2>
-            <p>The index stores searchable rules, names, aliases, and source pages. Open it from the bulleted-list icon beside the sidebar tabs. Search by name or alias, filter by type or book, and sort by name, type, book, or page. Use the letter buttons to show entries beginning with a specific letter; the list switches to alphabetical order. Types include character options, equipment, status conditions, setting rules, combat rules, modifiers, situational rules, tables, and setting references such as factions, locations, and organizations. Use <strong>🔍</strong> to open the entry in its book, <strong>✎</strong> to edit it, and <strong>🗑</strong> to remove it.</p>
+            <p>The index stores searchable rules, names, aliases, and source pages. Open it from the bulleted-list icon beside the Search tab. Search by name or alias, filter by type or book, and sort by name, type, book, or page. Use the letter buttons to show entries beginning with a specific letter; the list switches to alphabetical order. Types include character options, equipment, status conditions, setting rules, combat rules, modifiers, situational rules, tables, and setting references such as factions, locations, and organizations. In an entry row, use <strong>🔍</strong> to open the entry in its book, <strong>✎</strong> to edit it, and <strong>🗑</strong> to remove it.</p>
             <p>Select <strong>📋</strong> on an entry to copy a link to the clipboard. Paste it into a Rules, Current, or note Markdown file; it uses the app’s <code>[[book/page?highlight=phrase|label]]</code> link format and opens the matching PDF page with the phrase highlighted. You can add entries, import or export an index, and save changes to a writable data folder. Curated index results are also included in sidebar search.</p>
           </section>
 
@@ -233,7 +237,7 @@
   <script src="js/search.js?v=search-progress-indicator-20261125"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=native-pdf-viewer-20261127"></script>
-  <script src="js/ui.js?v=ui-polish-workspace-20261129"></script>
-  <script src="js/app.js?v=remember-unlock-cookie-week-20261130"></script>
+  <script src="js/ui.js?v=readonly-data-ui-20261129"></script>
+  <script src="js/app.js?v=readonly-server-data-ui-20261129"></script>
 </body>
 </html>

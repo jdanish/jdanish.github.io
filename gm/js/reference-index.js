@@ -754,6 +754,10 @@
   }
 
   function openEntryEditor(seed = {}) {
+    if (window.GM.data?.getStatus?.().readOnly) {
+      window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit the index.');
+      return;
+    }
     const types = INDEX_TYPES.slice();
     const source = parseSource(seed.source || '');
     const root = document.createElement('div');
@@ -959,6 +963,7 @@
   }
 
   function openBrowser(restoreState = null) {
+    const serverReadOnly = Boolean(window.GM.data?.getStatus?.().readOnly);
     const wrap = document.createElement('div');
     wrap.className = 'reference-index-browser';
     wrap.innerHTML = `
@@ -967,7 +972,7 @@
         <select data-index-type><option value="">All types</option></select>
         <select data-index-book multiple size="3" aria-label="Filter by book"></select>
         <button type="button" data-index-reset-view>Reset View</button>
-        <button type="button" data-index-add class="primary">Add Entry</button><button type="button" data-index-save ${window.GM.data?.getStatus?.().connected && !window.GM.data?.getStatus?.().readOnly ? '' : 'disabled'}>Save to Data Folder</button><button type="button" data-index-reload ${window.GM.data?.getStatus?.().connected ? '' : 'disabled'}>Reload from Data Folder</button><button type="button" data-index-import>Import Index</button><button type="button" data-index-export>Export Index</button>
+        <button type="button" data-index-add class="primary" ${serverReadOnly ? 'disabled title="Index editing is disabled for read-only server data."' : ''}>Add Entry</button><button type="button" data-index-save ${window.GM.data?.getStatus?.().connected && !window.GM.data?.getStatus?.().readOnly ? '' : 'disabled'}>Save to Data Folder</button><button type="button" data-index-reload ${window.GM.data?.getStatus?.().connected ? '' : 'disabled'}>Reload from Data Folder</button><button type="button" data-index-import ${serverReadOnly ? 'disabled title="Importing is disabled for read-only server data."' : ''}>Import Index</button><button type="button" data-index-export>Export Index</button>
       </div>
       <div class="reference-index-letter-nav" data-index-letter-nav role="group" aria-label="Jump to letter"></div>
       <div class="reference-index-summary" data-index-summary></div>
@@ -1002,6 +1007,12 @@
     const summary = wrap.querySelector('[data-index-summary]');
     const tableHead = wrap.querySelector('[data-index-table-head]');
     const letterNav = wrap.querySelector('[data-index-letter-nav]');
+    const readOnlyNotice = document.createElement('div');
+    readOnlyNotice.className = 'reference-index-readonly-notice';
+    readOnlyNotice.setAttribute('role', 'status');
+    readOnlyNotice.textContent = 'Read-only server data: index editing is disabled. Download a copy and connect that folder to make changes.';
+    readOnlyNotice.hidden = !serverReadOnly;
+    wrap.insertBefore(readOnlyNotice, letterNav);
     const savedView = restoreState || getIndexViewState() || {};
     let sortKey = savedView.sortKey || 'label';
     let sortDir = savedView.sortDir === 'desc' ? 'desc' : 'asc';
@@ -1043,6 +1054,17 @@
       }
     }
     function render() {
+      const dataStatus = window.GM.data?.getStatus?.() || {};
+      const readOnly = Boolean(dataStatus.readOnly);
+      readOnlyNotice.hidden = !readOnly;
+      const addButton = wrap.querySelector('[data-index-add]');
+      const saveButton = wrap.querySelector('[data-index-save]');
+      const reloadButton = wrap.querySelector('[data-index-reload]');
+      const importButton = wrap.querySelector('[data-index-import]');
+      if (addButton) { addButton.disabled = readOnly; addButton.title = readOnly ? 'Index editing is disabled for read-only server data.' : ''; }
+      if (saveButton) saveButton.disabled = !dataStatus.connected || readOnly;
+      if (reloadButton) reloadButton.disabled = !dataStatus.connected;
+      if (importButton) { importButton.disabled = readOnly; importButton.title = readOnly ? 'Importing is disabled for read-only server data.' : ''; }
       const index = ensureIndex();
       const query = normalizeSearchText(search.value);
       const type = typeSelect.value;
@@ -1144,7 +1166,7 @@
         tableHead.appendChild(button);
       });
       const editHead = document.createElement('span');
-      editHead.textContent = 'Edit';
+      editHead.textContent = readOnly ? 'Edit (disabled)' : 'Edit';
       editHead.className = 'reference-index-table-action-head';
       const showHead = document.createElement('span');
       showHead.textContent = '🔍';
@@ -1178,7 +1200,10 @@
         edit.textContent = '✎';
         edit.title = `Edit ${entry.label}`;
         edit.setAttribute('aria-label', `Edit ${entry.label}`);
+        edit.disabled = readOnly;
+        if (edit.disabled) edit.title = 'Editing is disabled for read-only server data.';
         edit.addEventListener('click', () => {
+          if (readOnly) return;
           state.browserViewState = {
             search: search.value,
             type: typeSelect.value,
@@ -1239,7 +1264,10 @@
         remove.textContent = '🗑';
         remove.title = 'Delete from local index';
         remove.setAttribute('aria-label', 'Delete from local index');
+        remove.disabled = readOnly;
+        if (remove.disabled) remove.title = 'Deleting is disabled for read-only server data.';
         remove.addEventListener('click', () => {
+          if (readOnly) return;
           if (confirm(`Remove ${entry.label} from the local index?`)) {
             removeEntry(entry.category, entry.key);
             render();
@@ -1252,7 +1280,11 @@
       });
     }
 
-    function getPendingHint() { return 'local changes can be saved directly to the connected data folder'; }
+    function getPendingHint() {
+      return window.GM.data?.getStatus?.().readOnly
+        ? 'editing is disabled because server data is read-only'
+        : 'local changes can be saved directly to the connected data folder';
+    }
     function entriesCountForSave() { return Object.values(ensureIndex()).reduce((sum, bucket) => sum + Object.keys(bucket || {}).length, 0); }
     function typesForBrowser(callback) { callback(INDEX_TYPES); }
     function escapeHtml(value) { return String(value || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -1366,6 +1398,7 @@
       },
     });
     window.addEventListener('gm-reference-index-changed', render);
+    window.addEventListener('gm-data-connection-changed', render);
     render();
     if (savedWindow) {
       window.setTimeout(() => {
