@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=ui-polish-nav-icons-20261129">
+  <link rel="stylesheet" href="css/styles.css?v=ui-polish-workspace-20261129">
 </head>
 <body>
   <div class="app">
@@ -78,8 +78,10 @@
       </div>
 
       <div class="rulebooks-controls" aria-label="Rulebook controls">
-        <button id="bookVisibilityButton" type="button" class="icon-button" aria-label="Choose visible books" title="Choose visible books">☰</button>
-        <button id="openPdfNativeButton" type="button" class="icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
+        <div class="rulebook-control-group" role="group" aria-label="Book controls">
+          <button id="bookVisibilityButton" type="button" class="rulebook-control-primary" aria-label="Choose visible books" title="Choose visible books"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Books</span></button>
+          <button id="openPdfNativeButton" type="button" class="rulebook-control-secondary icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
+        </div>
       </div>
 
       <div class="tabs" id="tabs"></div>
@@ -144,9 +146,9 @@
             <h2>Rulebooks and reading</h2>
             <ul>
               <li>Choose <strong>Rulebooks</strong>, then select a book tab. Page shortcuts and bookmarks are in the navigation strip below the workspace tabs.</li>
-              <li>Use the book-list button (<strong>☰</strong>) to choose which books appear as tabs. Hidden books can still be opened by links and included in search.</li>
+              <li>Use <strong>Books</strong> to choose which books appear as tabs. Hidden books can still be opened by links and included in search.</li>
               <li>Use the navigation-strip toggle (<strong>▣</strong> to collapse, <strong>▢</strong> to expand) to show or hide book shortcuts and bookmarks. PDF.js controls provide page navigation, zoom, and presentation options.</li>
-              <li>Select <strong>↗</strong> beside the book-list button to open the current PDF at the current page in your browser’s built-in PDF viewer.</li>
+              <li>Select <strong>↗</strong> beside <strong>Books</strong> to open the current PDF at the current page in your browser’s built-in PDF viewer.</li>
               <li>Select PDF text and right-click (or long-press on a touch screen) for actions such as bookmarking, copying text or a link, and creating a monster from a stat block.</li>
               <li>Add a bookmark with the <strong>＋</strong> control in the navigation strip. Give it a useful name; bookmarks are saved in this browser. Links can include a highlighted phrase.</li>
             </ul>
@@ -231,7 +233,7 @@
   <script src="js/search.js?v=search-progress-indicator-20261125"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=native-pdf-viewer-20261127"></script>
-  <script src="js/ui.js?v=ui-polish-nav-icons-20261129"></script>
+  <script src="js/ui.js?v=ui-polish-workspace-20261129"></script>
   <script src="js/app.js?v=remember-unlock-cookie-week-20261130"></script>
 </body>
 </html>

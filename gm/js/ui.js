@@ -609,6 +609,33 @@
     book: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   };
 
+  const dirtyWorkspaceDocumentPaths = new Set();
+
+  function setWorkspaceDocumentDirty(path, dirty) {
+    const documentPath = String(path || '');
+    if (!documentPath) return;
+    if (dirty) dirtyWorkspaceDocumentPaths.add(documentPath);
+    else dirtyWorkspaceDocumentPaths.delete(documentPath);
+
+    document.querySelectorAll('.gm-workspace-tab').forEach((tab) => {
+      if (tab.dataset.documentPath !== documentPath) return;
+      const label = tab.querySelector('.gm-workspace-tab-label');
+      let marker = tab.querySelector('.gm-workspace-tab-dirty-dot');
+      if (dirty && !marker) {
+        marker = document.createElement('span');
+        marker.className = 'gm-workspace-tab-dirty-dot';
+        marker.setAttribute('aria-hidden', 'true');
+        tab.insertBefore(marker, label || tab.firstChild);
+      } else if (!dirty && marker) {
+        marker.remove();
+      }
+      const name = label?.textContent || documentPath.split('/').pop().replace(/\.md$/i, '');
+      tab.classList.toggle('is-dirty', Boolean(dirty));
+      tab.setAttribute('aria-label', `${name}${dirty ? ', unsaved changes' : ''}`);
+      tab.title = `${name} — ${documentPath}${dirty ? ' — Unsaved changes' : ''}`;
+    });
+  }
+
   const SIDEBAR_TABS = ['rules', 'current', 'search'];
 
   function getSidebarSections() {
@@ -1917,12 +1944,22 @@
       docButton.draggable = true;
       docButton.dataset.documentPath = path;
       docButton.classList.toggle('active', path === active.path);
-      docButton.title = path;
+      const isDirty = dirtyWorkspaceDocumentPaths.has(path);
+      docButton.classList.toggle('is-dirty', isDirty);
+      docButton.setAttribute('aria-selected', String(path === active.path));
 
       const label = document.createElement('span');
       label.className = 'gm-workspace-tab-label';
       label.textContent = (path === active.path ? active.name : window.GM.sidebarData?.getWorkspaceDocumentName?.(path))
         || path.split('/').pop().replace(/\.md$/i, '');
+      docButton.setAttribute('aria-label', `${label.textContent}${isDirty ? ', unsaved changes' : ''}`);
+      docButton.title = `${label.textContent} — ${path}${isDirty ? ' — Unsaved changes' : ''}`;
+      if (isDirty) {
+        const marker = document.createElement('span');
+        marker.className = 'gm-workspace-tab-dirty-dot';
+        marker.setAttribute('aria-hidden', 'true');
+        docButton.appendChild(marker);
+      }
       docButton.appendChild(label);
 
       const edit = document.createElement('button');
@@ -2705,6 +2742,7 @@
 
   const sidebarMarkdownEditorState = {
     kind: null,
+    documentPath: '',
     editor: null,
     fallbackTextarea: null,
     dirty: false,
@@ -2741,6 +2779,9 @@
   }
 
   function closeSidebarMarkdownEditor() {
+    if (sidebarMarkdownEditorState.kind === 'current' && sidebarMarkdownEditorState.documentPath) {
+      setWorkspaceDocumentDirty(sidebarMarkdownEditorState.documentPath, false);
+    }
     try {
       sidebarMarkdownEditorState.unbindKeydown?.();
     } catch {
@@ -2764,6 +2805,7 @@
     sidebarMarkdownEditorState.savedPreviewObserver = null;
     sidebarMarkdownEditorState.editorPreviewObserver = null;
     sidebarMarkdownEditorState.kind = null;
+    sidebarMarkdownEditorState.documentPath = '';
     sidebarMarkdownEditorState.editor = null;
     sidebarMarkdownEditorState.fallbackTextarea = null;
     sidebarMarkdownEditorState.dirty = false;
@@ -2771,6 +2813,9 @@
 
   function openSidebarMarkdownEditor(kind) {
     const activeDoc = kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.() || null) : null;
+    sidebarMarkdownEditorState.kind = kind;
+    sidebarMarkdownEditorState.documentPath = String(activeDoc?.path || '');
+    sidebarMarkdownEditorState.dirty = false;
     const label = kind === 'current' ? (activeDoc?.name || 'Current') : 'Rules';
     const dataStatusAtOpen = window.GM.data?.getStatus?.() || {};
     const readOnlyAtOpen = Boolean(dataStatusAtOpen.readOnly);
@@ -2892,6 +2937,9 @@
 
     const setDirty = (dirty) => {
       sidebarMarkdownEditorState.dirty = Boolean(dirty);
+      if (kind === 'current' && activeDoc?.path) {
+        setWorkspaceDocumentDirty(activeDoc.path, sidebarMarkdownEditorState.dirty);
+      }
       statusEl.textContent = sidebarMarkdownEditorState.dirty ? 'Unsaved' : 'Saved';
       statusEl.classList.toggle('unsaved', sidebarMarkdownEditorState.dirty);
     };
