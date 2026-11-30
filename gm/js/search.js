@@ -433,46 +433,84 @@
         }
       : { url: fileUrl };
 
-    const doc = await pdfjsLib.getDocument(documentOptions).promise;
+    const readPages = async (loadingTask) => {
+      let doc;
+      try {
+        doc = await loadingTask.promise;
+        const pages = [];
+        for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
+          const page = await doc.getPage(pageNum);
+          let text = '';
 
-    const pages = [];
-    for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
-      const page = await doc.getPage(pageNum);
-      let text = '';
+          if (isSafari) {
+            // Safari currently exposes the PDF.js text stream without the async
+            // iterator interface used by getTextContent(). Consume the reader
+            // directly instead (PDF.js issue #21557).
+            const reader = page.streamTextContent().getReader();
+            const chunks = [];
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value) chunks.push(value);
+            }
 
-      if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent || '')) {
-        // Safari currently exposes the PDF.js text stream without the async
-        // iterator interface used by getTextContent(). Consume the reader
-        // directly instead (PDF.js issue #21557).
-        const reader = page.streamTextContent().getReader();
-        const chunks = [];
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (value) chunks.push(value);
+            text = chunks
+              .flatMap((chunk) => chunk.items || [])
+              .map((item) => item.str || '')
+              .join(' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+          } else {
+            const textContent = await page.getTextContent();
+            text = (textContent.items || [])
+              .map((item) => item.str || '')
+              .join(' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+
+          pages.push({
+            pdfPage: pageNum,
+            displayPage: window.GM.pdfviewer?.toDisplayPage?.(book, pageNum) || pageNum,
+            text,
+            textLower: text.toLowerCase(),
+          });
         }
-
-        text = chunks
-          .flatMap((chunk) => chunk.items || [])
-          .map((item) => item.str || '')
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-      } else {
-        const textContent = await page.getTextContent();
-        text = (textContent.items || [])
-          .map((item) => item.str || '')
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim();
+        return pages;
+      } finally {
+        // Release the PDF.js worker and buffers after extracting this book's
+        // text; indexing runs sequentially and should not retain PDF documents.
+        try {
+          await (doc ? doc.destroy() : loadingTask.destroy());
+        } catch {
+          // Preserve the original indexing error if PDF.js was already torn down.
+        }
       }
+    };
 
-      pages.push({
-        pdfPage: pageNum,
-        displayPage: window.GM.pdfviewer?.toDisplayPage?.(book, pageNum) || pageNum,
-        text,
-        textLower: text.toLowerCase(),
-      });
+    let pages;
+    try {
+      pages = await readPages(pdfjsLib.getDocument(documentOptions));
+    } catch (err) {
+      const errorText = [err?.message, err?.details, err?.stack].filter(Boolean).join(' ');
+      if (!/Bad end offset/i.test(errorText)) throw err;
+
+      // Some servers/proxies return inconsistent byte ranges. The PDF viewer
+      // can still render those books, but PDF.js's search indexer rejects the
+      // misaligned range. Retry only that case with a single full-file fetch,
+      // avoiding the range transport while leaving normal viewing untouched.
+      const response = await fetch(fileUrl, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`Could not fetch ${book.title || tab} for search indexing (${response.status})`);
+      }
+      const data = new Uint8Array(await response.arrayBuffer());
+      pages = await readPages(pdfjsLib.getDocument({
+        data,
+        disableRange: true,
+        disableStream: true,
+        disableAutoFetch: true,
+        disableWorker: isSafari,
+      }));
     }
 
     const index = { tab, book, pages };
