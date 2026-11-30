@@ -2,6 +2,40 @@ const CACHE_NAME = 'gm-reference-shell-v20261127-mobile-no-pdf-prefetch';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();
+const pdfFetchTraceCounts = new Map();
+
+function tracePdfResponse(event, url, request, response, cacheHit, startedAt, error = null) {
+  const key = url.pathname;
+  const requestNumber = (pdfFetchTraceCounts.get(key) || 0) + 1;
+  pdfFetchTraceCounts.set(key, requestNumber);
+
+  // Keep a small sample per PDF plus every failed request, so diagnostics show
+  // range semantics without flooding the app's bounded local event log.
+  if (requestNumber > 4 && !error && Number(response?.status) < 400) return;
+
+  const details = {
+    at: new Date().toISOString(),
+    url: key,
+    requestNumber,
+    rangeHeader: request.headers.get('range') || null,
+    cacheHit: Boolean(cacheHit),
+    status: Number(response?.status) || null,
+    contentRange: response?.headers?.get('content-range') || null,
+    contentLength: response?.headers?.get('content-length') || null,
+    acceptRanges: response?.headers?.get('accept-ranges') || null,
+    contentType: response?.headers?.get('content-type') || null,
+    elapsedMs: Math.round(performance.now() - startedAt),
+    error: error ? String(error?.message || error).slice(0, 300) : null,
+  };
+
+  const notifyClients = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clients) => clients.forEach((client) => client.postMessage({
+      type: 'GM_PDF_FETCH_TRACE',
+      details,
+    })))
+    .catch(() => {});
+  try { event.waitUntil(notifyClients); } catch {}
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -105,26 +139,32 @@ self.addEventListener('fetch', (event) => {
 
   if (isPdfUrl(url)) {
     event.respondWith((async () => {
-      const pdfCache = await caches.open(PDF_CACHE_NAME);
-      const canonicalRequest = new Request(url.href, { method: 'GET' });
-      const cached = await pdfCache.match(canonicalRequest);
+      const startedAt = performance.now();
+      let cached = null;
+      try {
+        const pdfCache = await caches.open(PDF_CACHE_NAME);
+        const canonicalRequest = new Request(url.href, { method: 'GET' });
+        cached = await pdfCache.match(canonicalRequest);
 
-      // A previously opened PDF is fully offline-capable, including when
-      // PDF.js sends a Range request: serve the canonical cached full PDF.
-      if (cached) return cached;
+        // Cached PDFs are complete 200 responses. Record whether PDF.js asked
+        // for a range and what response semantics the worker supplied.
+        if (cached) {
+          tracePdfResponse(event, url, event.request, cached, true, startedAt);
+          return cached;
+        }
 
-      // Preserve normal PDF.js request behavior for the first online opening.
-      const response = await fetch(event.request);
+        const response = await fetch(event.request);
+        tracePdfResponse(event, url, event.request, response, false, startedAt);
 
-      // Store full responses immediately. Range responses are warmed after the
-      // first page renders so the full-file download does not slow first paint.
-      if (response.ok) {
-        if (response.status === 200) {
+        // Store full responses immediately. Range responses are not cached.
+        if (response.ok && response.status === 200) {
           event.waitUntil(pdfCache.put(canonicalRequest, response.clone()).catch(() => {}));
         }
+        return response;
+      } catch (error) {
+        tracePdfResponse(event, url, event.request, cached, Boolean(cached), startedAt, error);
+        throw error;
       }
-
-      return response;
     })());
     return;
   }

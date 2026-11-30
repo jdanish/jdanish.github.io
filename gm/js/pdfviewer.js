@@ -37,6 +37,11 @@
     try { localStorage.setItem(PDF_DIAGNOSTICS_KEY, JSON.stringify(events.slice(-PDF_DIAGNOSTICS_LIMIT))); } catch {}
   }
 
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type !== 'GM_PDF_FETCH_TRACE' || !event.data?.details) return;
+    recordPdfDiagnostic('service-worker-pdf-response', event.data.details);
+  });
+
   function diagnosticError(error) {
     return {
       name: String(error?.name || 'Error').slice(0, 80),
@@ -152,9 +157,16 @@
     viewport: `${innerWidth}x${innerHeight}`,
     devicePixelRatio,
     online: navigator.onLine,
+    navigationType: performance.getEntriesByType?.('navigation')?.[0]?.type || null,
+    documentWasDiscarded: typeof document.wasDiscarded === 'boolean' ? document.wasDiscarded : null,
     previousSessionEndedWithPagehide: priorSessionEvents.length ? priorSessionEvents.some((event) => event.type === 'pagehide') : null,
   });
+  window.addEventListener('beforeunload', () => recordPdfDiagnostic('beforeunload'));
   window.addEventListener('pagehide', () => recordPdfDiagnostic('pagehide'));
+  window.addEventListener('pageshow', (event) => recordPdfDiagnostic('pageshow', {
+    persisted: Boolean(event.persisted),
+    visibility: document.visibilityState,
+  }));
   document.addEventListener('visibilitychange', () => {
     recordPdfDiagnostic('visibility', { state: document.visibilityState });
     if (document.visibilityState === 'hidden' && isIosMobileViewerMode()) {
