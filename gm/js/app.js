@@ -92,10 +92,43 @@
   }
 
   const GM_PAGE_PASSWORD = 'gm';
+  const GM_UNLOCK_COOKIE = 'gm_access_week';
+  const GM_UNLOCK_COOKIE_AGE = 7 * 24 * 60 * 60;
+  const GM_COOKIE_PATH = (() => {
+    try {
+      const scriptUrl = document.currentScript?.src;
+      return scriptUrl ? new URL('../', scriptUrl).pathname : new URL('./', window.location.href).pathname;
+    } catch {
+      return '/';
+    }
+  })();
   let gmPageUnlocked = false;
+
+  function hasRememberedUnlock() {
+    try {
+      return document.cookie.split(';').some((cookie) => cookie.trim() === `${GM_UNLOCK_COOKIE}=1`);
+    } catch {
+      return false;
+    }
+  }
+
+  function rememberUnlockForAWeek() {
+    try {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${GM_UNLOCK_COOKIE}=1; Max-Age=${GM_UNLOCK_COOKIE_AGE}; Path=${GM_COOKIE_PATH}; SameSite=Strict${secure}`;
+    } catch {
+      // The password still unlocks this session when cookies are unavailable.
+    }
+  }
 
   function requirePagePassword() {
     if (gmPageUnlocked) return true;
+
+    if (hasRememberedUnlock()) {
+      gmPageUnlocked = true;
+      document.documentElement.classList.remove('gm-password-locked');
+      return true;
+    }
 
     const isLocalDevelopment =
       window.location.hostname === 'localhost' ||
@@ -134,6 +167,7 @@
       event.preventDefault();
       if (input?.value === GM_PAGE_PASSWORD) {
         gmPageUnlocked = true;
+        rememberUnlockForAWeek();
         overlay.remove();
         document.documentElement.classList.remove('gm-password-locked');
         window.dispatchEvent(new CustomEvent('gm-page-unlocked'));
