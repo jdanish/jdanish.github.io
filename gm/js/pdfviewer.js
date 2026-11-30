@@ -91,6 +91,7 @@
         cachedBytes: bytes,
         loaded: Boolean(viewer?.loaded),
         loading: Boolean(viewer?.loading || viewer?.readyPromise),
+        pdfTransport: viewer?.useFullFileTransport ? 'full-file' : 'range',
         currentPage: viewer ? getCurrentDisplayPage(tab) : null,
         retainedPages: Number(viewer?.app?.pdfViewer?._buffer?.size) || null,
       });
@@ -210,6 +211,16 @@
 
   function getBook(tab) {
     return getBooks()[tab] || null;
+  }
+
+  async function hasCachedPdf(book) {
+    try {
+      const url = new URL(book.file, document.baseURI).href;
+      const cache = await caches.open('gm-reference-pdfs-v1');
+      return Boolean(await cache.match(new Request(url, { method: 'GET' })));
+    } catch {
+      return false;
+    }
   }
 
   function isMobileViewerMode() {
@@ -396,11 +407,9 @@
 
     // The viewer.html file lives in libs/pdfjs/web/, so this path resolves from there.
     const filePath = `../../../${book.file}`;
-    const fullFileTransport = useFullFileTransport
-      ? '&disableRange=true&disableStream=true&disableAutoFetch=true'
-      : '';
+    const fullFileTransport = useFullFileTransport ? '&disableRange=true' : '';
 
-    return `libs/pdfjs/web/viewer.html?v=6.5.438-range-retry-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}#page=${pdfPage}${
+    return `libs/pdfjs/web/viewer.html?v=6.5.438-ios-cache-transport-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}#page=${pdfPage}${
       zoom ? `&zoom=${encodeURIComponent(zoom)}` : ''
     }`;
   }
@@ -446,6 +455,7 @@
       loading: false,
       rangeFallbackAttempted: false,
       useFullFileTransport: false,
+      cacheTransportResolved: false,
       ignoreScaleEvents: true,
       programmaticDisplayPage: null,
       programmaticPdfPage: null,
@@ -795,7 +805,7 @@
       // viewer with a full-file request; the service worker will cache the
       // successful 200 response for later opens.
       const viewer = viewerState.viewers.get(tab);
-      if (!/Bad end offset/i.test(reason) || !viewer || viewer.rangeFallbackAttempted) return;
+      if (!/Bad end offset/i.test(reason) || !viewer || viewer.rangeFallbackAttempted || viewer.useFullFileTransport) return;
 
       viewer.rangeFallbackAttempted = true;
       viewer.useFullFileTransport = true;
@@ -983,6 +993,19 @@
 
     viewer.readyPromise = (async () => {
       try {
+        if (!viewer.cacheTransportResolved) {
+          viewer.cacheTransportResolved = true;
+          if (isIosMobileViewerMode() && await hasCachedPdf(viewer.book)) {
+            // The service worker stores complete PDFs. On iOS, avoid asking
+            // it for byte ranges that it cannot return as partial responses.
+            viewer.useFullFileTransport = true;
+            recordPdfDiagnostic('viewer-cached-full-file-transport', {
+              tab,
+              file: viewer.book.file,
+            });
+          }
+        }
+
         const scaleValue = resolveScaleValue(tab);
         const displayPage = getDisplayPage(tab);
         const src = buildViewerSrc(viewer.book, displayPage, scaleValue, viewer.useFullFileTransport);
@@ -1004,6 +1027,7 @@
             file: viewer.book.file,
             pages: Number(app?.pdfDocument?.numPages) || null,
             pdfjsVersion: String(viewer.iframe.contentWindow?.pdfjsLib?.version || ''),
+            pdfTransport: viewer.useFullFileTransport ? 'full-file' : 'range',
           });
           if (viewer.pendingDisplayPage !== null && viewer.pendingDisplayPage !== undefined) {
             const pendingPage = Number(viewer.pendingDisplayPage) || getDisplayPage(tab);
