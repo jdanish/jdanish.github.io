@@ -476,8 +476,7 @@
     } finally {
       // Keep only extracted text in the search index; release PDF parsing and
       // transport state before the next book is indexed.
-      if (doc) await doc.destroy().catch(() => {});
-      else await loadingTask.destroy().catch(() => {});
+      await loadingTask.destroy().catch(() => {});
     }
 
     const index = { tab, book, pages };
