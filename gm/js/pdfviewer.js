@@ -37,11 +37,6 @@
     try { localStorage.setItem(PDF_DIAGNOSTICS_KEY, JSON.stringify(events.slice(-PDF_DIAGNOSTICS_LIMIT))); } catch {}
   }
 
-  navigator.serviceWorker?.addEventListener('message', (event) => {
-    if (event.data?.type !== 'GM_PDF_FETCH_TRACE' || !event.data?.details) return;
-    recordPdfDiagnostic('service-worker-pdf-response', event.data.details);
-  });
-
   function diagnosticError(error) {
     return {
       name: String(error?.name || 'Error').slice(0, 80),
@@ -96,8 +91,6 @@
         cachedBytes: bytes,
         loaded: Boolean(viewer?.loaded),
         loading: Boolean(viewer?.loading || viewer?.readyPromise),
-        pdfTransport: viewer?.useFullFileTransport ? 'full-file' : 'range',
-        loadRetryCount: Number(viewer?.loadRetryCount) || 0,
         currentPage: viewer ? getCurrentDisplayPage(tab) : null,
         retainedPages: Number(viewer?.app?.pdfViewer?._buffer?.size) || null,
       });
@@ -157,16 +150,9 @@
     viewport: `${innerWidth}x${innerHeight}`,
     devicePixelRatio,
     online: navigator.onLine,
-    navigationType: performance.getEntriesByType?.('navigation')?.[0]?.type || null,
-    documentWasDiscarded: typeof document.wasDiscarded === 'boolean' ? document.wasDiscarded : null,
     previousSessionEndedWithPagehide: priorSessionEvents.length ? priorSessionEvents.some((event) => event.type === 'pagehide') : null,
   });
-  window.addEventListener('beforeunload', () => recordPdfDiagnostic('beforeunload'));
   window.addEventListener('pagehide', () => recordPdfDiagnostic('pagehide'));
-  window.addEventListener('pageshow', (event) => recordPdfDiagnostic('pageshow', {
-    persisted: Boolean(event.persisted),
-    visibility: document.visibilityState,
-  }));
   document.addEventListener('visibilitychange', () => {
     recordPdfDiagnostic('visibility', { state: document.visibilityState });
     if (document.visibilityState === 'hidden' && isIosMobileViewerMode()) {
@@ -224,16 +210,6 @@
 
   function getBook(tab) {
     return getBooks()[tab] || null;
-  }
-
-  async function hasCachedPdf(book) {
-    try {
-      const url = new URL(book.file, document.baseURI).href;
-      const cache = await caches.open('gm-reference-pdfs-v1');
-      return Boolean(await cache.match(new Request(url, { method: 'GET' })));
-    } catch {
-      return false;
-    }
   }
 
   function isMobileViewerMode() {
@@ -412,7 +388,7 @@
     return document.getElementById('viewerFrame');
   }
 
-  function buildViewerSrc(book, displayPage, scaleValue, useFullFileTransport = false, retryCount = 0) {
+  function buildViewerSrc(book, displayPage, scaleValue) {
     const pdfPage = toPdfPage(book, displayPage);
     const zoom = isMobileViewerMode()
       ? 'page-width'
@@ -420,10 +396,8 @@
 
     // The viewer.html file lives in libs/pdfjs/web/, so this path resolves from there.
     const filePath = `../../../${book.file}`;
-    const fullFileTransport = useFullFileTransport ? '&disableRange=true' : '';
-    const retryMarker = retryCount ? `&gmRetry=${retryCount}` : '';
 
-    return `libs/pdfjs/web/viewer.html?v=6.5.438-ios-cache-retry-20261130&file=${encodeURIComponent(filePath)}${fullFileTransport}${retryMarker}#page=${pdfPage}${
+    return `libs/pdfjs/web/viewer.html?v=pdf-csp-inline-style-20261201&file=${encodeURIComponent(filePath)}#page=${pdfPage}${
       zoom ? `&zoom=${encodeURIComponent(zoom)}` : ''
     }`;
   }
@@ -467,11 +441,6 @@
       readyPromise: null,
       loaded: false,
       loading: false,
-      rangeFallbackAttempted: false,
-      useFullFileTransport: false,
-      cacheTransportResolved: false,
-      loadRetryAttempted: false,
-      loadRetryCount: 0,
       ignoreScaleEvents: true,
       programmaticDisplayPage: null,
       programmaticPdfPage: null,
@@ -808,53 +777,11 @@
       if (viewer) viewer.lastRenderedAt = renderedAt;
       if (event?.error) recordPdfDiagnostic('page-render-error', { tab, file: book.file, page: event.pageNumber, error: diagnosticError(event.error) });
     };
-    const onDocumentError = (event) => {
-      const reason = String(event?.reason || event?.error?.message || event?.message || '');
-      recordPdfDiagnostic('pdf-document-error', {
-        tab,
-        file: book.file,
-        error: diagnosticError(event?.error || event?.message || event),
-      });
-
-      const viewer = viewerState.viewers.get(tab);
-      if (!viewer || viewer.loadRetryAttempted) return;
-
-      const badRange = /Bad end offset/i.test(reason);
-      const safariFetchFailure = isIosMobileViewerMode() && /Load failed/i.test(reason);
-      if (!badRange && !safariFetchFailure) return;
-      if (badRange && viewer.useFullFileTransport) return;
-
-      viewer.loadRetryAttempted = true;
-      viewer.loadRetryCount += 1;
-      if (badRange || safariFetchFailure) viewer.useFullFileTransport = true;
-      viewer.rangeFallbackAttempted = viewer.rangeFallbackAttempted || badRange;
-      recordPdfDiagnostic('viewer-retry-after-pdf-load-error', {
-        tab,
-        file: book.file,
-        retry: viewer.loadRetryCount,
-        pdfTransport: viewer.useFullFileTransport ? 'full-file' : 'range',
-        reason: reason.slice(0, 300),
-      });
-
-      const currentReadyPromise = viewer.readyPromise;
-      window.setTimeout(async () => {
-        try {
-          if (currentReadyPromise) await currentReadyPromise.catch(() => {});
-          if (viewer.disposing || viewerState.viewers.get(tab) !== viewer) return;
-
-          viewer.app = null;
-          viewer.loaded = false;
-          viewer.readyPromise = null;
-          await ensureViewerLoaded(tab);
-        } catch (error) {
-          recordPdfDiagnostic('viewer-full-file-retry-error', {
-            tab,
-            file: book.file,
-            error: diagnosticError(error),
-          });
-        }
-      }, 0);
-    };
+    const onDocumentError = (event) => recordPdfDiagnostic('pdf-document-error', {
+      tab,
+      file: book.file,
+      error: diagnosticError(event?.error || event?.message || event),
+    });
     bus.on('pagerendered', onPageRendered);
     bus.on('documenterror', onDocumentError);
     diagnosticHandlers.push(['pagerendered', onPageRendered], ['documenterror', onDocumentError]);
@@ -1014,22 +941,9 @@
 
     viewer.readyPromise = (async () => {
       try {
-        if (!viewer.cacheTransportResolved) {
-          viewer.cacheTransportResolved = true;
-          if (isIosMobileViewerMode() && await hasCachedPdf(viewer.book)) {
-            // The service worker stores complete PDFs. On iOS, avoid asking
-            // it for byte ranges that it cannot return as partial responses.
-            viewer.useFullFileTransport = true;
-            recordPdfDiagnostic('viewer-cached-full-file-transport', {
-              tab,
-              file: viewer.book.file,
-            });
-          }
-        }
-
         const scaleValue = resolveScaleValue(tab);
         const displayPage = getDisplayPage(tab);
-        const src = buildViewerSrc(viewer.book, displayPage, scaleValue, viewer.useFullFileTransport, viewer.loadRetryCount);
+        const src = buildViewerSrc(viewer.book, displayPage, scaleValue);
 
         if (!viewer.iframe.src || viewer.iframe.src !== src) {
           viewer.iframe.src = src;
@@ -1048,8 +962,6 @@
             file: viewer.book.file,
             pages: Number(app?.pdfDocument?.numPages) || null,
             pdfjsVersion: String(viewer.iframe.contentWindow?.pdfjsLib?.version || ''),
-            pdfTransport: viewer.useFullFileTransport ? 'full-file' : 'range',
-            loadRetryCount: viewer.loadRetryCount,
           });
           if (viewer.pendingDisplayPage !== null && viewer.pendingDisplayPage !== undefined) {
             const pendingPage = Number(viewer.pendingDisplayPage) || getDisplayPage(tab);

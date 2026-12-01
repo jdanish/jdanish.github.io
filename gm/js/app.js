@@ -18,7 +18,7 @@
     }
 
     try {
-      pwaRegistration = await navigator.serviceWorker.register('./sw.js?v=pdf-range-206-cache-20261130', { scope: './' });
+      pwaRegistration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!pwaReloadPending) return;
         pwaReloadPending = false;
@@ -200,7 +200,7 @@
       try {
         const moduleUrl = new URL('./reference-index.js', appScriptUrl || new URL('./', window.location.href));
         // Cache-bust the reference-index module when the index editor changes.
-        moduleUrl.searchParams.set('v', 'readonly-server-data-ui-20261129');
+        moduleUrl.searchParams.set('v', 'reference-index-letter-jump-20261125');
         await import(moduleUrl.href);
       } catch (err) {
         console.error('Reference Index Builder failed to load', err);
@@ -256,8 +256,14 @@
     await window.GM.pdfviewer?.init?.();
     window.GM.capture?.init?.();
 
-    // Start search indexing after the viewer is already on screen.
-    if (window.GM.search?.preloadSearchIndexes) {
+    // Search indexing opens and reads whole PDFs. Leave it on-demand on
+    // phones and tablets so Safari does not parse every book during startup.
+    const isTouchTablet = navigator.maxTouchPoints > 1
+      && /MacIntel/.test(navigator.platform || '');
+    const deferPdfSearchIndexing = Boolean(window.GM.ui?.isMobileSidebarViewport?.())
+      || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+      || isTouchTablet;
+    if (!deferPdfSearchIndexing && window.GM.search?.preloadSearchIndexes) {
       window.GM.search.preloadSearchIndexes().catch(console.error);
     }
 

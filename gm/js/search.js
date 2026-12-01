@@ -116,28 +116,20 @@
     searchState.previousSidebarTab = null;
   }
 
-  function getScriptBaseUrl() {
-    const current = document.currentScript?.src;
-    if (current) {
-      return new URL('.', current);
-    }
-
-    return new URL('./', window.location.href);
-  }
-
-  const scriptBase = getScriptBaseUrl();
-
-  function resolvePath(rel) {
-    return new URL(rel, scriptBase).href;
+  function resolveAppPath(rel) {
+    // Resolve PDF.js from the app document's own origin. Resolving from the
+    // script URL can point a module worker at a www/apex alias and fail CORS.
+    const appBase = new URL('./', window.location.href);
+    return new URL(rel, appBase).href;
   }
 
   async function loadPdfJsModule() {
     if (searchState.pdfjsLib) return searchState.pdfjsLib;
     if (searchState.pdfjsPromise) return searchState.pdfjsPromise;
 
-    searchState.pdfjsPromise = import(resolvePath('../libs/pdfjs/build/pdf.mjs?v=6.5.438-0a4153349')).then((mod) => {
+    searchState.pdfjsPromise = import(resolveAppPath('libs/pdfjs/build/pdf.mjs?v=pdf-search-worker-origin-20261201')).then((mod) => {
       if (mod?.GlobalWorkerOptions) {
-        mod.GlobalWorkerOptions.workerSrc = resolvePath('../libs/pdfjs/build/pdf.worker.6.5.438-0a4153349.mjs');
+        mod.GlobalWorkerOptions.workerSrc = resolveAppPath('libs/pdfjs/build/pdf.worker.6.5.438-0a4153349.mjs?v=pdf-search-worker-origin-20261201');
       }
 
       searchState.pdfjsLib = mod;
@@ -429,29 +421,31 @@
           disableStream: true,
           disableRange: true,
           disableAutoFetch: true,
-          disableWorker: true,
         }
       : { url: fileUrl };
 
-    const readPages = async (loadingTask) => {
-      let doc;
-      try {
-        doc = await loadingTask.promise;
-        const pages = [];
-        for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
-          const page = await doc.getPage(pageNum);
-          let text = '';
+    const loadingTask = pdfjsLib.getDocument(documentOptions);
+    let doc = null;
+    const pages = [];
+    try {
+      doc = await loadingTask.promise;
+      for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
+        const page = await doc.getPage(pageNum);
+        let text = '';
 
+        try {
           if (isSafari) {
-            // Safari currently exposes the PDF.js text stream without the async
-            // iterator interface used by getTextContent(). Consume the reader
-            // directly instead (PDF.js issue #21557).
+            // Safari exposes PDF.js text extraction as a stream on some builds.
             const reader = page.streamTextContent().getReader();
             const chunks = [];
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              if (value) chunks.push(value);
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                if (value) chunks.push(value);
+              }
+            } finally {
+              reader.releaseLock();
             }
 
             text = chunks
@@ -475,37 +469,15 @@
             text,
             textLower: text.toLowerCase(),
           });
-        }
-        return pages;
-      } finally {
-        try {
-          await (doc ? doc.destroy() : loadingTask.destroy());
-        } catch {
-          // Keep a PDF.js teardown failure from masking an indexing error.
+        } finally {
+          page.cleanup();
         }
       }
-    };
-
-    let pages;
-    try {
-      pages = await readPages(pdfjsLib.getDocument(documentOptions));
-    } catch (err) {
-      const errorText = [err?.message, err?.details, err?.stack].filter(Boolean).join(' ');
-      if (!/Bad end offset/i.test(errorText)) throw err;
-
-      // Retry only books whose server/proxy returns inconsistent byte ranges.
-      const response = await fetch(fileUrl, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error(`Could not fetch ${book.title || tab} for search indexing (${response.status})`);
-      }
-      const data = new Uint8Array(await response.arrayBuffer());
-      pages = await readPages(pdfjsLib.getDocument({
-        data,
-        disableRange: true,
-        disableStream: true,
-        disableAutoFetch: true,
-        disableWorker: isSafari,
-      }));
+    } finally {
+      // Keep only extracted text in the search index; release PDF parsing and
+      // transport state before the next book is indexed.
+      if (doc) await doc.destroy().catch(() => {});
+      else await loadingTask.destroy().catch(() => {});
     }
 
     const index = { tab, book, pages };
@@ -519,7 +491,9 @@
     }
 
     searchState.indexingPromise = (async () => {
-      const tabs = Object.keys(getBooks());
+      const tabs = Object.keys(getBooks()).filter(
+        (tab) => window.GM.ui?.isBookVisible?.(tab) !== false,
+      );
       for (const tab of tabs) {
         try {
           await ensureTextIndex(tab);
