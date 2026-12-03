@@ -176,8 +176,23 @@ window.BOOKS = {
       { label: "TOC", page: 2 }
     ]
   },
-  "rifts_tomorrow_legion": {
+  "occult": {
     order: 13,
+    title: "Occult City",
+    file: "pdfs/OccultCity_Core_Book.pdf",
+    pageOffset: -1,
+    defaultPage: 2,
+    defaultScale: 1.25,
+    defaultVisible: false,
+    preload: false,
+    pages: [
+      { label: "TOC", page: 2 },
+      { label: "Index", page: 173 }
+
+    ]
+  },
+  "rifts_tomorrow_legion": {
+    order: 14,
     title: "Rifts: The Tomorrow Legion Player’s Guide",
     file: "pdfs/RIFTS_TomorrowLegion.pdf",
     pageOffset: -2,
@@ -191,7 +206,7 @@ window.BOOKS = {
     ]
   },
   "rifts_gm_handbook": {
-    order: 14,
+    order: 15,
     title: "Rifts: Game Master’s Handbook",
     file: "pdfs/RIFTS_GM_Handbook.pdf",
     pageOffset: -2,
@@ -205,7 +220,7 @@ window.BOOKS = {
     ]
   },
   "rifts_na_foes": {
-    order: 15,
+    order: 16,
     title: "Rifts: Savage Foes of North America",
     file: "pdfs/RIFTS_NA_Foes.pdf",
     pageOffset: -2,
@@ -219,7 +234,7 @@ window.BOOKS = {
     ]
   },
   "rifts_atlantis": {
-    order: 16,
+    order: 17,
     title: "Rifts: Atlantis and the Demon Seas",
     file: "pdfs/RIFTS_Atlantis.pdf",
     pageOffset: -2,
@@ -233,7 +248,7 @@ window.BOOKS = {
     ]
   },
   "rifts_phase_world": {
-    order: 17,
+    order: 18,
     title: "Rifts: Phase World",
     file: "pdfs/RIFTS_PhaseWorld.pdf",
     pageOffset: 0,
@@ -245,7 +260,7 @@ window.BOOKS = {
     ]
   },
   "swpf_core": {
-    order: 18,
+    order: 19,
     title: "Savage Pathfinder Core Rules",
     file: "pdfs/SWPF_Core.pdf",
     pageOffset: -2,
@@ -259,7 +274,7 @@ window.BOOKS = {
     ]
   },
   "swpf_advanced_players_guide": {
-    order: 19,
+    order: 20,
     title: "Savage Pathfinder Advanced Player’s Guide",
     file: "pdfs/SWPF_AdvancedPlayersGuide.pdf",
     pageOffset: -2,
@@ -273,7 +288,7 @@ window.BOOKS = {
     ]
   },
   "swpf_advanced_players_guide_2": {
-    order: 20,
+    order: 21,
     title: "Savage Pathfinder Advanced Player’s Guide 2",
     file: "pdfs/SWPF_AdvancedPlayersGuide2.pdf",
     pageOffset: -2,
@@ -287,7 +302,7 @@ window.BOOKS = {
     ]
   },
   "swpf_bestiary": {
-    order: 21,
+    order: 22,
     title: "Savage Pathfinder Bestiary",
     file: "pdfs/SWPF_Bestiary.pdf",
     pageOffset: -2,
@@ -300,7 +315,7 @@ window.BOOKS = {
     ]
   },
   "swpf_bestiary_2": {
-    order: 22,
+    order: 23,
     title: "Savage Pathfinder Bestiary 2",
     file: "pdfs/SWPF_Bestiary2.pdf",
     pageOffset: -2,
@@ -313,7 +328,7 @@ window.BOOKS = {
     ]
   },
   "combat_ref": {
-    order: 23,
+    order: 24,
     title: "Combat Reference",
     file: "pdfs/combat_ref.pdf",
     pageOffset: 0,
@@ -325,7 +340,7 @@ window.BOOKS = {
     ]
   },
   "combat_sg": {
-    order: 24,
+    order: 25,
     title: "Combat Survival Guide",
     file: "pdfs/combat_survival_guide.pdf",
     pageOffset: 0,
@@ -337,7 +352,7 @@ window.BOOKS = {
     ]
   },
   "chase_ref": {
-    order: 25,
+    order: 26,
     title: "Chase Reference",
     file: "pdfs/chase_ref.pdf",
     pageOffset: 0,
