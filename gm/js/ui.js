@@ -3966,6 +3966,10 @@
     }
     const title = options.title || (focusedMode ? 'Choose a Folder' : 'Data Documents');
     window.GM.popup?.show?.({ title, content:wrap, className:'gm-document-browser-popup', width:focusedMode ? 620 : 820, y:20, closeOnScroll:false });
+    if (mode === 'browse' && !readonly) {
+      try { await window.GM.data?.refreshManifest?.(); }
+      catch (err) { console.warn('Could not refresh the data manifest:', err); }
+    }
     await renderDocuments();
     return wrap;
   }

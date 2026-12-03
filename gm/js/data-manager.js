@@ -221,13 +221,22 @@
   async function writeFile(path, text, _retried = false) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    const normalized = normalizePath(path);
+    let isNewFile = false;
     try {
       await verifyPermission(state.directoryHandle, true);
-      const handle = await getFileHandle(path, { create: true });
+      try {
+        await getFileHandle(normalized);
+      } catch (error) {
+        if (error?.name !== 'NotFoundError') throw error;
+        isNewFile = true;
+      }
+      const handle = await getFileHandle(normalized, { create: true });
       const writable = await handle.createWritable();
       await writable.write(String(text || ''));
       await writable.close();
-      return normalizePath(path);
+      if (isNewFile && normalized !== 'manifest.json') await refreshManifest();
+      return normalized;
     } catch (err) {
       if (!_retried && isStaleHandleError(err) && await refreshStoredFolderHandle()) {
         return writeFile(path, text, true);
@@ -287,6 +296,7 @@
         const writable = await handle.createWritable();
         await writable.write(file);
         await writable.close();
+        await refreshManifest();
         return `images/${name}`;
       }
     }
@@ -303,6 +313,7 @@
     let dir = state.directoryHandle;
     for (const part of parts) dir = await dir.getDirectoryHandle(part);
     await dir.removeEntry(fileName);
+    await refreshManifest();
   }
 
   async function removeDirectory(path) {
@@ -318,6 +329,7 @@
     let parent = state.directoryHandle;
     for (const part of parts) parent = await parent.getDirectoryHandle(part);
     await parent.removeEntry(directoryName, { recursive: true });
+    await refreshManifest();
     return normalized;
   }
 
@@ -382,6 +394,21 @@
     return files;
   }
 
+  async function refreshManifest() {
+    if (state.readOnly || !state.directoryHandle) return false;
+    await verifyPermission(state.directoryHandle, true);
+    const files = await walkDirectory(state.directoryHandle);
+    const paths = new Set(files.map(({ path }) => normalizePath(path)).filter(Boolean));
+    paths.add('manifest.json');
+    const manifest = {
+      version: 1,
+      files: Array.from(paths).sort((a, b) => a.localeCompare(b)),
+    };
+    await writeFile('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
+    state.serverManifest = null;
+    return manifest.files.length;
+  }
+
   async function fetchServerManifest() {
     if (!state.serverBaseUrl) return [];
     const manifestUrl = buildServerFileUrl('manifest.json');
@@ -397,13 +424,20 @@
     const data = await loadServerDataJson();
     let paths = [];
     try {
+      // The served manifest describes the current folder contents. Prefer it
+      // over the bundled copy in server-data.json, which may lag behind after
+      // files are moved or removed.
+      paths = await fetchServerManifest();
+    } catch { /* Fall back to the manifest bundled in server-data.json. */ }
+    if (paths.length) {
+      state.serverManifest = paths;
+      return paths;
+    }
+    try {
       const manifest = JSON.parse(data['manifest.json'] || '{}');
       paths = Array.isArray(manifest) ? manifest : Array.isArray(manifest?.files) ? manifest.files : [];
     } catch { /* Load the standalone manifest below when the bundled copy is unavailable. */ }
     paths = paths.map((entry) => typeof entry === 'string' ? entry : entry?.path).filter(Boolean).map(normalizePath).filter(Boolean);
-    if (!paths.length) {
-      try { paths = await fetchServerManifest(); } catch { /* Keep server-data.json keys as the available fallback. */ }
-    }
     state.serverManifest = paths;
     return paths;
   }
@@ -411,9 +445,9 @@
   async function listFiles() {
     if (state.readOnly) {
       const data = await loadServerDataJson();
-      const paths = new Set(Object.keys(data));
-      (await getServerFilePaths()).forEach((path) => paths.add(path));
-      return Array.from(paths).sort((a, b) => a.localeCompare(b));
+      const manifestPaths = await getServerFilePaths();
+      const paths = manifestPaths.length ? manifestPaths : Object.keys(data);
+      return Array.from(new Set(paths)).sort((a, b) => a.localeCompare(b));
     }
     if (!state.directoryHandle) return [];
     const files = await walkDirectory(state.directoryHandle);
@@ -849,6 +883,7 @@
     getStatus,
     ensureStructure,
     refreshStoredFolderHandle,
+    refreshManifest,
     readFile,
     resolveAssetUrl,
     writeFile,
