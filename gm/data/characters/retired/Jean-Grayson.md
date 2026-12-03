@@ -6,6 +6,8 @@ portrait: images/psycommando.jpeg
 
 # Jean Grayson (Phoenix)
 
+**Setting**: [[note:notes/starbreaker-setting.md|Starbreaker setting]]
+
 ![Psy Commando](data/images/psycommando.jpeg){width=240}
 
 **Profession**: [[starbreaker_star_marines/33|Psy Commando]]

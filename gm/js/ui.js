@@ -3415,6 +3415,7 @@
     const locationLabel = wrap.querySelector('[data-doc-location]');
     const pickerHelp = wrap.querySelector('[data-doc-picker-help]');
     const readonly = !!window.GM.data?.getStatus?.().readOnly;
+    const allowFileDrag = window.matchMedia?.('(pointer:fine)').matches ?? true;
     const allowedRoot = String(options.allowedRoot || '').replace(/^\/+|\/+$/g, '');
     let currentFolderPath = String(options.initialFolder || allowedRoot).replace(/^\/+|\/+$/g, '');
     const expandedFolders = new Set();
@@ -3480,10 +3481,14 @@
     }
 
     async function openDocument(path) {
-      await window.GM.sidebarData.openDocument(path);
-      window.GM.popup?.hide?.();
-      setSidebarTab('current');
-      if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
+      try {
+        await window.GM.sidebarData.openDocument(path);
+        window.GM.popup?.hide?.();
+        setSidebarTab('current');
+        if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
+      } catch (err) {
+        window.alert(`Could not open document: ${err?.message || err}`);
+      }
     }
 
     function renderSearchResults(docs, query) {
@@ -3590,7 +3595,7 @@
             renderDocuments();
           });
           row.append(disclosure, selectFolder);
-          if (mode === 'browse') {
+          if (mode === 'browse' && allowFileDrag) {
             row.addEventListener('dragover', (event) => {
               const draggedPath = list.dataset.draggedPath;
               if (!draggedPath || draggedPath === entry.path || parentFolder(draggedPath) === entry.path) return;
@@ -3635,7 +3640,7 @@
           continue;
         }
         open.type = 'button';
-        if (mode === 'browse') {
+        if (mode === 'browse' && allowFileDrag) {
           row.draggable = true;
           row.addEventListener('dragstart', (event) => {
             list.dataset.draggedPath = entry.path;
