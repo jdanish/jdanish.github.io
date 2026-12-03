@@ -3419,6 +3419,7 @@
     const allowedRoot = String(options.allowedRoot || '').replace(/^\/+|\/+$/g, '');
     let currentFolderPath = String(options.initialFolder || allowedRoot).replace(/^\/+|\/+$/g, '');
     const expandedFolders = new Set();
+    let renderGeneration = 0;
     if (currentFolderPath) {
       let ancestor = '';
       currentFolderPath.split('/').filter(Boolean).forEach((part) => {
@@ -3558,12 +3559,14 @@
       }
     }
 
-    async function appendFolderContents(folderPath, depth = 0) {
+    async function appendFolderContents(folderPath, depth = 0, generation = renderGeneration) {
       const entries = await window.GM.data?.listDirectoryEntries?.(folderPath) || [];
+      if (generation !== renderGeneration) return;
       const visible = entries.filter((entry) => entry.kind === 'directory'
         ? !isHiddenDirectory(entry.path)
         : isVisibleMarkdown(entry.path));
       for (const entry of visible) {
+        if (generation !== renderGeneration) return;
         const row = document.createElement('div');
         row.className = `gm-document-row ${entry.kind === 'directory' ? 'gm-document-folder-row' : 'gm-document-file-row'}`;
         row.style.paddingLeft = `${6 + depth * 20}px`;
@@ -3626,7 +3629,8 @@
             row.appendChild(remove);
           }
           list.appendChild(row);
-          if (isExpanded) await appendFolderContents(entry.path, depth + 1);
+          if (isExpanded) await appendFolderContents(entry.path, depth + 1, generation);
+          if (generation !== renderGeneration) return;
           continue;
         }
 
@@ -3787,6 +3791,7 @@
     }
 
     async function renderDocuments() {
+      const generation = ++renderGeneration;
       list.textContent = 'Loading...';
       renderFolderStatus();
       try {
@@ -3794,16 +3799,19 @@
         list.replaceChildren();
         if (query) {
           const docs = await window.GM.sidebarData?.listDocuments?.() || [];
+          if (generation !== renderGeneration) return;
           renderSearchResults(docs, query);
           return;
         }
-        await appendFolderContents(allowedRoot, 0);
+        await appendFolderContents(allowedRoot, 0, generation);
+        if (generation !== renderGeneration) return;
         if (!list.childElementCount) {
           list.textContent = focusedMode
             ? 'This folder is empty. Create a subfolder or continue here.'
             : currentFolderPath ? 'This folder is empty.' : 'No folders or documents found. Connect a data folder to browse, import, or create files.';
         }
       } catch (err) {
+        if (generation !== renderGeneration) return;
         list.textContent = `Could not read the data folder: ${err?.message || err}`;
       }
     }
