@@ -1480,7 +1480,8 @@ window.SIDEBAR_SECTIONS = [];
     const newNormalized = normalizeWorkspaceDocumentPath(newPath);
     if (!oldNormalized || !newNormalized) throw new Error('Both document paths are required.');
     openDocumentPaths = openDocumentPaths.map((path) => path === oldNormalized ? newNormalized : path);
-    if (activeDocumentPath === oldNormalized) {
+    const wasActive = activeDocumentPath === oldNormalized;
+    if (wasActive) {
       activeDocumentPath = newNormalized;
       activeDocumentMeta = { ...activeDocumentMeta, path: newNormalized };
     }
@@ -1490,6 +1491,10 @@ window.SIDEBAR_SECTIONS = [];
       documentMetaByPath.set(newNormalized, { ...cachedMeta, path: newNormalized });
     }
     window.GM.ui?.moveDirtyWorkspaceDocumentPath?.(oldNormalized, newNormalized);
+    if (wasActive) {
+      await openDocument(newNormalized);
+      return true;
+    }
     await saveWorkspaceState();
     window.GM.ui?.refreshSidebarFromData?.();
     return true;

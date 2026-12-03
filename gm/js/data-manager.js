@@ -337,6 +337,41 @@
     return newNormalized;
   }
 
+  async function moveDocumentFile(oldPath, newPath) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    const oldNormalized = normalizePath(oldPath);
+    const newNormalized = normalizePath(newPath);
+    if (!/\.md$/i.test(oldNormalized) || !/\.md$/i.test(newNormalized)) {
+      throw new Error('Only Markdown documents can be moved from this browser.');
+    }
+    const movedPath = await renameFile(oldNormalized, newNormalized);
+    const escapedPath = oldNormalized.split('/').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]');
+    const linkPatterns = [
+      new RegExp(`(\\[\\[\\s*note:)${escapedPath}(?=\\s*(?:\\||\\]\\]))`, 'gi'),
+      new RegExp(`(\\]\\(\\s*note:)${escapedPath}(?=\\s*\\))`, 'gi'),
+    ];
+    let updatedReferences = 0;
+    let linkUpdateError = '';
+    try {
+      const markdownPaths = (await listFiles()).filter((path) => /\.md$/i.test(path));
+      for (const path of markdownPaths) {
+        const contents = await readFile(path);
+        if (contents === null) continue;
+        let updated = contents;
+        for (const pattern of linkPatterns) {
+          updated = updated.replace(pattern, (match, prefix) => {
+            updatedReferences += 1;
+            return `${prefix}${newNormalized}`;
+          });
+        }
+        if (updated !== contents) await writeFile(path, updated);
+      }
+    } catch (error) {
+      linkUpdateError = error?.message || String(error);
+    }
+    return { path: movedPath, updatedReferences, linkUpdateError };
+  }
+
   async function walkDirectory(dirHandle, prefix = '') {
     const files = [];
     for await (const [name, handle] of dirHandle.entries()) {
@@ -821,6 +856,7 @@
     removeFile,
     removeDirectory,
     renameFile,
+    moveDocumentFile,
     listFiles,
     listDirectoryEntries,
     createDirectory,

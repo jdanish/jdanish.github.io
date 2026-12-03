@@ -2374,6 +2374,10 @@
     if (!root) return;
 
     root.querySelectorAll('a').forEach((link) => {
+      if (link.matches('.sidebar-note-link[data-note-path]')) {
+        link.classList.remove('linkicon');
+        return;
+      }
       link.classList.add('linkicon');
       const href = String(link.getAttribute('href') || '');
       const meta = parseJumpHref(href);
@@ -3785,9 +3789,14 @@
           await window.GM.sidebarData.saveActiveDocument();
           setWorkspaceDocumentDirty(sourcePath, false);
         }
-        await window.GM.data.renameFile(sourcePath, destinationPath);
+        const moveResult = await window.GM.data.moveDocumentFile(sourcePath, destinationPath);
         await window.GM.sidebarData?.moveDocumentPath?.(sourcePath, destinationPath);
         window.GM.popup?.hide?.();
+        if (moveResult?.linkUpdateError) {
+          window.alert(`The document was moved, but some note links could not be updated: ${moveResult.linkUpdateError}`);
+        } else if (moveResult?.updatedReferences) {
+          window.GM.ui?.showToast?.(`Moved document and updated ${moveResult.updatedReferences} note link${moveResult.updatedReferences === 1 ? '' : 's'}.`);
+        }
       } catch (err) {
         window.alert(`Could not move file: ${err?.message || err}`);
       }
