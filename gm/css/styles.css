@@ -2976,6 +2976,7 @@ html[data-theme="light"] .sidebar-tracker-input {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.gm-document-folder-actions-row { gap: 14px; }
 .gm-document-create-in-folder {
   border: 0;
   background: transparent;
@@ -2985,6 +2986,7 @@ html[data-theme="light"] .sidebar-tracker-input {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.gm-document-folder-actions-row > button { white-space: nowrap; }
 .gm-document-create-in-folder:disabled,
 .gm-document-new-subfolder:disabled { opacity: .5; cursor: not-allowed; }
 .gm-document-file-row[draggable="true"] { cursor: grab; }

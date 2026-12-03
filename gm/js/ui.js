@@ -3714,38 +3714,37 @@
         list.appendChild(row);
       }
       const canCreateSubfolder = folderPath && (!allowedRoot || folderPath === allowedRoot || folderPath.startsWith(`${allowedRoot}/`));
-      if (canCreateSubfolder) {
-        const row = document.createElement('div');
-        row.className = 'gm-document-row gm-document-subfolder-row';
-        row.style.paddingLeft = `${6 + depth * 20}px`;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'gm-document-new-subfolder';
-        button.textContent = '＋ New subfolder';
-        button.disabled = readonly;
-        button.addEventListener('click', () => createSubfolderIn(folderPath));
-        row.appendChild(button);
-        list.appendChild(row);
-      }
+      let createType = null;
       if (mode === 'browse') {
-        const type = Object.keys(typeFolders).find((candidate) => {
+        createType = Object.keys(typeFolders).find((candidate) => {
           const root = typeFolders[candidate];
           return folderPath === root || folderPath.startsWith(`${root}/`);
         });
-        if (type) {
-          const row = document.createElement('div');
-          row.className = 'gm-document-row gm-document-create-row';
-          row.style.paddingLeft = `${6 + depth * 20}px`;
+      }
+      if (canCreateSubfolder || createType) {
+        const row = document.createElement('div');
+        row.className = 'gm-document-row gm-document-folder-actions-row';
+        row.style.paddingLeft = `${6 + depth * 20}px`;
+        if (canCreateSubfolder) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'gm-document-new-subfolder';
+          button.textContent = '＋ New subfolder';
+          button.disabled = readonly;
+          button.addEventListener('click', () => createSubfolderIn(folderPath));
+          row.appendChild(button);
+        }
+        if (createType) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'gm-document-create-in-folder';
-          button.textContent = `＋ New ${type === 'monster' ? 'Monster/NPC' : type.charAt(0).toUpperCase() + type.slice(1)}`;
-          button.title = `Create in ${getDestinationLabel(type, folderPath)}`;
+          button.textContent = `＋ New ${createType === 'monster' ? 'Monster/NPC' : createType.charAt(0).toUpperCase() + createType.slice(1)}`;
+          button.title = `Create in ${getDestinationLabel(createType, folderPath)}`;
           button.disabled = readonly;
-          button.addEventListener('click', () => createInCurrentFolder(type, folderPath));
+          button.addEventListener('click', () => createInCurrentFolder(createType, folderPath));
           row.appendChild(button);
-          list.appendChild(row);
         }
+        list.appendChild(row);
       }
     }
 
@@ -3964,7 +3963,7 @@
       });
     }
     const title = options.title || (focusedMode ? 'Choose a Folder' : 'Data Documents');
-    window.GM.popup?.show?.({ title, content:wrap, className:'gm-document-browser-popup', width:focusedMode ? 620 : 760, y:20, closeOnScroll:false });
+    window.GM.popup?.show?.({ title, content:wrap, className:'gm-document-browser-popup', width:focusedMode ? 620 : 820, y:20, closeOnScroll:false });
     await renderDocuments();
     return wrap;
   }
