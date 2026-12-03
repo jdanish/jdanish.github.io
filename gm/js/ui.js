@@ -3419,7 +3419,7 @@
     };
     const toolbar = focusedMode
       ? `<button type="button" data-doc-picker-action>${actionLabels[mode] || 'Choose'}</button><button type="button" data-doc-picker-cancel>Cancel</button>`
-      : `<input type="search" data-doc-search placeholder="Search all documents..."><button type="button" data-doc-refresh>Refresh</button><button type="button" data-doc-new-note>＋ New Note</button><button type="button" data-doc-new-character>＋ New Character</button><button type="button" data-doc-new-monster>＋ New Monster/NPC</button><button type="button" data-doc-import-character>＋ Import Character (XML)</button><button type="button" data-doc-import-monster>＋ Import Monster</button><button type="button" data-doc-import-selected-monster hidden>＋ Create selected stat block here</button>`;
+      : `<input type="search" data-doc-search placeholder="Search all documents..."><button type="button" data-doc-refresh>Refresh</button><button type="button" data-doc-import-character>＋ Import Character (XML)</button><button type="button" data-doc-import-monster>＋ Import Monster</button><button type="button" data-doc-import-selected-monster hidden>＋ Create selected stat block here</button>`;
     wrap.innerHTML = `
       <div class="gm-document-toolbar">
         ${toolbar}
@@ -3459,16 +3459,16 @@
 
     const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images)(?:\/|$)/i.test(path);
     const isVisibleMarkdown = (path) => /\.md$/i.test(path) && !/^rules\.md$/i.test(path) && !isHiddenDirectory(path);
-    const getCreateSubfolder = (type) => {
+    const getCreateSubfolder = (type, folderPath = currentFolderPath) => {
       const root = typeFolders[type];
       if (!root) return '';
-      if (currentFolderPath === '') return '';
-      if (currentFolderPath === root) return '';
-      return currentFolderPath.startsWith(`${root}/`) ? currentFolderPath.slice(root.length + 1) : null;
+      if (folderPath === '') return '';
+      if (folderPath === root) return '';
+      return folderPath.startsWith(`${root}/`) ? folderPath.slice(root.length + 1) : null;
     };
-    const getDestinationLabel = (type) => {
+    const getDestinationLabel = (type, folderPath = currentFolderPath) => {
       const root = typeFolders[type];
-      const subfolder = getCreateSubfolder(type);
+      const subfolder = getCreateSubfolder(type, folderPath);
       return subfolder === null ? `select a folder under ${root}/` : `${root}${subfolder ? `/${subfolder}` : ''}/`;
     };
     const expandPath = (path) => {
@@ -3486,8 +3486,6 @@
       if (mode === 'browse') {
         const createTargets = Object.entries(typeFolders).map(([type]) => {
           const target = getDestinationLabel(type);
-          const button = wrap.querySelector(`[data-doc-new-${type}]`);
-          if (button) button.title = `Create ${pluralTypeLabels[type].toLowerCase()} in ${target}`;
           return `${pluralTypeLabels[type]}: ${target}`;
         });
         locationLabel.title = `New documents: ${createTargets.join(' · ')}`;
@@ -3540,6 +3538,39 @@
       });
     }
 
+    async function performDocumentMove(sourcePath, destinationFolder) {
+      const fileName = sourcePath.split('/').pop();
+      const destinationPath = destinationFolder ? `${destinationFolder}/${fileName}` : fileName;
+      if (destinationPath === sourcePath) return { unchanged: true, destinationPath };
+      const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
+      if (dirtyWorkspaceDocumentPaths.has(sourcePath)) {
+        if (activePath !== sourcePath) throw new Error('Open and save this document before moving it.');
+        await window.GM.sidebarData.saveActiveDocument();
+        setWorkspaceDocumentDirty(sourcePath, false);
+      }
+      const moveResult = await window.GM.data.moveDocumentFile(sourcePath, destinationPath);
+      await window.GM.sidebarData?.moveDocumentPath?.(sourcePath, destinationPath);
+      if (moveResult?.linkUpdateError) {
+        window.alert(`The document was moved, but some note links could not be updated: ${moveResult.linkUpdateError}`);
+      } else {
+        window.GM.ui?.showToast?.(moveResult?.updatedReferences
+          ? `Moved document and updated ${moveResult.updatedReferences} note link${moveResult.updatedReferences === 1 ? '' : 's'}.`
+          : `Moved ${fileName}.`);
+      }
+      return { destinationPath, moveResult };
+    }
+
+    async function dropDocumentIntoFolder(sourcePath, folderPath, targetRow) {
+      targetRow.classList.remove('is-drop-target');
+      if (!sourcePath) return;
+      try {
+        const result = await performDocumentMove(sourcePath, folderPath);
+        if (!result.unchanged) await renderDocuments();
+      } catch (err) {
+        window.alert(`Could not move file: ${err?.message || err}`);
+      }
+    }
+
     async function appendFolderContents(folderPath, depth = 0) {
       const entries = await window.GM.data?.listDirectoryEntries?.(folderPath) || [];
       const visible = entries.filter((entry) => entry.kind === 'directory'
@@ -3577,6 +3608,24 @@
             renderDocuments();
           });
           row.append(disclosure, selectFolder);
+          if (mode === 'browse') {
+            row.addEventListener('dragover', (event) => {
+              const draggedPath = list.dataset.draggedPath;
+              if (!draggedPath || draggedPath === entry.path || parentFolder(draggedPath) === entry.path) return;
+              event.preventDefault();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+              row.classList.add('is-drop-target');
+            });
+            row.addEventListener('dragleave', (event) => {
+              if (!row.contains(event.relatedTarget)) row.classList.remove('is-drop-target');
+            });
+            row.addEventListener('drop', (event) => {
+              event.preventDefault();
+              const draggedPath = event.dataTransfer?.getData('text/plain') || list.dataset.draggedPath;
+              list.dataset.draggedPath = '';
+              dropDocumentIntoFolder(draggedPath, entry.path, row);
+            });
+          }
           const isProtectedRoot = !entry.path.includes('/') && ['characters', 'monsters', 'notes', 'templates', 'images'].includes(entry.name.toLowerCase());
           if (mode === 'browse' && !isProtectedRoot) {
             const remove = document.createElement('button');
@@ -3603,6 +3652,22 @@
           continue;
         }
         open.type = 'button';
+        if (mode === 'browse') {
+          row.draggable = true;
+          row.addEventListener('dragstart', (event) => {
+            list.dataset.draggedPath = entry.path;
+            row.classList.add('is-dragging');
+            if (event.dataTransfer) {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', entry.path);
+            }
+          });
+          row.addEventListener('dragend', () => {
+            row.classList.remove('is-dragging');
+            list.dataset.draggedPath = '';
+            list.querySelectorAll('.is-drop-target').forEach((target) => target.classList.remove('is-drop-target'));
+          });
+        }
         open.className = 'gm-document-open gm-document-file-open';
         open.textContent = `📄 ${entry.name.replace(/\.md$/i, '')}`;
         open.addEventListener('click', () => openDocument(entry.path));
@@ -3661,6 +3726,26 @@
         button.addEventListener('click', () => createSubfolderIn(folderPath));
         row.appendChild(button);
         list.appendChild(row);
+      }
+      if (mode === 'browse') {
+        const type = Object.keys(typeFolders).find((candidate) => {
+          const root = typeFolders[candidate];
+          return folderPath === root || folderPath.startsWith(`${root}/`);
+        });
+        if (type) {
+          const row = document.createElement('div');
+          row.className = 'gm-document-row gm-document-create-row';
+          row.style.paddingLeft = `${6 + depth * 20}px`;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'gm-document-create-in-folder';
+          button.textContent = `＋ New ${type === 'monster' ? 'Monster/NPC' : type.charAt(0).toUpperCase() + type.slice(1)}`;
+          button.title = `Create in ${getDestinationLabel(type, folderPath)}`;
+          button.disabled = readonly;
+          button.addEventListener('click', () => createInCurrentFolder(type, folderPath));
+          row.appendChild(button);
+          list.appendChild(row);
+        }
       }
     }
 
@@ -3730,10 +3815,10 @@
       }
     }
 
-    async function createInCurrentFolder(type) {
+    async function createInCurrentFolder(type, folderPath = currentFolderPath) {
       const label = type === 'note' ? 'Note' : type === 'character' ? 'Character' : 'Monster or NPC';
       const root = typeFolders[type];
-      const subfolder = getCreateSubfolder(type);
+      const subfolder = getCreateSubfolder(type, folderPath);
       if (subfolder === null) {
         window.alert(`Select a folder under ${root}/ first.`);
         return;
@@ -3776,27 +3861,12 @@
     async function moveFileToSelection() {
       const sourcePath = options.sourcePath;
       if (!sourcePath) return;
-      const fileName = sourcePath.split('/').pop();
-      const destinationPath = currentFolderPath ? `${currentFolderPath}/${fileName}` : fileName;
-      if (destinationPath === sourcePath) return;
-      const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
       try {
-        if (dirtyWorkspaceDocumentPaths.has(sourcePath)) {
-          if (activePath !== sourcePath) {
-            window.alert('Open and save this document before moving it.');
-            return;
-          }
-          await window.GM.sidebarData.saveActiveDocument();
-          setWorkspaceDocumentDirty(sourcePath, false);
-        }
-        const moveResult = await window.GM.data.moveDocumentFile(sourcePath, destinationPath);
-        await window.GM.sidebarData?.moveDocumentPath?.(sourcePath, destinationPath);
-        window.GM.popup?.hide?.();
-        if (moveResult?.linkUpdateError) {
-          window.alert(`The document was moved, but some note links could not be updated: ${moveResult.linkUpdateError}`);
-        } else if (moveResult?.updatedReferences) {
-          window.GM.ui?.showToast?.(`Moved document and updated ${moveResult.updatedReferences} note link${moveResult.updatedReferences === 1 ? '' : 's'}.`);
-        }
+        const result = await performDocumentMove(sourcePath, currentFolderPath);
+        if (result.unchanged) return;
+        options.sourcePath = result.destinationPath;
+        pickerHelp.textContent = `Choose where to move ${result.destinationPath.split('/').pop()}. Destination: ${currentFolderPath || 'select a folder below'}.`;
+        await renderDocuments();
       } catch (err) {
         window.alert(`Could not move file: ${err?.message || err}`);
       }
@@ -3805,9 +3875,6 @@
     if (mode === 'browse') {
       search.addEventListener('input', renderDocuments);
       wrap.querySelector('[data-doc-refresh]').addEventListener('click', renderDocuments);
-      wrap.querySelector('[data-doc-new-note]').addEventListener('click', () => createInCurrentFolder('note'));
-      wrap.querySelector('[data-doc-new-character]').addEventListener('click', () => createInCurrentFolder('character'));
-      wrap.querySelector('[data-doc-new-monster]').addEventListener('click', () => createInCurrentFolder('monster'));
       wrap.querySelector('[data-doc-import-character]').addEventListener('click', () => {
         const subfolder = getCreateSubfolder('character');
         if (subfolder === null) {
