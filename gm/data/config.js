@@ -241,7 +241,8 @@ window.BOOKS = {
     defaultScale: 1.25,
     defaultVisible: false,
     preload: false,
-    pages: []
+    pages: [
+    ]
   },
   "swpf_core": {
     order: 18,
@@ -311,20 +312,8 @@ window.BOOKS = {
       { label: "TOC", page: 3 }
     ]
   },
-  "chase_ref": {
-    order: 23,
-    title: "Chase Reference",
-    file: "pdfs/chase_ref.pdf",
-    pageOffset: 0,
-    defaultPage: 1,
-    defaultScale: 1,
-    defaultVisible: false,
-    preload: false,
-    pages: [
-    ]
-  },
   "combat_ref": {
-    order: 24,
+    order: 23,
     title: "Combat Reference",
     file: "pdfs/combat_ref.pdf",
     pageOffset: 0,
@@ -336,12 +325,24 @@ window.BOOKS = {
     ]
   },
   "combat_sg": {
-    order: 25,
+    order: 24,
     title: "Combat Survival Guide",
     file: "pdfs/combat_survival_guide.pdf",
     pageOffset: 0,
     defaultPage: 1,
     defaultScale: 1.25,
+    defaultVisible: false,
+    preload: false,
+    pages: [
+    ]
+  },
+  "chase_ref": {
+    order: 25,
+    title: "Chase Reference",
+    file: "pdfs/chase_ref.pdf",
+    pageOffset: 0,
+    defaultPage: 1,
+    defaultScale: 1,
     defaultVisible: false,
     preload: false,
     pages: [

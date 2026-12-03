@@ -3612,8 +3612,9 @@
           if (mode === 'browse' && !isProtectedRoot) {
             const remove = document.createElement('button');
             remove.type = 'button';
-            remove.className = 'gm-document-delete';
-            remove.textContent = 'Delete';
+            remove.className = 'gm-document-delete gm-document-icon-button';
+            remove.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 5h9l-.6 8.2H4.1L3.5 5Zm2-2h5l.6 1.5H4.9L5.5 3Zm-.2 4v4.6m2.7-4.6v4.6m2.7-4.6v4.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            remove.setAttribute('aria-label', 'Delete folder');
             remove.disabled = readonly;
             remove.title = 'Delete this folder and everything inside it';
             remove.addEventListener('click', () => deleteFolder(entry.path));
@@ -3657,7 +3658,10 @@
 
         const rename = document.createElement('button');
         rename.type = 'button';
-        rename.textContent = 'Rename';
+        rename.className = 'gm-document-icon-button';
+        rename.textContent = 'Aa';
+        rename.title = 'Rename';
+        rename.setAttribute('aria-label', 'Rename file');
         rename.disabled = readonly;
         rename.addEventListener('click', async () => {
           const currentName = entry.name.replace(/\.md$/i, '');
@@ -3673,8 +3677,10 @@
 
         const move = document.createElement('button');
         move.type = 'button';
-        move.textContent = 'Move to…';
-        move.title = 'Choose a destination folder';
+        move.className = 'gm-document-icon-button';
+        move.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M8 1.5 6.1 3.4M8 1.5l1.9 1.9M14.5 8l-1.9-1.9m1.9 1.9-1.9 1.9M8 14.5l-1.9-1.9M8 14.5l1.9-1.9M1.5 8l1.9-1.9M1.5 8l1.9 1.9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        move.title = 'Move to another folder';
+        move.setAttribute('aria-label', 'Move to another folder');
         move.disabled = readonly;
         move.addEventListener('click', () => {
           openDocumentBrowser({
@@ -3688,8 +3694,9 @@
 
         const remove = document.createElement('button');
         remove.type = 'button';
-        remove.className = 'gm-document-delete';
-        remove.textContent = 'Delete';
+        remove.className = 'gm-document-delete gm-document-icon-button';
+        remove.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 5h9l-.6 8.2H4.1L3.5 5Zm2-2h5l.6 1.5H4.9L5.5 3Zm-.2 4v4.6m2.7-4.6v4.6m2.7-4.6v4.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        remove.setAttribute('aria-label', 'Delete file');
         remove.disabled = readonly;
         remove.addEventListener('click', () => deleteFile(entry.path));
         row.appendChild(remove);
@@ -4010,11 +4017,52 @@
     list.className = 'rulebook-manager-list';
     const status = document.createElement('div');
     status.className = 'rulebook-manager-status';
+    let draggedRow = null;
 
     const addRow = (key, book) => {
       const row = document.createElement('div');
       row.className = 'rulebook-manager-row';
       row._originalBook = JSON.parse(JSON.stringify(book || {}));
+
+      const dragHandle = document.createElement('button');
+      dragHandle.type = 'button';
+      dragHandle.className = 'rulebook-manager-drag-handle';
+      dragHandle.textContent = '⠿';
+      dragHandle.title = `Drag to reorder ${book.title || key}`;
+      dragHandle.setAttribute('aria-label', `Drag to reorder ${book.title || key}`);
+      dragHandle.draggable = true;
+      dragHandle.addEventListener('dragstart', (event) => {
+        draggedRow = row;
+        row.classList.add('is-dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', key);
+        }
+      });
+      dragHandle.addEventListener('dragend', () => {
+        draggedRow = null;
+        row.classList.remove('is-dragging');
+        list.querySelectorAll('.drag-over').forEach((target) => target.classList.remove('drag-over'));
+      });
+      row.addEventListener('dragover', (event) => {
+        if (!draggedRow || draggedRow === row) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        row.classList.add('drag-over');
+      });
+      row.addEventListener('dragleave', (event) => {
+        if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over');
+      });
+      row.addEventListener('drop', (event) => {
+        event.preventDefault();
+        row.classList.remove('drag-over');
+        if (!draggedRow || draggedRow === row) return;
+        const insertAfter = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+        list.insertBefore(draggedRow, insertAfter ? row.nextSibling : row);
+        draggedRow.classList.remove('is-dragging');
+        draggedRow = null;
+        persistReorderedBooks();
+      });
 
       const keyInput = document.createElement('input');
       keyInput.value = key;
@@ -4040,7 +4088,7 @@
       remove.textContent = 'Remove';
       remove.addEventListener('click', () => row.remove());
 
-      row.append(keyInput, titleInput, fileInput, offsetInput, visibleLabel, remove);
+      row.append(dragHandle, keyInput, titleInput, fileInput, offsetInput, visibleLabel, remove);
       list.appendChild(row);
       return row;
     };
@@ -4067,7 +4115,7 @@
       row.querySelector('input')?.focus({ preventScroll: true });
     });
 
-    const save = async (downloadOnly = false) => {
+    const collectBooksFromRows = () => {
       const result = {};
       Array.from(list.children).forEach((row, idx) => {
         const inputs = row.querySelectorAll('input');
@@ -4082,6 +4130,30 @@
           defaultVisible: Boolean(inputs[4]?.checked),
         };
       });
+      return result;
+    };
+
+    async function persistReorderedBooks() {
+      const result = collectBooksFromRows();
+      const configText = serializeBooksConfig(result);
+      applyBookConfig(result);
+      const dataStatus = window.GM.data?.getStatus?.() || {};
+      if (!dataStatus.connected || dataStatus.readOnly) {
+        status.textContent = !dataStatus.connected
+          ? 'Book order updated in the viewer. Connect a writable data folder to save config.js.'
+          : 'Book order updated in the viewer. Server data is read-only; download config.js to persist it.';
+        return;
+      }
+      try {
+        await window.GM.data.writeFile('config.js', configText);
+        status.textContent = 'Book order updated and saved to config.js.';
+      } catch (err) {
+        status.textContent = `Book order updated in the viewer, but config.js could not be saved: ${err?.message || err}`;
+      }
+    }
+
+    const save = async (downloadOnly = false) => {
+      const result = collectBooksFromRows();
 
       const configText = serializeBooksConfig(result);
       applyBookConfig(result);

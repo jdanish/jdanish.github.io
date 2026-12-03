@@ -2967,6 +2967,20 @@ html[data-theme="light"] .sidebar-tracker-input {
   padding: 4px 7px;
 }
 .gm-document-row > .gm-document-delete { color: #e18a8a; }
+.gm-document-row > .gm-document-icon-button {
+  width: 30px;
+  min-width: 30px;
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px !important;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.gm-document-row > .gm-document-icon-button.gm-document-delete { color: #e18a8a; }
+.gm-document-icon-button svg { width: 16px; height: 16px; display: block; }
 .gm-document-new-subfolder {
   border: 0;
   background: transparent;
@@ -5257,13 +5271,20 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 }
 
 .rulebook-manager-list { display:grid; gap:.6rem; max-height:55vh; overflow:auto; }
-.rulebook-manager-row { display:grid; grid-template-columns:minmax(90px,1fr) minmax(140px,1.5fr) minmax(150px,2fr) 80px auto auto; gap:.45rem; align-items:center; }
+.rulebook-manager-row { display:grid; grid-template-columns:28px minmax(90px,1fr) minmax(140px,1.5fr) minmax(150px,2fr) 80px auto auto; gap:.45rem; align-items:center; }
+.rulebook-manager-drag-handle { border:0; background:transparent; color:var(--muted, #9aa4b2); cursor:grab; font-size:1.2rem; line-height:1; padding:.35rem; }
+.rulebook-manager-drag-handle:active { cursor:grabbing; }
+.rulebook-manager-row.is-dragging { opacity:.45; }
+.rulebook-manager-row.drag-over { box-shadow:inset 0 2px 0 var(--accent, #7cc4ff); }
 .rulebook-manager-row.is-new { padding: .35rem; border-radius: 6px; box-shadow: 0 0 0 1px var(--accent-strong); }
 .rulebook-manager-row input { min-width:0; }
 .rulebook-manager-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem; }
 .rulebook-manager-visible { white-space:nowrap; }
 .rulebook-manager-status { margin-top:.7rem; opacity:.8; }
-@media (max-width:760px) { .rulebook-manager-row { grid-template-columns:1fr; } }
+@media (max-width:760px) {
+  .rulebook-manager-row { grid-template-columns:28px minmax(0, 1fr); }
+  .rulebook-manager-row > :not(.rulebook-manager-drag-handle) { grid-column:2; }
+}
 
 .book-visibility-manager-actions {
   margin-top: .8rem;
