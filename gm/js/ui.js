@@ -2138,29 +2138,11 @@
       tabs.appendChild(docButton);
     });
 
-    const createWorkspaceDocument = (type) => {
-      const rootFolder = type === 'character' ? 'characters' : type === 'monster' ? 'monsters' : 'notes';
-      openDocumentBrowser({ mode: 'create', type, initialFolder: rootFolder, allowedRoot: rootFolder, title: `Create ${type === 'monster' ? 'Monster/NPC' : type[0].toUpperCase() + type.slice(1)}` });
-    };
-    const writable = !!window.GM.data?.getStatus?.().connected && !window.GM.data?.getStatus?.().readOnly;
-    const newNote = document.createElement('button');
-    newNote.type = 'button'; newNote.className = 'gm-workspace-add'; newNote.textContent = '＋ Note'; newNote.title = 'Create a new note'; newNote.disabled = !writable;
-    newNote.addEventListener('click', () => createWorkspaceDocument('note'));
-    tabs.appendChild(newNote);
-    const newCharacter = document.createElement('button');
-    newCharacter.type = 'button'; newCharacter.className = 'gm-workspace-add'; newCharacter.textContent = '＋ Character'; newCharacter.title = 'Create a new character from the character template'; newCharacter.disabled = !writable;
-    newCharacter.addEventListener('click', () => createWorkspaceDocument('character'));
-    tabs.appendChild(newCharacter);
-    const newMonster = document.createElement('button');
-    newMonster.type = 'button'; newMonster.className = 'gm-workspace-add'; newMonster.textContent = '＋ Monster'; newMonster.title = 'Create a monster or NPC from the monster template'; newMonster.disabled = !writable;
-    newMonster.addEventListener('click', () => createWorkspaceDocument('monster'));
-    tabs.appendChild(newMonster);
-
     const browse = document.createElement('button');
     browse.type = 'button';
     browse.className = 'gm-workspace-add';
-    browse.textContent = '＋ Open';
-    browse.title = 'Open another character, monster, note, or Markdown document';
+    browse.textContent = '＋ Manage';
+    browse.title = 'Open or manage characters, monsters, notes, and Markdown documents';
     browse.addEventListener('click', () => openDocumentBrowser());
     tabs.appendChild(browse);
     return tabs;
