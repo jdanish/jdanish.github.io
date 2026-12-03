@@ -127,7 +127,7 @@ window.SIDEBAR_SECTIONS = [];
       if (/\.md$/i.test(notePath) && !notePath.split('/').includes('..')) {
         const safePath = escapeHtml(notePath);
         const safeLabel = renderLabel(label || notePath);
-        return `<a class="sidebar-note-link" href="#" data-note-path="${safePath}">${safeLabel}</a>`;
+        return `<a class="sidebar-note-link" href="#" data-note-path="${safePath}"><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${safeLabel}</a>`;
       }
     }
 
@@ -355,7 +355,7 @@ window.SIDEBAR_SECTIONS = [];
       const safeHref = String(href || '').trim().replace(/"/g, '&quot;');
       const notePath = safeHref.match(/^note:(.+)$/i)?.[1]?.trim();
       if (notePath && /\.md$/i.test(notePath) && !notePath.split(/[\\/]/).includes('..')) {
-        return `<a class="sidebar-note-link" href="#" data-note-path="${escapeHtml(notePath)}">${label}</a>`;
+        return `<a class="sidebar-note-link" href="#" data-note-path="${escapeHtml(notePath)}"><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${label}</a>`;
       }
       return `<a href="${safeHref}">${label}</a>`;
     });
@@ -519,7 +519,7 @@ window.SIDEBAR_SECTIONS = [];
         const safeHref = String(href || '').trim().replace(/"/g, '&quot;');
         const notePath = safeHref.match(/^note:(.+)$/i)?.[1]?.trim();
         if (notePath && /\.md$/i.test(notePath) && !notePath.split(/[\\/]/).includes('..')) {
-          return `<a class="sidebar-note-link" href="#" data-note-path="${escapeHtml(notePath)}">${label}</a>`;
+          return `<a class="sidebar-note-link" href="#" data-note-path="${escapeHtml(notePath)}"><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${label}</a>`;
         }
         return `<a href="${safeHref}">${label}</a>`;
       });
@@ -1475,6 +1475,26 @@ window.SIDEBAR_SECTIONS = [];
     return activeDocumentMeta;
   }
 
+  async function moveDocumentPath(oldPath, newPath) {
+    const oldNormalized = normalizeWorkspaceDocumentPath(oldPath);
+    const newNormalized = normalizeWorkspaceDocumentPath(newPath);
+    if (!oldNormalized || !newNormalized) throw new Error('Both document paths are required.');
+    openDocumentPaths = openDocumentPaths.map((path) => path === oldNormalized ? newNormalized : path);
+    if (activeDocumentPath === oldNormalized) {
+      activeDocumentPath = newNormalized;
+      activeDocumentMeta = { ...activeDocumentMeta, path: newNormalized };
+    }
+    const cachedMeta = documentMetaByPath.get(oldNormalized);
+    if (cachedMeta) {
+      documentMetaByPath.delete(oldNormalized);
+      documentMetaByPath.set(newNormalized, { ...cachedMeta, path: newNormalized });
+    }
+    window.GM.ui?.moveDirtyWorkspaceDocumentPath?.(oldNormalized, newNormalized);
+    await saveWorkspaceState();
+    window.GM.ui?.refreshSidebarFromData?.();
+    return true;
+  }
+
   async function resetKind(kind) {
     localStorage.removeItem(STORAGE_KEYS[kind]);
     localStorage.removeItem(LEGACY_STORAGE_KEYS[kind]);
@@ -1547,6 +1567,7 @@ window.SIDEBAR_SECTIONS = [];
     loadActiveFromFolder,
     saveActiveDocument,
     renameActiveDocument,
+    moveDocumentPath,
     resolveSidebarImages,
     saveCurrentToDataFolder,
     applySections,

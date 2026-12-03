@@ -664,6 +664,11 @@
     });
   }
 
+  function moveDirtyWorkspaceDocumentPath(oldPath, newPath) {
+    if (!dirtyWorkspaceDocumentPaths.delete(oldPath)) return;
+    dirtyWorkspaceDocumentPaths.add(newPath);
+  }
+
   const SIDEBAR_TABS = ['rules', 'current', 'search'];
 
   function getSidebarSections() {
@@ -1657,12 +1662,12 @@
     return out;
   }
 
-  async function upsertImportedCurrentCharacter(imported) {
+  async function upsertImportedCurrentCharacter(imported, subfolder = '') {
     const dataStatus = window.GM.data?.getStatus?.() || {};
     const connected = !!dataStatus.connected;
     const readOnly = !!dataStatus.readOnly;
     if (connected && !readOnly && window.GM.data?.writeTextDocument) {
-      const path = await window.GM.data.writeTextDocument('character', imported.name || 'Imported Character', imported.markdown || '');
+      const path = await window.GM.data.writeTextDocument('character', imported.name || 'Imported Character', imported.markdown || '', subfolder);
       window.GM.ui?.showToast?.(`Imported ${imported.name || 'character'} as ${path}`);
       // A connected import is a new document: create it, open it, and make it active.
       await window.GM.sidebarData?.openDocument?.(path);
@@ -1876,11 +1881,11 @@
     button.className = 'sidebar-tab-button current-import-button';
     button.textContent = '＋ Monster';
     button.title = 'Import a monster stat block from text or Markdown';
-    button.addEventListener('click', () => window.GM.monsterImporter?.openImporter?.());
+    button.addEventListener('click', () => openDocumentBrowser({ mode: 'import-monster', type: 'monster', initialFolder: 'monsters', allowedRoot: 'monsters', title: 'Import Monster' }));
     return button;
   }
 
-  async function openFantasyGroundsCharacterImport() {
+  async function openFantasyGroundsCharacterImport(subfolder = '') {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.xml,text/xml,application/xml';
@@ -1905,7 +1910,7 @@
       if (!file) return false;
 
       const imported = await fgXmlToCurrentMarkdown(await file.text());
-      await upsertImportedCurrentCharacter(imported);
+      await upsertImportedCurrentCharacter(imported, subfolder);
       return true;
     } catch (err) {
       console.error('Fantasy Grounds character import failed', err);
@@ -1923,12 +1928,12 @@
     button.textContent = '＋ Import';
     button.title = 'Import a Fantasy Grounds character XML file';
     button.addEventListener('click', () => {
-      openFantasyGroundsCharacterImport();
+      openDocumentBrowser({ mode: 'import-character', type: 'character', initialFolder: 'characters', allowedRoot: 'characters', title: 'Import Character' });
     });
     return button;
   }
 
-  async function createWorkspaceDocumentFile(type, name) {
+  async function createWorkspaceDocumentFile(type, name, subfolder = '') {
     const cleanedName = String(name || '').trim();
     if (!cleanedName) throw new Error('Enter a document name.');
     let markdown = `# ${cleanedName}`;
@@ -1940,10 +1945,12 @@
         if (!response.ok) throw new Error(`${type === 'character' ? 'Character' : 'Monster'} template could not be loaded.`);
         template = await response.text();
       }
-      const slug = cleanedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || type;
+      const folderSlug = String(subfolder || '').replace(/\\/g, '/').split('/').map((part) => part.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-');
+      const nameSlug = cleanedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || type;
+      const slug = [folderSlug, nameSlug].filter(Boolean).join('-');
       markdown = String(template).replaceAll('{{NAME}}', cleanedName).replaceAll('{{SLUG}}', slug);
     }
-    return window.GM.data.writeTextDocument(type, cleanedName, markdown);
+    return window.GM.data.writeTextDocument(type, cleanedName, markdown, subfolder);
   }
 
   function renderWorkspaceTabs() {
@@ -2131,15 +2138,9 @@
       tabs.appendChild(docButton);
     });
 
-    const createWorkspaceDocument = async (type) => {
-      const label = type === 'character' ? 'Character' : type === 'monster' ? 'Monster/NPC' : 'Note';
-      const name = window.prompt(`${label} name`);
-      if (!name?.trim()) return;
-      try {
-        const path = await createWorkspaceDocumentFile(type, name.trim());
-        await window.GM.sidebarData.openDocument(path);
-        openSidebarMarkdownEditor('current');
-      } catch (err) { window.alert(`Could not create ${label.toLowerCase()}: ${err?.message || err}`); }
+    const createWorkspaceDocument = (type) => {
+      const rootFolder = type === 'character' ? 'characters' : type === 'monster' ? 'monsters' : 'notes';
+      openDocumentBrowser({ mode: 'create', type, initialFolder: rootFolder, allowedRoot: rootFolder, title: `Create ${type === 'monster' ? 'Monster/NPC' : type[0].toUpperCase() + type.slice(1)}` });
     };
     const writable = !!window.GM.data?.getStatus?.().connected && !window.GM.data?.getStatus?.().readOnly;
     const newNote = document.createElement('button');
@@ -3400,122 +3401,494 @@
     buildTabs();
   }
 
-  async function openDocumentBrowser() {
+  async function openDocumentBrowser(options = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'gm-document-browser';
+    const mode = options.mode || 'browse';
+    const focusedMode = mode !== 'browse';
+    const actionLabels = {
+      create: `＋ Create ${options.type === 'character' ? 'Character' : options.type === 'monster' ? 'Monster/NPC' : 'Note'} here`,
+      'move-file': 'Move to this folder',
+      'import-character': 'Choose XML file…',
+      'import-monster': 'Continue to importer',
+      'capture-monster': 'Create Monster here',
+    };
+    const toolbar = focusedMode
+      ? `<button type="button" data-doc-picker-action>${actionLabels[mode] || 'Choose'}</button><button type="button" data-doc-picker-cancel>Cancel</button>`
+      : `<input type="search" data-doc-search placeholder="Search all documents..."><button type="button" data-doc-refresh>Refresh</button><button type="button" data-doc-new-note>＋ New Note</button><button type="button" data-doc-new-character>＋ New Character</button><button type="button" data-doc-new-monster>＋ New Monster/NPC</button><button type="button" data-doc-import-character>＋ Import Character (XML)</button><button type="button" data-doc-import-monster>＋ Import Monster</button><button type="button" data-doc-import-selected-monster hidden>＋ Create selected stat block here</button>`;
     wrap.innerHTML = `
       <div class="gm-document-toolbar">
-        <input type="search" data-doc-search placeholder="Search characters, monsters, notes...">
-        <button type="button" data-doc-refresh>Refresh</button>
-        <button type="button" data-doc-new-note>＋ New Note</button>
-        <button type="button" data-doc-new-character>＋ New Character</button>
-        <button type="button" data-doc-new-monster>＋ New Monster/NPC</button>
-        <button type="button" data-doc-import-character>＋ Import Character (XML)</button>
-        <button type="button" data-doc-import-monster>＋ Import Monster</button>
+        ${toolbar}
       </div>
+      <div class="gm-document-location" data-doc-location hidden></div>
+      <p class="gm-document-picker-help" data-doc-picker-help hidden></p>
       <div data-doc-list class="gm-document-list"></div>
     `;
     const list = wrap.querySelector('[data-doc-list]');
     const search = wrap.querySelector('[data-doc-search]');
+    const locationLabel = wrap.querySelector('[data-doc-location]');
+    const pickerHelp = wrap.querySelector('[data-doc-picker-help]');
     const readonly = !!window.GM.data?.getStatus?.().readOnly;
-    // Importing a character can still be useful in a read-only connected
-    // session; it will be kept in the current session instead of being saved
-    // back to the server.
-    wrap.querySelector('[data-doc-new-note]').disabled = readonly;
-    wrap.querySelector('[data-doc-new-character]').disabled = readonly;
-    wrap.querySelector('[data-doc-new-monster]').disabled = readonly;
-    wrap.querySelector('[data-doc-import-character]').disabled = false;
-    wrap.querySelector('[data-doc-import-monster]').disabled = readonly;
+    const allowedRoot = String(options.allowedRoot || '').replace(/^\/+|\/+$/g, '');
+    let currentFolderPath = String(options.initialFolder || allowedRoot).replace(/^\/+|\/+$/g, '');
+    const expandedFolders = new Set();
+    if (currentFolderPath) {
+      let ancestor = '';
+      currentFolderPath.split('/').filter(Boolean).forEach((part) => {
+        ancestor = ancestor ? `${ancestor}/${part}` : part;
+        expandedFolders.add(ancestor);
+      });
+    }
+    const pendingMonsterSelection = options.pendingMonsterSelection || null;
+    const typeFolders = { note: 'notes', character: 'characters', monster: 'monsters' };
+    const pluralTypeLabels = { note: 'Notes', character: 'Characters', monster: 'Monsters / NPCs' };
+    ['note', 'character', 'monster'].forEach((type) => {
+      const button = wrap.querySelector(`[data-doc-new-${type}]`);
+      if (button) button.disabled = readonly;
+    });
+    const importCharacterButton = wrap.querySelector('[data-doc-import-character]');
+    const importMonsterButton = wrap.querySelector('[data-doc-import-monster]');
+    if (importCharacterButton) importCharacterButton.disabled = false;
+    if (importMonsterButton) importMonsterButton.disabled = readonly;
+    const selectedMonsterButton = wrap.querySelector('[data-doc-import-selected-monster]');
+    if (selectedMonsterButton) selectedMonsterButton.hidden = !pendingMonsterSelection;
+
+    const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images)(?:\/|$)/i.test(path);
+    const isVisibleMarkdown = (path) => /\.md$/i.test(path) && !/^rules\.md$/i.test(path) && !isHiddenDirectory(path);
+    const getCreateSubfolder = (type) => {
+      const root = typeFolders[type];
+      if (!root) return '';
+      if (currentFolderPath === '') return '';
+      if (currentFolderPath === root) return '';
+      return currentFolderPath.startsWith(`${root}/`) ? currentFolderPath.slice(root.length + 1) : null;
+    };
+    const getDestinationLabel = (type) => {
+      const root = typeFolders[type];
+      const subfolder = getCreateSubfolder(type);
+      return subfolder === null ? `select a folder under ${root}/` : `${root}${subfolder ? `/${subfolder}` : ''}/`;
+    };
+    const expandPath = (path) => {
+      let ancestor = '';
+      String(path || '').split('/').filter(Boolean).forEach((part) => {
+        ancestor = ancestor ? `${ancestor}/${part}` : part;
+        expandedFolders.add(ancestor);
+      });
+    };
+    const parentFolder = (path) => String(path || '').split('/').slice(0, -1).join('/');
+
+    function renderFolderStatus() {
+      locationLabel.hidden = mode === 'browse';
+      locationLabel.textContent = currentFolderPath ? `Selected folder: ${currentFolderPath}` : 'Choose a folder below.';
+      if (mode === 'browse') {
+        const createTargets = Object.entries(typeFolders).map(([type]) => {
+          const target = getDestinationLabel(type);
+          const button = wrap.querySelector(`[data-doc-new-${type}]`);
+          if (button) button.title = `Create ${pluralTypeLabels[type].toLowerCase()} in ${target}`;
+          return `${pluralTypeLabels[type]}: ${target}`;
+        });
+        locationLabel.title = `New documents: ${createTargets.join(' · ')}`;
+        if (importCharacterButton) importCharacterButton.title = `Import XML into ${getDestinationLabel('character')}`;
+        if (importMonsterButton) importMonsterButton.title = `Import a monster into ${getDestinationLabel('monster')}`;
+      } else if (mode === 'move-file') {
+        pickerHelp.hidden = false;
+        pickerHelp.textContent = `Choose where to move ${options.sourcePath?.split('/').pop() || 'this file'}. Destination: ${currentFolderPath || 'select a folder below'}.`;
+      }
+    }
+
+    async function openDocument(path) {
+      await window.GM.sidebarData.openDocument(path);
+      window.GM.popup?.hide?.();
+      setSidebarTab('current');
+      if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
+    }
+
+    function renderSearchResults(docs, query) {
+      const filtered = docs.filter((doc) => `${doc.name} ${doc.type} ${doc.path}`.toLowerCase().includes(query));
+      if (!filtered.length) {
+        list.textContent = 'No matching documents.';
+        return;
+      }
+      const groups = new Map();
+      filtered.forEach((doc) => {
+        if (!groups.has(doc.type)) groups.set(doc.type, []);
+        groups.get(doc.type).push(doc);
+      });
+      groups.forEach((items, type) => {
+        const group = document.createElement('section');
+        group.className = 'gm-document-group';
+        const heading = document.createElement('h3');
+        heading.textContent = pluralTypeLabels[type] || `${type}s`;
+        group.appendChild(heading);
+        items.forEach((doc) => {
+          const row = document.createElement('div');
+          row.className = 'gm-document-row';
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.textContent = doc.name;
+          open.className = 'gm-document-open';
+          open.addEventListener('click', () => openDocument(doc.path));
+          const path = document.createElement('small');
+          path.textContent = doc.path;
+          row.append(open, path);
+          group.appendChild(row);
+        });
+        list.appendChild(group);
+      });
+    }
+
+    async function appendFolderContents(folderPath, depth = 0) {
+      const entries = await window.GM.data?.listDirectoryEntries?.(folderPath) || [];
+      const visible = entries.filter((entry) => entry.kind === 'directory'
+        ? !isHiddenDirectory(entry.path)
+        : isVisibleMarkdown(entry.path));
+      for (const entry of visible) {
+        const row = document.createElement('div');
+        row.className = `gm-document-row ${entry.kind === 'directory' ? 'gm-document-folder-row' : 'gm-document-file-row'}`;
+        row.style.paddingLeft = `${6 + depth * 20}px`;
+        if (entry.kind === 'directory' && entry.path === currentFolderPath) row.classList.add('is-selected');
+        if (entry.kind === 'directory') {
+          const isExpanded = expandedFolders.has(entry.path);
+          const disclosure = document.createElement('button');
+          disclosure.type = 'button';
+          disclosure.className = 'gm-document-disclosure';
+          disclosure.textContent = isExpanded ? '▾' : '▸';
+          disclosure.setAttribute('aria-label', `${isExpanded ? 'Collapse' : 'Expand'} ${entry.name}`);
+          disclosure.addEventListener('click', () => {
+            if (expandedFolders.has(entry.path)) expandedFolders.delete(entry.path);
+            else expandedFolders.add(entry.path);
+            renderDocuments();
+          });
+          const selectFolder = document.createElement('button');
+          selectFolder.type = 'button';
+          selectFolder.className = 'gm-document-open gm-document-folder-select';
+          const categoryName = folderPath === ''
+            ? ({ characters: 'Characters', monsters: 'Monsters', notes: 'Notes' }[entry.name] || entry.name)
+            : entry.name;
+          selectFolder.textContent = `📁 ${categoryName}`;
+          selectFolder.setAttribute('aria-label', `Select and expand folder ${entry.path}`);
+          selectFolder.addEventListener('click', () => {
+            currentFolderPath = entry.path;
+            expandPath(entry.path);
+            if (search) search.value = '';
+            renderDocuments();
+          });
+          row.append(disclosure, selectFolder);
+          const isProtectedRoot = !entry.path.includes('/') && ['characters', 'monsters', 'notes', 'templates', 'images'].includes(entry.name.toLowerCase());
+          if (mode === 'browse' && !isProtectedRoot) {
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'gm-document-delete';
+            remove.textContent = 'Delete';
+            remove.disabled = readonly;
+            remove.title = 'Delete this folder and everything inside it';
+            remove.addEventListener('click', () => deleteFolder(entry.path));
+            row.appendChild(remove);
+          }
+          list.appendChild(row);
+          if (isExpanded) await appendFolderContents(entry.path, depth + 1);
+          continue;
+        }
+
+        const open = document.createElement('button');
+        if (focusedMode) {
+          const fileLabel = document.createElement('span');
+          fileLabel.className = 'gm-document-file-label';
+          fileLabel.textContent = `📄 ${entry.name.replace(/\.md$/i, '')}`;
+          row.appendChild(fileLabel);
+          list.appendChild(row);
+          continue;
+        }
+        open.type = 'button';
+        open.className = 'gm-document-open gm-document-file-open';
+        open.textContent = `📄 ${entry.name.replace(/\.md$/i, '')}`;
+        open.addEventListener('click', () => openDocument(entry.path));
+        row.appendChild(open);
+
+        const rename = document.createElement('button');
+        rename.type = 'button';
+        rename.textContent = 'Rename';
+        rename.disabled = readonly;
+        rename.addEventListener('click', async () => {
+          const currentName = entry.name.replace(/\.md$/i, '');
+          const nextName = window.prompt(`Rename ${currentName}`, currentName);
+          if (!nextName?.trim() || nextName.trim() === currentName) return;
+          try {
+            await window.GM.sidebarData.openDocument(entry.path);
+            await window.GM.sidebarData.renameActiveDocument(nextName.trim());
+            await renderDocuments();
+          } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
+        });
+        row.appendChild(rename);
+
+        const move = document.createElement('button');
+        move.type = 'button';
+        move.textContent = 'Move to…';
+        move.title = 'Choose a destination folder';
+        move.disabled = readonly;
+        move.addEventListener('click', () => {
+          openDocumentBrowser({
+            mode: 'move-file',
+            sourcePath: entry.path,
+            initialFolder: parentFolder(entry.path),
+            title: `Move ${entry.name.replace(/\.md$/i, '')}`,
+          });
+        });
+        row.appendChild(move);
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'gm-document-delete';
+        remove.textContent = 'Delete';
+        remove.disabled = readonly;
+        remove.addEventListener('click', () => deleteFile(entry.path));
+        row.appendChild(remove);
+        list.appendChild(row);
+      }
+      const canCreateSubfolder = folderPath && (!allowedRoot || folderPath === allowedRoot || folderPath.startsWith(`${allowedRoot}/`));
+      if (canCreateSubfolder) {
+        const row = document.createElement('div');
+        row.className = 'gm-document-row gm-document-subfolder-row';
+        row.style.paddingLeft = `${6 + depth * 20}px`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'gm-document-new-subfolder';
+        button.textContent = '＋ New subfolder';
+        button.disabled = readonly;
+        button.addEventListener('click', () => createSubfolderIn(folderPath));
+        row.appendChild(button);
+        list.appendChild(row);
+      }
+    }
+
+    async function closeOpenDocumentsUnder(path) {
+      const matches = (documentPath) => documentPath === path || documentPath.startsWith(`${path}/`);
+      const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
+      const openPaths = window.GM.sidebarData?.getWorkspaceDocuments?.() || [];
+      const affected = openPaths.filter(matches).filter((documentPath) => documentPath !== activePath);
+      if (activePath && matches(activePath)) affected.push(activePath);
+      for (const documentPath of affected) await window.GM.sidebarData?.closeDocument?.(documentPath);
+    }
+
+    async function deleteFile(path) {
+      const isOpen = (window.GM.sidebarData?.getWorkspaceDocuments?.() || []).includes(path);
+      const warning = isOpen ? ' Any open tab will close and unsaved edits will be lost.' : '';
+      if (!window.confirm(`Delete ${path}? This cannot be undone.${warning}`)) return;
+      try {
+        await window.GM.data.removeFile(path);
+        await closeOpenDocumentsUnder(path);
+        if (dirtyWorkspaceDocumentPaths.has(path)) setWorkspaceDocumentDirty(path, false);
+        await renderDocuments();
+      } catch (err) { window.alert(`Could not delete file: ${err?.message || err}`); }
+    }
+
+    async function deleteFolder(path) {
+      let allFiles;
+      try { allFiles = await window.GM.data.listFiles(); }
+      catch (err) { window.alert(`Could not inspect folder: ${err?.message || err}`); return; }
+      const descendants = allFiles.filter((filePath) => filePath.startsWith(`${path}/`));
+      const openPaths = window.GM.sidebarData?.getWorkspaceDocuments?.() || [];
+      const openCount = openPaths.filter((documentPath) => documentPath.startsWith(`${path}/`)).length;
+      const warning = openCount ? ` ${openCount} open document tab${openCount === 1 ? '' : 's'} will close; unsaved edits will be lost.` : '';
+      if (!window.confirm(`Delete folder ${path} and everything inside it? This removes ${descendants.length} file${descendants.length === 1 ? '' : 's'} and cannot be undone.${warning}`)) return;
+      try {
+        await window.GM.data.removeDirectory(path);
+        await closeOpenDocumentsUnder(path);
+        dirtyWorkspaceDocumentPaths.forEach((documentPath) => {
+          if (documentPath.startsWith(`${path}/`)) setWorkspaceDocumentDirty(documentPath, false);
+        });
+        if (currentFolderPath === path || currentFolderPath.startsWith(`${path}/`)) currentFolderPath = parentFolder(path);
+        Array.from(expandedFolders).forEach((folder) => {
+          if (folder === path || folder.startsWith(`${path}/`)) expandedFolders.delete(folder);
+        });
+        await renderDocuments();
+      } catch (err) { window.alert(`Could not delete folder: ${err?.message || err}`); }
+    }
 
     async function renderDocuments() {
       list.textContent = 'Loading...';
+      renderFolderStatus();
       try {
-        const docs = await window.GM.sidebarData?.listDocuments?.() || [];
-        const query = search.value.trim().toLowerCase();
-        const filtered = docs.filter((doc) => `${doc.name} ${doc.type} ${doc.path}`.toLowerCase().includes(query));
+        const query = search?.value?.trim().toLowerCase() || '';
         list.replaceChildren();
-        if (!filtered.length) { list.textContent = 'No document files found. Connect a data folder and import or create a file.'; return; }
-        const groups = new Map();
-        filtered.forEach((doc) => { if (!groups.has(doc.type)) groups.set(doc.type, []); groups.get(doc.type).push(doc); });
-        groups.forEach((items, type) => {
-          const group = document.createElement('section');
-          group.className = 'gm-document-group';
-          const heading = document.createElement('h3'); heading.textContent = type; group.appendChild(heading);
-          items.forEach((doc) => {
-            const row = document.createElement('div'); row.className = 'gm-document-row';
-            const open = document.createElement('button'); open.type='button'; open.textContent=doc.name; open.className='gm-document-open';
-            open.addEventListener('click', async () => {
-              await window.GM.sidebarData.openDocument(doc.path);
-              window.GM.popup?.hide?.();
-              setSidebarTab('current');
-              if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
-            });
-            const path = document.createElement('small'); path.textContent=doc.path;
-            const rename = document.createElement('button'); rename.type='button'; rename.textContent='Rename'; rename.disabled = readonly;
-            rename.addEventListener('click', async () => {
-              const nextName = window.prompt(`Rename ${doc.name}`, doc.name);
-              if (!nextName?.trim() || nextName.trim() === doc.name) return;
-              try {
-                await window.GM.sidebarData.openDocument(doc.path);
-                await window.GM.sidebarData.renameActiveDocument(nextName.trim());
-                await renderDocuments();
-              } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
-            });
-            row.append(open, path, rename); group.appendChild(row);
-          });
-          list.appendChild(group);
-        });
-      } catch (err) { list.textContent = `Could not read the data folder: ${err?.message || err}`; }
+        if (query) {
+          const docs = await window.GM.sidebarData?.listDocuments?.() || [];
+          renderSearchResults(docs, query);
+          return;
+        }
+        await appendFolderContents(allowedRoot, 0);
+        if (!list.childElementCount) {
+          list.textContent = focusedMode
+            ? 'This folder is empty. Create a subfolder or continue here.'
+            : currentFolderPath ? 'This folder is empty.' : 'No folders or documents found. Connect a data folder to browse, import, or create files.';
+        }
+      } catch (err) {
+        list.textContent = `Could not read the data folder: ${err?.message || err}`;
+      }
     }
-    search.addEventListener('input', renderDocuments);
-    wrap.querySelector('[data-doc-refresh]').addEventListener('click', renderDocuments);
-    wrap.querySelector('[data-doc-new-note]').addEventListener('click', async () => {
-      const name = window.prompt('Note name');
+
+    async function createInCurrentFolder(type) {
+      const label = type === 'note' ? 'Note' : type === 'character' ? 'Character' : 'Monster or NPC';
+      const root = typeFolders[type];
+      const subfolder = getCreateSubfolder(type);
+      if (subfolder === null) {
+        window.alert(`Select a folder under ${root}/ first.`);
+        return;
+      }
+      const targetFolder = `${root}${subfolder ? `/${subfolder}` : ''}`;
+      const name = window.prompt(`${label} name (saved in ${targetFolder}/)`);
       if (!name?.trim()) return;
       try {
-        const path = await window.GM.data.writeTextDocument('note', name.trim(), `# ${name.trim()}`);
+        const path = type === 'note'
+          ? await window.GM.data.writeTextDocument('note', name.trim(), `# ${name.trim()}`, subfolder)
+          : await createWorkspaceDocumentFile(type, name.trim(), subfolder);
         await window.GM.sidebarData.openDocument(path);
         window.GM.popup?.hide?.();
         setSidebarTab('current');
         if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
         openSidebarMarkdownEditor('current');
       } catch (err) {
-        window.alert(`Could not create note: ${err?.message || err}`);
+        window.alert(`Could not create ${label.toLowerCase()}: ${err?.message || err}`);
       }
-    });
-    wrap.querySelector('[data-doc-new-character]').addEventListener('click', async () => {
-      const name = window.prompt('Character name');
+    }
+
+    async function createSubfolderIn(parentPath) {
+      const name = window.prompt(`New subfolder inside ${parentPath}`);
       if (!name?.trim()) return;
+      if (/[\\/]/.test(name.trim())) {
+        window.alert('Enter one folder name at a time.');
+        return;
+      }
+      const folderPath = `${parentPath}/${name.trim()}`;
       try {
-        const path = await createWorkspaceDocumentFile('character', name.trim());
-        await window.GM.sidebarData.openDocument(path);
-        window.GM.popup?.hide?.();
-        setSidebarTab('current');
-        if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
-        openSidebarMarkdownEditor('current');
-      } catch (err) { window.alert(`Could not create character: ${err?.message || err}`); }
-    });
-    wrap.querySelector('[data-doc-new-monster]').addEventListener('click', async () => {
-      const name = window.prompt('Monster or NPC name');
-      if (!name?.trim()) return;
+        await window.GM.data.createDirectory(folderPath);
+        currentFolderPath = folderPath;
+        expandPath(folderPath);
+        await renderDocuments();
+      } catch (err) {
+        window.alert(`Could not create folder: ${err?.message || err}`);
+      }
+    }
+
+    async function moveFileToSelection() {
+      const sourcePath = options.sourcePath;
+      if (!sourcePath) return;
+      const fileName = sourcePath.split('/').pop();
+      const destinationPath = currentFolderPath ? `${currentFolderPath}/${fileName}` : fileName;
+      if (destinationPath === sourcePath) return;
+      const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
       try {
-        const path = await createWorkspaceDocumentFile('monster', name.trim());
-        await window.GM.sidebarData.openDocument(path);
+        if (dirtyWorkspaceDocumentPaths.has(sourcePath)) {
+          if (activePath !== sourcePath) {
+            window.alert('Open and save this document before moving it.');
+            return;
+          }
+          await window.GM.sidebarData.saveActiveDocument();
+          setWorkspaceDocumentDirty(sourcePath, false);
+        }
+        await window.GM.data.renameFile(sourcePath, destinationPath);
+        await window.GM.sidebarData?.moveDocumentPath?.(sourcePath, destinationPath);
         window.GM.popup?.hide?.();
-        setSidebarTab('current');
-        if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
-        openSidebarMarkdownEditor('current');
-      } catch (err) { window.alert(`Could not create monster/NPC: ${err?.message || err}`); }
-    });
-    wrap.querySelector('[data-doc-import-character]').addEventListener('click', () => {
-      window.GM.popup?.hide?.();
-      openFantasyGroundsCharacterImport();
-    });
-    wrap.querySelector('[data-doc-import-monster]').addEventListener('click', () => {
-      window.GM.popup?.hide?.();
-      createMonsterImportButton().click();
-    });
-    window.GM.popup?.show?.({ title:'Data Documents', content:wrap, className:'gm-document-browser-popup', width:620, y:20, closeOnScroll:false });
+      } catch (err) {
+        window.alert(`Could not move file: ${err?.message || err}`);
+      }
+    }
+
+    if (mode === 'browse') {
+      search.addEventListener('input', renderDocuments);
+      wrap.querySelector('[data-doc-refresh]').addEventListener('click', renderDocuments);
+      wrap.querySelector('[data-doc-new-note]').addEventListener('click', () => createInCurrentFolder('note'));
+      wrap.querySelector('[data-doc-new-character]').addEventListener('click', () => createInCurrentFolder('character'));
+      wrap.querySelector('[data-doc-new-monster]').addEventListener('click', () => createInCurrentFolder('monster'));
+      wrap.querySelector('[data-doc-import-character]').addEventListener('click', () => {
+        const subfolder = getCreateSubfolder('character');
+        if (subfolder === null) {
+          window.alert('Select a folder under characters/ first.');
+          return;
+        }
+        window.GM.popup?.hide?.();
+        openFantasyGroundsCharacterImport(subfolder);
+      });
+      wrap.querySelector('[data-doc-import-monster]').addEventListener('click', () => {
+        const subfolder = getCreateSubfolder('monster');
+        if (subfolder === null) {
+          window.alert('Select a folder under monsters/ first.');
+          return;
+        }
+        window.GM.monsterImporter?.openImporter?.({ subfolder });
+      });
+      selectedMonsterButton?.addEventListener('click', async () => {
+        if (!pendingMonsterSelection) return;
+        try {
+          const context = {
+            ...(pendingMonsterSelection.context || {}),
+            destinationSelected: true,
+            subfolder: getCreateSubfolder('monster'),
+          };
+          if (context.subfolder === null) {
+            window.alert('Select a folder under monsters/ first.');
+            return;
+          }
+          const created = await window.GM.monsterImporter?.createFromSelection?.(pendingMonsterSelection.text, context);
+          if (!created?.path) throw new Error('The monster could not be saved in the selected folder.');
+          window.GM.popup?.hide?.();
+          setSidebarTab('current');
+          if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
+          openSidebarMarkdownEditor('current');
+        } catch (err) {
+          window.alert(`Could not create monster: ${err?.message || err}`);
+        }
+      });
+    } else {
+      wrap.querySelector('[data-doc-picker-cancel]').addEventListener('click', () => window.GM.popup?.hide?.());
+      wrap.querySelector('[data-doc-picker-action]').addEventListener('click', async () => {
+        if (mode === 'create') {
+          await createInCurrentFolder(options.type || 'note');
+          return;
+        }
+        if (mode === 'move-file') {
+          await moveFileToSelection();
+          return;
+        }
+        if (mode === 'import-character') {
+          const subfolder = getCreateSubfolder('character');
+          if (subfolder === null) {
+            window.alert('Choose a folder inside Characters first.');
+            return;
+          }
+          window.GM.popup?.hide?.();
+          openFantasyGroundsCharacterImport(subfolder);
+          return;
+        }
+        if (mode === 'import-monster') {
+          const subfolder = getCreateSubfolder('monster');
+          if (subfolder === null) {
+            window.alert('Choose a folder inside Monsters first.');
+            return;
+          }
+          window.GM.monsterImporter?.openImporter?.({ subfolder });
+          return;
+        }
+        if (mode === 'capture-monster' && pendingMonsterSelection) {
+          const subfolder = getCreateSubfolder('monster');
+          if (subfolder === null) {
+            window.alert('Choose a folder inside Monsters first.');
+            return;
+          }
+          const context = { ...(pendingMonsterSelection.context || {}), destinationSelected: true, subfolder };
+          const created = await window.GM.monsterImporter?.createFromSelection?.(pendingMonsterSelection.text, context);
+          if (!created?.path) {
+            window.alert('Could not create the monster in the selected folder.');
+            return;
+          }
+          window.GM.popup?.hide?.();
+          setSidebarTab('current');
+          if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
+          openSidebarMarkdownEditor('current');
+        }
+      });
+    }
+    const title = options.title || (focusedMode ? 'Choose a Folder' : 'Data Documents');
+    window.GM.popup?.show?.({ title, content:wrap, className:'gm-document-browser-popup', width:focusedMode ? 620 : 760, y:20, closeOnScroll:false });
     await renderDocuments();
     return wrap;
   }
@@ -4469,6 +4842,8 @@
     setMobileSidebarOpen,
 
     setSidebarTab,
+    openDocumentBrowser,
+    moveDirtyWorkspaceDocumentPath,
     openRulebookManager,
     loadSharedBookConfig,
     registerSidebarSearchEntry,

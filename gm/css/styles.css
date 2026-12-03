@@ -964,6 +964,7 @@ iframe.pdf-frame {
 }
 
 /* Stronger linkicon pill style */
+.sidebar-note-link-icon { display: inline-block; margin-right: .25em; font-size: .86em; text-decoration: none; }
 a.linkicon {
   display: inline-flex;
   align-items: center;
@@ -2889,6 +2890,9 @@ html[data-theme="light"] .sidebar-tracker-input {
 .reference-index-toolbar input { flex: 1 1 250px; }
 .reference-index-browser-list,
 .gm-document-list { margin-top: 10px; max-height: 62vh; overflow: auto; }
+.gm-document-location { margin-top: 8px; opacity: .72; font-size: .9em; }
+.gm-document-location[hidden] { display: none !important; }
+.gm-document-picker-help { margin: 8px 0 0; opacity: .78; font-size: .92em; }
 .reference-index-summary { margin: 8px 0; opacity: .72; font-size: .9em; }
 .reference-index-row {
   display: grid;
@@ -2940,6 +2944,38 @@ html[data-theme="light"] .sidebar-tracker-input {
   border-top: 1px solid rgba(255,255,255,.08);
   padding: 6px 0;
 }
+.gm-document-folder-row { padding-block: 4px; }
+.gm-document-folder-row.is-selected { background: rgba(255,255,255,.045); }
+.gm-document-disclosure {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: .72;
+}
+.gm-document-folder-select { min-height: 30px; border-radius: 5px; padding: 4px 6px; }
+.gm-document-row.is-selected .gm-document-folder-select { background: rgba(255,255,255,.08); }
+.gm-document-row > button:not(.gm-document-open):not(.gm-document-disclosure):not(.gm-document-new-subfolder) {
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px 7px;
+}
+.gm-document-row > .gm-document-delete { color: #e18a8a; }
+.gm-document-new-subfolder {
+  border: 0;
+  background: transparent;
+  color: var(--muted, inherit);
+  cursor: pointer;
+  padding: 5px 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .gm-document-open {
   border: 0;
   background: transparent;
@@ -2948,6 +2984,8 @@ html[data-theme="light"] .sidebar-tracker-input {
   text-align: left;
   font-weight: 600;
 }
+.gm-document-folder-open { min-height: 34px; }
+.gm-document-row > .gm-document-open { flex: 1 1 auto; }
 .gm-document-row small { opacity: .58; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reference-entry-editor { display: grid; gap: 10px; }
 .reference-entry-editor label { display: grid; gap: 4px; font-size: .92em; }

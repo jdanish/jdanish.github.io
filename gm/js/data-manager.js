@@ -138,8 +138,12 @@
 
     if (state.readOnly) {
       const data = await loadServerDataJson();
-      if (!Object.prototype.hasOwnProperty.call(data, normalized)) return null;
-      return String(data[normalized] ?? '');
+      if (Object.prototype.hasOwnProperty.call(data, normalized)) return String(data[normalized] ?? '');
+      const paths = await getServerFilePaths();
+      if (!paths.includes(normalized)) return null;
+      const response = await fetch(buildServerFileUrl(normalized), { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) return null;
+      return response.text();
     }
 
     if (!state.directoryHandle) return null;
@@ -301,6 +305,22 @@
     await dir.removeEntry(fileName);
   }
 
+  async function removeDirectory(path) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    await verifyPermission(state.directoryHandle, true);
+    const normalized = normalizePath(path);
+    const parts = normalized.split('/').filter(Boolean);
+    if (!parts.length || (parts.length === 1 && ['characters', 'monsters', 'notes', 'templates', 'images'].includes(parts[0].toLowerCase()))) {
+      throw new Error('The root data folders cannot be deleted.');
+    }
+    const directoryName = parts.pop();
+    let parent = state.directoryHandle;
+    for (const part of parts) parent = await parent.getDirectoryHandle(part);
+    await parent.removeEntry(directoryName, { recursive: true });
+    return normalized;
+  }
+
 
   async function renameFile(oldPath, newPath) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
@@ -337,11 +357,83 @@
     return files.map((entry) => typeof entry === 'string' ? entry : entry?.path).filter(Boolean).map(normalizePath).filter(Boolean);
   }
 
+  async function getServerFilePaths() {
+    if (Array.isArray(state.serverManifest)) return state.serverManifest;
+    const data = await loadServerDataJson();
+    let paths = [];
+    try {
+      const manifest = JSON.parse(data['manifest.json'] || '{}');
+      paths = Array.isArray(manifest) ? manifest : Array.isArray(manifest?.files) ? manifest.files : [];
+    } catch { /* Load the standalone manifest below when the bundled copy is unavailable. */ }
+    paths = paths.map((entry) => typeof entry === 'string' ? entry : entry?.path).filter(Boolean).map(normalizePath).filter(Boolean);
+    if (!paths.length) {
+      try { paths = await fetchServerManifest(); } catch { /* Keep server-data.json keys as the available fallback. */ }
+    }
+    state.serverManifest = paths;
+    return paths;
+  }
+
   async function listFiles() {
-    if (state.readOnly) return Object.keys(state.serverDataJson || {}).sort((a, b) => a.localeCompare(b));
+    if (state.readOnly) {
+      const data = await loadServerDataJson();
+      const paths = new Set(Object.keys(data));
+      (await getServerFilePaths()).forEach((path) => paths.add(path));
+      return Array.from(paths).sort((a, b) => a.localeCompare(b));
+    }
     if (!state.directoryHandle) return [];
     const files = await walkDirectory(state.directoryHandle);
     return files.map(({ path }) => path).sort((a, b) => a.localeCompare(b));
+  }
+
+  async function listDirectoryEntries(path = '') {
+    const normalized = normalizePath(path);
+    const entries = [];
+    if (state.readOnly) {
+      const files = await listFiles();
+      const prefix = normalized ? `${normalized}/` : '';
+      const seen = new Set();
+      files.forEach((filePath) => {
+        if (!filePath.startsWith(prefix)) return;
+        const remainder = filePath.slice(prefix.length);
+        if (!remainder) return;
+        const slash = remainder.indexOf('/');
+        const name = slash < 0 ? remainder : remainder.slice(0, slash);
+        const kind = slash < 0 ? 'file' : 'directory';
+        const entryPath = prefix + name;
+        if (seen.has(entryPath)) return;
+        seen.add(entryPath);
+        entries.push({ name, path: entryPath, kind });
+      });
+    } else {
+      if (!state.directoryHandle) return [];
+      let directory;
+      try {
+        directory = normalized ? await getDirectoryHandle(normalized) : state.directoryHandle;
+      } catch (error) {
+        if (error?.name === 'NotFoundError') return [];
+        throw error;
+      }
+      for await (const [name, handle] of directory.entries()) {
+        entries.push({ name, path: normalized ? `${normalized}/${name}` : name, kind: handle.kind });
+      }
+    }
+    return entries.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+  }
+
+  async function createDirectory(path) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    const normalized = normalizePath(path);
+    const parts = normalized.split('/').filter(Boolean);
+    if (!parts.length || parts.some((part) => part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part))) {
+      throw new Error('Enter a valid folder name.');
+    }
+    await verifyPermission(state.directoryHandle, true);
+    await getDirectoryHandle(normalized, { create: true });
+    return normalized;
   }
 
   async function readAllFiles() {
@@ -495,21 +587,27 @@
     }
   }
 
-  async function writeTextDocument(type, name, markdown) {
+  async function writeTextDocument(type, name, markdown, subfolder = '') {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     await refreshStoredFolderHandle();
     const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
     const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'monsters' : 'notes';
+    const nestedPath = String(subfolder || '').trim().replace(/\\/g, '/');
+    const nestedParts = nestedPath.split('/').map((part) => part.trim()).filter(Boolean);
+    if (nestedParts.some((part) => part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part))) {
+      throw new Error('Enter a valid subfolder path.');
+    }
     const slug = String(name || 'untitled')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'untitled';
     await ensureStructure();
-    let path = `${folder}/${slug}.md`;
+    const targetFolder = [folder, ...nestedParts].join('/');
+    let path = `${targetFolder}/${slug}.md`;
     try {
       await getFileHandle(path);
       const suffix = Date.now().toString(36);
-      path = `${folder}/${slug}-${suffix}.md`;
+      path = `${targetFolder}/${slug}-${suffix}.md`;
     } catch {
       // path is available
     }
@@ -521,7 +619,7 @@
       '---',
       '',
     ].join('\n');
-    const documentSlug = path.split('/').pop().replace(/\.md$/i, '');
+    const documentSlug = path.slice(folder.length + 1).replace(/\.md$/i, '').replace(/\//g, '-');
     const body = safeType === 'monster'
       ? ensureMonsterTrackingFields(markdown, documentSlug)
       : String(markdown || '').trim();
@@ -721,8 +819,11 @@
     writeFile,
     importImageFile,
     removeFile,
+    removeDirectory,
     renameFile,
     listFiles,
+    listDirectoryEntries,
+    createDirectory,
     readAllFiles,
     loadFolderContents,
     ensureMonsterTrackingFields,

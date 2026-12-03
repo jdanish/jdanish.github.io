@@ -215,6 +215,7 @@
         if (action === 'create-monster') {
           const created = await window.GM.monsterImporter?.createFromSelection?.(current.rawText || current.text, current);
           if (!created) throw new Error('The monster importer is not ready yet.');
+          if (created.pendingFolderSelection) return;
           window.GM.popup?.hide?.();
           if (created.downloaded) {
             const message = created.fallbackReason

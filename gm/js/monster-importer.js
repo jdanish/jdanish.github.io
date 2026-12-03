@@ -191,9 +191,20 @@
     }
 
     const status = window.GM.data?.getStatus?.() || {};
+    if (status.connected && !status.readOnly && context.destinationSelected !== true) {
+      window.GM.ui?.openDocumentBrowser?.({
+        mode: 'capture-monster',
+        type: 'monster',
+        initialFolder: 'monsters',
+        allowedRoot: 'monsters',
+        title: 'Choose a Monster Folder',
+        pendingMonsterSelection: { text, context },
+      });
+      return { ...parsed, pendingFolderSelection: true };
+    }
     if (status.connected && !status.readOnly) {
       try {
-        const path = await window.GM.data.writeTextDocument('monster', parsed.name, markdown);
+        const path = await window.GM.data.writeTextDocument('monster', parsed.name, markdown, context.subfolder || '');
         await window.GM.sidebarData?.openDocument?.(path);
         window.GM.ui?.refreshSidebarFromData?.();
         window.GM.ui?.setSidebarTab?.('current');
@@ -223,7 +234,7 @@
     return { ...parsed, markdown, path: null, filename: link.download, downloaded: true, ...(fallbackReason ? { fallbackReason } : {}) };
   }
 
-  async function importText(text) {
+  async function importText(text, subfolder = '') {
     const parsed = parseStatBlock(text);
     const dataStatus = window.GM.data?.getStatus?.() || {};
     if (dataStatus.readOnly) throw new Error('Server data is read-only; imports cannot be saved there. Download the data folder first or connect a writable local folder.');
@@ -231,28 +242,31 @@
       window.GM.sidebarData?.importMarkdownFromText?.('current', parsed.markdown);
       return { ...parsed, path: null };
     }
-    const path = await window.GM.data.writeTextDocument('monster', parsed.name, parsed.markdown);
+    const path = await window.GM.data.writeTextDocument('monster', parsed.name, parsed.markdown, subfolder);
     await window.GM.sidebarData?.openDocument?.(path);
     window.GM.ui?.refreshSidebarFromData?.();
     return { ...parsed, path };
   }
 
-  function openImporter() {
+  function openImporter(options = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'monster-importer';
+    const destination = `monsters${options.subfolder ? `/${options.subfolder}` : ''}/`;
     wrap.innerHTML = `
+      <p class="monster-import-destination">Save imported monster to <strong data-monster-destination></strong></p>
       <label class="monster-import-label">Paste a monster stat block</label>
       <textarea rows="22" data-monster-source placeholder="# Star Horror\n\nAttributes\nAgility d8, Smarts d10...\n\nSkills\nFighting d10, Notice d8...\n\nPace 6; Parry 7; Toughness 11"></textarea>
       <div class="reference-entry-actions"><button type="button" data-action="import" class="primary">Import Monster</button><button type="button" data-action="cancel">Cancel</button></div>
       <div class="monster-import-status"></div>
     `;
+    wrap.querySelector('[data-monster-destination]').textContent = destination;
     window.GM.popup?.show?.({ title: 'Import Monster', content: wrap, className: 'monster-import-popup', width: 700, closeOnScroll: false });
     wrap.querySelector('[data-action="cancel"]').addEventListener('click', () => window.GM.popup?.hide?.());
     wrap.querySelector('[data-action="import"]').addEventListener('click', async () => {
       const text = wrap.querySelector('[data-monster-source]').value;
       const status = wrap.querySelector('.monster-import-status');
       try {
-        const imported = await importText(text);
+        const imported = await importText(text, options.subfolder || '');
         status.textContent = imported.path ? `Imported to ${imported.path}` : 'Imported into the current view. Connect a data folder to save a monster file.';
         if (imported.path) window.setTimeout(() => window.GM.popup?.hide?.(), 500);
       } catch (err) {
