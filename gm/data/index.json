@@ -234,6 +234,14 @@
       "wilderness stride@@fantasy": {
         "label": "Wilderness Stride",
         "source": "fantasy/95?highlight=WILDERNESS%20STRIDE"
+      },
+      "daimyr@@occult": {
+        "label": "Daimyr",
+        "source": "occult/162?highlight=Daimyr"
+      },
+      "antimagick strike (sanctifier)@@occult": {
+        "label": "Antimagick Strike (Sanctifier)",
+        "source": "occult/172?highlight=Antimagick%20Strike%20(Sanctifier)"
       }
     },
     "ancestries": {
@@ -978,6 +986,13 @@
       "zembahk@@rifts_atlantis": {
         "label": "Zembahk",
         "source": "rifts_atlantis/39?highlight=Zembahk"
+      },
+      "human@@occult": {
+        "label": "Human",
+        "source": "occult/11?highlight=Human",
+        "aliases": [
+          "Ancestry (Human)"
+        ]
       }
     },
     "armor": {
@@ -1270,6 +1285,90 @@
       "wizard@@swpf_core": {
         "label": "Wizard",
         "source": "swpf_core/68?highlight=Wizard"
+      },
+      "black hat@@occult": {
+        "label": "Black Hat",
+        "source": "occult/6?highlight=Black%20Hat"
+      },
+      "blue eagle@@occult": {
+        "label": "Blue Eagle",
+        "source": "occult/13?highlight=Blue%20Eagle"
+      },
+      "mr. stitch@@occult": {
+        "label": "Mr. Stitch",
+        "source": "occult/12?highlight=Mr.%20Stitch"
+      },
+      "professor primate@@occult": {
+        "label": "Professor Primate",
+        "source": "occult/22?highlight=Professor%20Primate"
+      },
+      "lycanthra@@occult": {
+        "label": "Lycanthra",
+        "source": "occult/35?highlight=Lycanthra"
+      },
+      "griselle@@occult": {
+        "label": "Griselle",
+        "source": "occult/19?highlight=Griselle"
+      },
+      "freeze frame@@occult": {
+        "label": "Freeze Frame",
+        "source": "occult/111?highlight=Freeze%20Frame"
+      },
+      "victor gervaise@@occult": {
+        "label": "Victor Gervaise",
+        "source": "occult/71?highlight=Victor%20Gervaise"
+      },
+      "aleric \"dusty\" voss@@occult": {
+        "label": "Aleric “Dusty” Voss",
+        "source": "occult/120?highlight=Aleric%20%E2%80%9CDusty%E2%80%9D%20Voss"
+      },
+      "\"inkfinger\" alastair doyle@@occult": {
+        "label": "“Inkfinger” Alastair Doyle",
+        "source": "occult/99?highlight=%E2%80%9CInkfinger%E2%80%9D%20Alastair%20Doyle"
+      },
+      "madame ruby calhoun@@occult": {
+        "label": "Madame Ruby Calhoun",
+        "source": "occult/99?highlight=Madame%20Ruby%20Calhoun"
+      },
+      "the reaper@@occult": {
+        "label": "The Reaper",
+        "source": "occult/7?highlight=The%20Reaper"
+      },
+      "the technologist@@occult": {
+        "label": "The Technologist",
+        "source": "occult/11?highlight=The%20Technologist"
+      },
+      "old ivory@@occult": {
+        "label": "Old Ivory",
+        "source": "occult/98?highlight=Old%20Ivory"
+      },
+      "detective lieutenant eleanor \"ellie\" stroud@@occult": {
+        "label": "Detective Lieutenant Eleanor “Ellie” Stroud",
+        "source": "occult/172?highlight=Detective%20Lieutenant%20Eleanor%20%E2%80%9CEllie%E2%80%9D%20Stroud"
+      },
+      "lady ash@@occult": {
+        "label": "Lady Ash",
+        "source": "occult/145?highlight=Lady%20Ash"
+      },
+      "dynamo jack@@occult": {
+        "label": "Dynamo Jack",
+        "source": "occult/145?highlight=Dynamo%20Jack"
+      },
+      "the crimson glove@@occult": {
+        "label": "The Crimson Glove",
+        "source": "occult/146?highlight=The%20Crimson%20Glove"
+      },
+      "ricochet@@occult": {
+        "label": "Ricochet",
+        "source": "occult/146?highlight=Ricochet"
+      },
+      "the breaker@@occult": {
+        "label": "The Breaker",
+        "source": "occult/147?highlight=The%20Breaker"
+      },
+      "the lantern@@occult": {
+        "label": "The Lantern",
+        "source": "occult/147?highlight=The%20Lantern"
       }
     },
     "edges": {
@@ -4901,6 +5000,162 @@
       "zombie master@@horror": {
         "label": "Zombie Master",
         "source": "horror/19?highlight=ZOMBIE%20MASTER"
+      },
+      "ghost fighting techniques@@occult": {
+        "label": "Ghost Fighting Techniques",
+        "source": "occult/17?highlight=Ghost%20Fighting%20Techniques"
+      },
+      "artificer (no power points)@@occult": {
+        "label": "Artificer (No Power Points)",
+        "source": "occult/17?highlight=Artificer%20(No%20Power%20Points)"
+      },
+      "channeling (no power points)@@occult": {
+        "label": "Channeling (No Power Points)",
+        "source": "occult/18?highlight=Channeling%20(No%20Power%20Points)"
+      },
+      "favored (no power points)@@occult": {
+        "label": "Favored (No Power Points)",
+        "source": "occult/18?highlight=Favored%20(No%20Power%20Points)"
+      },
+      "gadgeteer (no power points)@@occult": {
+        "label": "Gadgeteer (No Power Points)",
+        "source": "occult/18?highlight=Gadgeteer%20(No%20Power%20Points)"
+      },
+      "mercy (no power points)@@occult": {
+        "label": "Mercy (No Power Points)",
+        "source": "occult/18?highlight=Mercy%20(No%20Power%20Points)"
+      },
+      "power surge (no power points)@@occult": {
+        "label": "Power Surge (No Power Points)",
+        "source": "occult/18?highlight=Power%20Surge%20(No%20Power%20Points)"
+      },
+      "sixth sense (no power points)@@occult": {
+        "label": "Sixth Sense (No Power Points)",
+        "source": "occult/19?highlight=Sixth%20Sense%20(No%20Power%20Points)"
+      },
+      "soul drain (no power points)@@occult": {
+        "label": "Soul Drain (No Power Points)",
+        "source": "occult/19?highlight=Soul%20Drain%20(No%20Power%20Points)"
+      },
+      "wizard (no power points)@@occult": {
+        "label": "Wizard (No Power Points)",
+        "source": "occult/19?highlight=Wizard%20(No%20Power%20Points)"
+      },
+      "i know someone@@occult": {
+        "label": "I Know Someone",
+        "source": "occult/20?highlight=I%20Know%20Someone"
+      },
+      "genius of dreadful devices@@occult": {
+        "label": "Genius of Dreadful Devices",
+        "source": "occult/20?highlight=Genius%20of%20Dreadful%20Devices"
+      },
+      "gravebound tenacity@@occult": {
+        "label": "Gravebound Tenacity",
+        "source": "occult/20?highlight=Gravebound%20Tenacity"
+      },
+      "mad efficiency@@occult": {
+        "label": "Mad Efficiency",
+        "source": "occult/21?highlight=Mad%20Efficiency"
+      },
+      "quantum insight@@occult": {
+        "label": "Quantum Insight",
+        "source": "occult/21?highlight=Quantum%20Insight"
+      },
+      "resonance specialist@@occult": {
+        "label": "Resonance Specialist",
+        "source": "occult/21?highlight=Resonance%20Specialist"
+      },
+      "spirit intuition@@occult": {
+        "label": "Spirit Intuition",
+        "source": "occult/21?highlight=Spirit%20Intuition"
+      },
+      "tinkerer's touch@@occult": {
+        "label": "Tinkerer’s Touch",
+        "source": "occult/21?highlight=Tinkerer%E2%80%99s%20Touch"
+      },
+      "masked vigilante@@occult": {
+        "label": "Masked Vigilante",
+        "source": "occult/21?highlight=Masked%20Vigilante",
+        "aliases": [
+          "Arcane Background: Masked Vigilante"
+        ]
+      },
+      "alchemist (oc)@@occult": {
+        "label": "Alchemist (OC)",
+        "source": "occult/23?highlight=Alchemist%20(OC)",
+        "aliases": [
+          "Arcane Background: Alchemist (OC)"
+        ]
+      },
+      "demonologist (oc)@@occult": {
+        "label": "Demonologist (OC)",
+        "source": "occult/25?highlight=Demonologist%20(OC)",
+        "aliases": [
+          "Arcane Background: Demonologist (OC)"
+        ]
+      },
+      "fortune teller (oc)@@occult": {
+        "label": "Fortune Teller (OC)",
+        "source": "occult/25?highlight=Fortune%20Teller%20(OC)",
+        "aliases": [
+          "Arcane Background: Fortune Teller (OC)"
+        ]
+      },
+      "medium (oc)@@occult": {
+        "label": "Medium (OC)",
+        "source": "occult/26?highlight=Medium%20(OC)",
+        "aliases": [
+          "Arcane Background: Medium (OC)"
+        ]
+      },
+      "occultist (oc)@@occult": {
+        "label": "Occultist (OC)",
+        "source": "occult/27?highlight=Occultist%20(OC)",
+        "aliases": [
+          "Arcane Background: Occultist (OC)"
+        ]
+      },
+      "priest (oc)@@occult": {
+        "label": "Priest (OC)",
+        "source": "occult/27?highlight=Priest%20(OC)",
+        "aliases": [
+          "Arcane Background: Priest (OC)"
+        ]
+      },
+      "psychic investigator (oc)@@occult": {
+        "label": "Psychic Investigator (OC)",
+        "source": "occult/28?highlight=Psychic%20Investigator%20(OC)",
+        "aliases": [
+          "Arcane Background: Psychic Investigator (OC)"
+        ]
+      },
+      "voodooist (oc)@@occult": {
+        "label": "Voodooist (OC)",
+        "source": "occult/29?highlight=Voodooist%20(OC)",
+        "aliases": [
+          "Arcane Background: Voodooist (OC)"
+        ]
+      },
+      "warlock/witch (oc)@@occult": {
+        "label": "Warlock/Witch (OC)",
+        "source": "occult/30?highlight=Warlock%2FWitch%20(OC)",
+        "aliases": [
+          "Arcane Background: Warlock/Witch (OC)"
+        ]
+      },
+      "weird scientist (oc)@@occult": {
+        "label": "Weird Scientist (OC)",
+        "source": "occult/33?highlight=Weird%20Scientist%20(OC)",
+        "aliases": [
+          "Arcane Background: Weird Scientist (OC)"
+        ]
+      },
+      "arcane background (monster)@@occult": {
+        "label": "Arcane Background (Monster)",
+        "source": "occult/34?highlight=Arcane%20Background%20(Monster)",
+        "aliases": [
+          "Monster Arcane Background"
+        ]
       }
     },
     "factions": {
@@ -5095,6 +5350,30 @@
       "xiticix hivelands@@rifts_gm_handbook": {
         "label": "Xiticix Hivelands",
         "source": "rifts_gm_handbook/18?highlight=Xiticix%20Hivelands"
+      },
+      "the four factions@@occult": {
+        "label": "The Four Factions",
+        "source": "occult/140?highlight=The%20Four%20Factions"
+      },
+      "dust union@@occult": {
+        "label": "Dust Union",
+        "source": "occult/141?highlight=Dust%20Union"
+      },
+      "the brotherhood of the reaper@@occult": {
+        "label": "The Brotherhood of the Reaper",
+        "source": "occult/148?highlight=The%20Brotherhood%20of%20the%20Reaper"
+      },
+      "the societas immortalis@@occult": {
+        "label": "The Societas Immortalis",
+        "source": "occult/151?highlight=The%20Societas%20Immortalis"
+      },
+      "the union sentinels@@occult": {
+        "label": "The Union Sentinels",
+        "source": "occult/145?highlight=The%20Union%20Sentinels"
+      },
+      "an independent factor@@occult": {
+        "label": "An Independent Factor",
+        "source": "occult/158?highlight=An%20Independent%20Factor"
       }
     },
     "hindrances": {
@@ -5749,6 +6028,69 @@
       "zero-g sickness@@sfc": {
         "label": "Zero-g sickness",
         "source": "sfc/24?highlight=ZERO-G%20SICKNESS"
+      },
+      "enemy (minor or major)@@occult": {
+        "label": "Enemy (Minor or Major)",
+        "source": "occult/14?highlight=Enemy%20(Minor%20or%20Major)",
+        "aliases": [
+          "Enemy"
+        ]
+      },
+      "secret identity (major)@@occult": {
+        "label": "Secret Identity (Major)",
+        "source": "occult/14?highlight=Secret%20Identity%20(Major)",
+        "aliases": [
+          "Secret Identity"
+        ]
+      },
+      "terminal illness (minor or major)@@occult": {
+        "label": "Terminal Illness (Minor or Major)",
+        "source": "occult/15?highlight=Terminal%20Illness%20(Minor%20or%20Major)",
+        "aliases": [
+          "Terminal Illness"
+        ]
+      },
+      "wanted (major or minor)@@occult": {
+        "label": "Wanted (Major or Minor)",
+        "source": "occult/15?highlight=Wanted%20(Major%20or%20Minor)",
+        "aliases": [
+          "Wanted"
+        ]
+      },
+      "vow (major or minor)@@occult": {
+        "label": "Vow (Major or Minor)",
+        "source": "occult/15?highlight=Vow%20(Major%20or%20Minor)",
+        "aliases": [
+          "Vow"
+        ]
+      },
+      "bound by tradition (minor or major)@@occult": {
+        "label": "Bound by Tradition (Minor or Major)",
+        "source": "occult/15?highlight=Bound%20by%20Tradition%20(Minor%20or%20Major)",
+        "aliases": [
+          "Bound by Tradition"
+        ]
+      },
+      "fresh new face (minor or major)@@occult": {
+        "label": "Fresh New Face (Minor or Major)",
+        "source": "occult/16?highlight=Fresh%20New%20Face%20(Minor%20or%20Major)",
+        "aliases": [
+          "Fresh New Face"
+        ]
+      },
+      "haunted (major)@@occult": {
+        "label": "Haunted (Major)",
+        "source": "occult/16?highlight=Haunted%20(Major)",
+        "aliases": [
+          "Haunted"
+        ]
+      },
+      "mark of the otherworld (minor)@@occult": {
+        "label": "Mark of the Otherworld (Minor)",
+        "source": "occult/16?highlight=Mark%20of%20the%20Otherworld%20(Minor)",
+        "aliases": [
+          "Mark of the Otherworld"
+        ]
       }
     },
     "items": {
@@ -6774,6 +7116,18 @@
       "wrist-mounted grapple line@@starbreaker_core": {
         "label": "Wrist-Mounted Grapple Line",
         "source": "starbreaker_core/84?highlight=Wrist-Mounted%20Grapple%20Line"
+      },
+      "arcane devices@@occult": {
+        "label": "Arcane Devices",
+        "source": "occult/31?highlight=Arcane%20Devices"
+      },
+      "magick items@@occult": {
+        "label": "Magick Items",
+        "source": "occult/75?highlight=Magick%20Items"
+      },
+      "sanctifier@@occult": {
+        "label": "Sanctifier",
+        "source": "occult/172?highlight=Sanctifier"
       }
     },
     "locations": {
@@ -6908,6 +7262,74 @@
       "uptown@@ne_invasion": {
         "label": "Uptown",
         "source": "ne_invasion/6?highlight=Uptown"
+      },
+      "occult city map@@occult": {
+        "label": "Occult City Map",
+        "source": "occult/46?highlight=Occult%20City%20Map"
+      },
+      "ashhaven@@occult": {
+        "label": "Ashhaven",
+        "source": "occult/47?highlight=Ashhaven"
+      },
+      "the downs@@occult": {
+        "label": "The Downs",
+        "source": "occult/51?highlight=The%20Downs"
+      },
+      "ironborough@@occult": {
+        "label": "Ironborough",
+        "source": "occult/53?highlight=Ironborough"
+      },
+      "lowwater@@occult": {
+        "label": "Lowwater",
+        "source": "occult/55?highlight=Lowwater"
+      },
+      "the maze@@occult": {
+        "label": "The Maze",
+        "source": "occult/57?highlight=The%20Maze"
+      },
+      "the nightmare@@occult": {
+        "label": "The Nightmare",
+        "source": "occult/57?highlight=The%20Nightmare"
+      },
+      "hex dens@@occult": {
+        "label": "Hex Dens",
+        "source": "occult/68?highlight=Hex%20Dens"
+      },
+      "hex den listings@@occult": {
+        "label": "Hex Den Listings",
+        "source": "occult/69?highlight=Hex%20Den%20Listings"
+      },
+      "hex havens@@occult": {
+        "label": "Hex Havens",
+        "source": "occult/69?highlight=Hex%20Havens"
+      },
+      "the bound book@@occult": {
+        "label": "The Bound Book",
+        "source": "occult/69?highlight=The%20Bound%20Book"
+      },
+      "the devil's due@@occult": {
+        "label": "The Devil’s Due",
+        "source": "occult/70?highlight=The%20Devil%E2%80%99s%20Due"
+      },
+      "the glass jackal@@occult": {
+        "label": "The Glass Jackal",
+        "source": "occult/70?highlight=The%20Glass%20Jackal"
+      },
+      "the keel@@occult": {
+        "label": "The Keel",
+        "source": "occult/71?highlight=The%20Keel"
+      },
+      "mire@@occult": {
+        "label": "Mire",
+        "source": "occult/72?highlight=Mire"
+      },
+      "the scarlet skull@@occult": {
+        "label": "The Scarlet Skull",
+        "source": "occult/72?highlight=The%20Scarlet%20Skull"
+      },
+      "stefan's fortunes@@occult": {
+        "label": "Stefan’s Fortunes",
+        "source": "occult/73?highlight=Stefan%E2%80%99s%20Fortunes"
       }
     },
     "modifiers": {
@@ -11412,6 +11834,106 @@
       "zombie@@swpf_core": {
         "label": "Zombie",
         "source": "swpf_core/250?highlight=Zombie"
+      },
+      "angel@@occult": {
+        "label": "Angel",
+        "source": "occult/34?highlight=Angel"
+      },
+      "demon@@occult": {
+        "label": "Demon",
+        "source": "occult/34?highlight=Demon"
+      },
+      "mummy@@occult": {
+        "label": "Mummy",
+        "source": "occult/34?highlight=Mummy"
+      },
+      "patchwork monster@@occult": {
+        "label": "Patchwork Monster",
+        "source": "occult/34?highlight=Patchwork%20Monster"
+      },
+      "phantom@@occult": {
+        "label": "Phantom",
+        "source": "occult/35?highlight=Phantom"
+      },
+      "revenant@@occult": {
+        "label": "Revenant",
+        "source": "occult/35?highlight=Revenant"
+      },
+      "vampire@@occult": {
+        "label": "Vampire",
+        "source": "occult/35?highlight=Vampire"
+      },
+      "werewolf@@occult": {
+        "label": "Werewolf",
+        "source": "occult/35?highlight=Werewolf"
+      },
+      "daimyr@@occult": {
+        "label": "Daimyr",
+        "source": "occult/162?highlight=Daimyr"
+      },
+      "daimark lord, nullveil@@occult": {
+        "label": "Daimark Lord, Nullveil",
+        "source": "occult/162?highlight=Daimark%20Lord%2C%20Nullveil"
+      },
+      "daimyri archer@@occult": {
+        "label": "Daimyri Archer",
+        "source": "occult/163?highlight=Daimyri%20Archer"
+      },
+      "daimyri champion@@occult": {
+        "label": "Daimyri Champion",
+        "source": "occult/163?highlight=Daimyri%20Champion"
+      },
+      "daimyri lieutenant@@occult": {
+        "label": "Daimyri Lieutenant",
+        "source": "occult/164?highlight=Daimyri%20Lieutenant"
+      },
+      "daimyri shield-bearer@@occult": {
+        "label": "Daimyri Shield-Bearer",
+        "source": "occult/164?highlight=Daimyri%20Shield-Bearer"
+      },
+      "black-eyed kids@@occult": {
+        "label": "Black-Eyed Kids",
+        "source": "occult/165?highlight=Black-Eyed%20Kids"
+      },
+      "emily wicklow (banshee)@@occult": {
+        "label": "Emily Wicklow (Banshee)",
+        "source": "occult/165?highlight=Emily%20Wicklow%20(Banshee)"
+      },
+      "jealous ghost@@occult": {
+        "label": "Jealous Ghost",
+        "source": "occult/166?highlight=Jealous%20Ghost"
+      },
+      "mother vespera@@occult": {
+        "label": "Mother Vespera",
+        "source": "occult/166?highlight=Mother%20Vespera"
+      },
+      "nightmare corpse@@occult": {
+        "label": "Nightmare Corpse",
+        "source": "occult/167?highlight=Nightmare%20Corpse"
+      },
+      "nightmare flesh@@occult": {
+        "label": "Nightmare Flesh",
+        "source": "occult/167?highlight=Nightmare%20Flesh"
+      },
+      "nightmare ghoul@@occult": {
+        "label": "Nightmare Ghoul",
+        "source": "occult/168?highlight=Nightmare%20Ghoul"
+      },
+      "umbra eviscerant@@occult": {
+        "label": "Umbra Eviscerant",
+        "source": "occult/168?highlight=Umbra%20Eviscerant"
+      },
+      "young ghost@@occult": {
+        "label": "Young Ghost",
+        "source": "occult/169?highlight=Young%20Ghost"
+      },
+      "spider automaton@@occult": {
+        "label": "Spider Automaton",
+        "source": "occult/112?highlight=Spider%20Automaton"
+      },
+      "stygian automated machine (s.a.m.)@@occult": {
+        "label": "Stygian Automated Machine (S.A.M.)",
+        "source": "occult/113?highlight=Stygian%20Automated%20Machine%20(S.A.M.)"
       }
     },
     "npcs": {
@@ -11726,6 +12248,62 @@
       "zargus the great@@rifts_na_foes": {
         "label": "Zargus the Great",
         "source": "rifts_na_foes/22?highlight=Zargus%20the%20Great"
+      },
+      "innocent bystander@@occult": {
+        "label": "Innocent Bystander",
+        "source": "occult/169?highlight=Innocent%20Bystander"
+      },
+      "newsies@@occult": {
+        "label": "Newsies",
+        "source": "occult/170?highlight=Newsies"
+      },
+      "ocpd beat cop@@occult": {
+        "label": "OCPD Beat Cop",
+        "source": "occult/171?highlight=OCPD%20Beat%20Cop"
+      },
+      "ocpd detective@@occult": {
+        "label": "OCPD Detective",
+        "source": "occult/171?highlight=OCPD%20Detective"
+      },
+      "police lieutenant@@occult": {
+        "label": "Police Lieutenant",
+        "source": "occult/171?highlight=Police%20Lieutenant"
+      },
+      "s.w.o.r.d. agent@@occult": {
+        "label": "S.W.O.R.D. Agent",
+        "source": "occult/172?highlight=S.W.O.R.D.%20Agent"
+      },
+      "concordium member@@occult": {
+        "label": "Concordium Member",
+        "source": "occult/154?highlight=Concordium%20Member"
+      },
+      "dust breather@@occult": {
+        "label": "Dust Breather",
+        "source": "occult/143?highlight=Dust%20Breather"
+      },
+      "dust union street leader@@occult": {
+        "label": "Dust Union Street Leader",
+        "source": "occult/143?highlight=Dust%20Union%20Street%20Leader"
+      },
+      "dust union thug@@occult": {
+        "label": "Dust Union Thug",
+        "source": "occult/142?highlight=Dust%20Union%20Thug"
+      },
+      "brotherhood agents@@occult": {
+        "label": "Brotherhood Agents",
+        "source": "occult/150?highlight=Brotherhood%20Agents"
+      },
+      "brotherhood leaders@@occult": {
+        "label": "Brotherhood Leaders",
+        "source": "occult/150?highlight=Brotherhood%20Leaders"
+      },
+      "brotherhood warlocks@@occult": {
+        "label": "Brotherhood Warlocks",
+        "source": "occult/150?highlight=Brotherhood%20Warlocks"
+      },
+      "union sentinels member@@occult": {
+        "label": "Union Sentinels Member",
+        "source": "occult/145?highlight=Union%20Sentinels%20Member"
       }
     },
     "organizations": {
@@ -11837,6 +12415,30 @@
         "aliases": [
           "World Anomaly Defense Initiative"
         ]
+      },
+      "occult city police department (ocpd)@@occult": {
+        "label": "Occult City Police Department (OCPD)",
+        "source": "occult/171?highlight=Occult%20City%20Police%20Department%20(OCPD)"
+      },
+      "s.w.o.r.d.@@occult": {
+        "label": "S.W.O.R.D.",
+        "source": "occult/172?highlight=S.W.O.R.D."
+      },
+      "the brotherhood of the reaper@@occult": {
+        "label": "The Brotherhood of the Reaper",
+        "source": "occult/148?highlight=The%20Brotherhood%20of%20the%20Reaper"
+      },
+      "the dust union@@occult": {
+        "label": "The Dust Union",
+        "source": "occult/141?highlight=The%20Dust%20Union"
+      },
+      "the societas immortalis@@occult": {
+        "label": "The Societas Immortalis",
+        "source": "occult/151?highlight=The%20Societas%20Immortalis"
+      },
+      "the union sentinels@@occult": {
+        "label": "The Union Sentinels",
+        "source": "occult/145?highlight=The%20Union%20Sentinels"
       }
     },
     "other": {
@@ -13658,6 +14260,38 @@
       "wound penalties@@swpf_core": {
         "label": "Wound Penalties",
         "source": "swpf_core/126?highlight=Wound%20Penalties"
+      },
+      "vigilante creation@@occult": {
+        "label": "Vigilante Creation",
+        "source": "occult/10?highlight=Vigilante%20Creation"
+      },
+      "advancement@@occult": {
+        "label": "Advancement",
+        "source": "occult/42?highlight=Advancement"
+      },
+      "arcane background summaries@@occult": {
+        "label": "Arcane Background Summaries",
+        "source": "occult/37?highlight=Arcane%20Background%20Summaries"
+      },
+      "hindrance summaries@@occult": {
+        "label": "Hindrance Summaries",
+        "source": "occult/37?highlight=Hindrance%20Summaries"
+      },
+      "edge summaries@@occult": {
+        "label": "Edge Summaries",
+        "source": "occult/39?highlight=Edge%20Summaries"
+      },
+      "skills summaries@@occult": {
+        "label": "Skills Summaries",
+        "source": "occult/37?highlight=Skills%20Summaries"
+      },
+      "arcane devices@@occult": {
+        "label": "Arcane Devices",
+        "source": "occult/31?highlight=Arcane%20Devices"
+      },
+      "magick items@@occult": {
+        "label": "Magick Items",
+        "source": "occult/75?highlight=Magick%20Items"
       }
     },
     "setting_references": {
@@ -14032,6 +14666,62 @@
       "whale singers@@rifts_atlantis": {
         "label": "Whale Singers",
         "source": "rifts_atlantis/122?highlight=Whale%20Singers"
+      },
+      "what is occult city@@occult": {
+        "label": "What Is Occult City",
+        "source": "occult/5?highlight=What%20Is%20Occult%20City"
+      },
+      "the three tones of occult city@@occult": {
+        "label": "The Three Tones of Occult City",
+        "source": "occult/8?highlight=The%20Three%20Tones%20of%20Occult%20City"
+      },
+      "a brief history of occult city@@occult": {
+        "label": "A Brief History of Occult City",
+        "source": "occult/44?highlight=A%20Brief%20History%20of%20Occult%20City"
+      },
+      "citizens and denizens of occult city@@occult": {
+        "label": "Citizens and Denizens of Occult City",
+        "source": "occult/140?highlight=Citizens%20and%20Denizens%20of%20Occult%20City"
+      },
+      "things of the nightmare@@occult": {
+        "label": "Things of the Nightmare",
+        "source": "occult/162?highlight=Things%20of%20the%20Nightmare"
+      },
+      "one-session savage tales@@occult": {
+        "label": "One-Session Savage Tales",
+        "source": "occult/133?highlight=One-Session%20Savage%20Tales"
+      },
+      "don't fear the reaper@@occult": {
+        "label": "Don’t Fear the Reaper",
+        "source": "occult/93?highlight=Don%E2%80%99t%20Fear%20the%20Reaper"
+      },
+      "the bones of emily wicklow@@occult": {
+        "label": "The Bones of Emily Wicklow",
+        "source": "occult/133?highlight=The%20Bones%20of%20Emily%20Wicklow"
+      },
+      "the nightmare engine@@occult": {
+        "label": "The Nightmare Engine",
+        "source": "occult/104?highlight=The%20Nightmare%20Engine"
+      },
+      "the screams of emily wicklow@@occult": {
+        "label": "The Screams of Emily Wicklow",
+        "source": "occult/95?highlight=The%20Screams%20of%20Emily%20Wicklow"
+      },
+      "the technologist's last stand@@occult": {
+        "label": "The Technologist’s Last Stand",
+        "source": "occult/110?highlight=The%20Technologist%E2%80%99s%20Last%20Stand"
+      },
+      "the umbral harmonic resonator@@occult": {
+        "label": "The Umbral Harmonic Resonator",
+        "source": "occult/108?highlight=The%20Umbral%20Harmonic%20Resonator"
+      },
+      "nightmare no more@@occult": {
+        "label": "Nightmare No More",
+        "source": "occult/127?highlight=Nightmare%20No%20More"
+      },
+      "the union sentinels bank job@@occult": {
+        "label": "The Union Sentinels Bank Job",
+        "source": "occult/138?highlight=The%20Union%20Sentinels%20Bank%20Job"
       }
     },
     "setting_rules": {
@@ -14654,6 +15344,38 @@
       "wound cap@@swade": {
         "label": "Wound Cap",
         "source": "swade/140?highlight=WOUND%20CAP"
+      },
+      "fire burns everything@@occult": {
+        "label": "Fire Burns Everything",
+        "source": "occult/61?highlight=Fire%20Burns%20Everything"
+      },
+      "following the leads@@occult": {
+        "label": "Following the Leads",
+        "source": "occult/62?highlight=Following%20the%20Leads"
+      },
+      "no power points@@occult": {
+        "label": "No Power Points",
+        "source": "occult/62?highlight=No%20Power%20Points"
+      },
+      "pulp action movement@@occult": {
+        "label": "Pulp Action Movement",
+        "source": "occult/62?highlight=Pulp%20Action%20Movement"
+      },
+      "save the innocent@@occult": {
+        "label": "Save the Innocent",
+        "source": "occult/63?highlight=Save%20the%20Innocent"
+      },
+      "the shadowclock@@occult": {
+        "label": "The Shadowclock",
+        "source": "occult/63?highlight=The%20Shadowclock"
+      },
+      "you gotta have faith@@occult": {
+        "label": "You Gotta Have Faith",
+        "source": "occult/64?highlight=You%20Gotta%20Have%20Faith"
+      },
+      "wounds and wound cap@@occult": {
+        "label": "Wounds and Wound Cap",
+        "source": "occult/64?highlight=Wounds%20and%20Wound%20Cap"
       }
     },
     "situational_rules": {
@@ -14882,6 +15604,10 @@
       "hypertech@@starbreaker_core": {
         "label": "Hypertech",
         "source": "starbreaker_core/78?highlight=Hypertech"
+      },
+      "alchemy@@occult": {
+        "label": "Alchemy",
+        "source": "occult/17?highlight=Alchemy"
       }
     },
     "status_conditions": {
@@ -15214,6 +15940,82 @@
       "wondrous items table@@fantasy": {
         "label": "Wondrous Items Table",
         "source": "fantasy/155?highlight=Wondrous%20Items"
+      },
+      "savage tale creation tables@@occult": {
+        "label": "Savage Tale Creation Tables",
+        "source": "occult/78?highlight=Savage%20Tale%20Creation%20Tables"
+      },
+      "tale theme table@@occult": {
+        "label": "Tale Theme Table",
+        "source": "occult/80?highlight=Tale%20Theme%20Table"
+      },
+      "faction table@@occult": {
+        "label": "Faction Table",
+        "source": "occult/82?highlight=Faction%20Table"
+      },
+      "strange encounter table@@occult": {
+        "label": "Strange Encounter Table",
+        "source": "occult/83?highlight=Strange%20Encounter%20Table"
+      },
+      "key location table@@occult": {
+        "label": "Key Location Table",
+        "source": "occult/85?highlight=Key%20Location%20Table"
+      },
+      "tale twist table@@occult": {
+        "label": "Tale Twist Table",
+        "source": "occult/86?highlight=Tale%20Twist%20Table"
+      },
+      "optional poker hand table@@occult": {
+        "label": "Optional Poker Hand Table",
+        "source": "occult/87?highlight=Optional%20Poker%20Hand%20Table"
+      },
+      "savage tale example draw@@occult": {
+        "label": "Savage Tale Example Draw",
+        "source": "occult/88?highlight=Savage%20Tale%20Example%20Draw"
+      },
+      "citizens of occult city creation tables@@occult": {
+        "label": "Citizens of Occult City Creation Tables",
+        "source": "occult/89?highlight=Citizens%20of%20Occult%20City%20Creation%20Tables"
+      },
+      "citizens table card #1@@occult": {
+        "label": "Citizens Table Card #1",
+        "source": "occult/89?highlight=Citizens%20Table%20Card%20%231"
+      },
+      "citizens table card #2@@occult": {
+        "label": "Citizens Table Card #2",
+        "source": "occult/90?highlight=Citizens%20Table%20Card%20%232"
+      },
+      "example citizen 21 draw@@occult": {
+        "label": "Example Citizen 21 Draw",
+        "source": "occult/90?highlight=Example%20Citizen%2021%20Draw"
+      },
+      "total card value (importance)@@occult": {
+        "label": "Total Card Value (Importance)",
+        "source": "occult/90?highlight=Total%20Card%20Value%20(Importance)"
+      },
+      "denizens creation tables@@occult": {
+        "label": "Denizens Creation Tables",
+        "source": "occult/91?highlight=Denizens%20Creation%20Tables"
+      },
+      "denizens table card #1@@occult": {
+        "label": "Denizens Table Card #1",
+        "source": "occult/91?highlight=Denizens%20Table%20Card%20%231"
+      },
+      "denizens table card #2@@occult": {
+        "label": "Denizens Table Card #2",
+        "source": "occult/92?highlight=Denizens%20Table%20Card%20%232"
+      },
+      "example denizen 21 draw@@occult": {
+        "label": "Example Denizen 21 Draw",
+        "source": "occult/92?highlight=Example%20Denizen%2021%20Draw"
+      },
+      "total card value (role in the tale)@@occult": {
+        "label": "Total Card Value (Role in the Tale)",
+        "source": "occult/92?highlight=Total%20Card%20Value%20(Role%20in%20the%20Tale)"
+      },
+      "plot point summary@@occult": {
+        "label": "Plot Point Summary",
+        "source": "occult/93?highlight=Plot%20Point%20Summary"
       }
     },
     "vehicles": {
@@ -17093,6 +17895,10 @@
       "xemp staff@@sfc": {
         "label": "XEMP Staff",
         "source": "sfc/50?highlight=XEMP%20Staff"
+      },
+      "sanctifier@@occult": {
+        "label": "Sanctifier",
+        "source": "occult/172?highlight=Sanctifier"
       }
     }
   }
