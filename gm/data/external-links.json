@@ -1,7 +1,13 @@
 {
   "version": 1,
-  "updatedAt": 1796848776432,
+  "updatedAt": 1796849054553,
   "links": [
+    {
+      "id": "f7623bcf-1e0d-43a0-8a0b-0feccc7e703e",
+      "name": "Dicey.cc",
+      "url": "https://savageworlds.dicey.cc/",
+      "description": "Character editing app for SWADE"
+    },
     {
       "id": "savage-worlds-dice-roller",
       "name": "Savage Worlds Dice Roller",

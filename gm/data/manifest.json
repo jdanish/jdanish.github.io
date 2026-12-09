@@ -1,6 +1,7 @@
 {
   "version": 1,
   "files": [
+    ".DS_Store",
     "characters/retired/Jean-Grayson.md",
     "config.js",
     "external-links.json",
