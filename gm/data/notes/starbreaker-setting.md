@@ -7,7 +7,7 @@ name: Starbreaker setting
 ![sb_logo](images/sb_logo.png)
 
 Characters:
-[[note:characters/retired/Jean-Grayson.md|Jean Grayson]]
+[[note:characters/Jean-Grayson.md|Jean Grayson]]
 \
 
 SWADE:

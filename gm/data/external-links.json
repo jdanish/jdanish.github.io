@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "links": [
+    {
+      "id": "savage-worlds-dice-roller",
+      "name": "Savage Worlds Dice Roller",
+      "url": "https://immaterialplane.com/apps/swdr/",
+      "description": "Basic SW Dice Roller."
+    }
+  ]
+}

@@ -57,7 +57,7 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="styles.css?v=popout-sound-icon-20261129">
+  <link rel="stylesheet" href="styles.css?v=external-links-20261209">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -73,6 +73,7 @@
     <button type="button" class="tool-tab" id="deckTab" role="tab" aria-selected="false" aria-controls="deckPanel" data-tool-panel="deck">Deck</button>
     <button type="button" class="tool-tab" id="chaseTab" role="tab" aria-selected="false" aria-controls="chasePanel" data-tool-panel="chase">Chase</button>
     <button type="button" class="tool-tab" id="dramaticTab" role="tab" aria-selected="false" aria-controls="dramaticPanel" data-tool-panel="dramatic">Dramatic Task</button>
+    <button type="button" class="tool-tab" id="externalLinksTab" role="tab" aria-selected="false" aria-controls="externalLinksPanel" data-tool-panel="external-links">External Links</button>
     <button type="button" class="tool-tab-refresh-button" id="resetToolsTabButton" title="Reset table tools" aria-label="Reset table tools">↻</button>
   </nav>
 
@@ -243,7 +244,21 @@
         </div>
       </div>
     </section>
+    <section class="panel external-links-panel" id="externalLinksPanel" role="tabpanel" aria-labelledby="externalLinksTab externalLinksTitle">
+      <div class="panel-heading">
+        <div><div class="eyebrow">GM RESOURCES</div><h1 id="externalLinksTitle">External Links</h1></div>
+      </div>
+      <p class="external-links-intro">Keep useful web tools here. Links open in a new window.</p>
+      <form class="external-link-form" id="externalLinkForm">
+        <label><span>Link name</span><input id="externalLinkName" maxlength="80" placeholder="Savage Worlds Dice Roller" required></label>
+        <label class="external-link-url-field"><span>URL</span><input id="externalLinkUrl" type="url" inputmode="url" placeholder="https://example.com" required></label>
+        <label class="external-link-description-field"><span>Brief description</span><input id="externalLinkDescription" maxlength="180" placeholder="What this tool does" required></label>
+        <button class="button button-primary external-link-add" type="submit">＋ Add link</button>
+      </form>
+      <div class="external-link-status" id="externalLinkStatus" role="status" aria-live="polite"></div>
+      <div class="external-link-list" id="externalLinkList" aria-label="Saved external links"></div>
+    </section>
   </main>
-  <script src="app.js?v=popout-sound-icon-20261129"></script>
+  <script src="app.js?v=external-links-20261209"></script>
 </body>
 </html>

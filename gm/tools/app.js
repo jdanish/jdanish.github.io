@@ -8,6 +8,14 @@
   const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
   const CHASE_TOKEN_COLORS = ['#2563eb','#dc2626','#15803d','#7e22ce','#c2410c','#0f766e','#be185d','#4338ca','#a16207','#0369a1','#4d7c0f','#9333ea'];
   const STORAGE_KEY = 'wildcard-table-v1';
+  const EXTERNAL_LINKS_KEY = 'wildcard-external-links-v1';
+  const EXTERNAL_LINKS_FILE = 'external-links.json';
+  const DEFAULT_EXTERNAL_LINKS = [{
+    id: 'savage-worlds-dice-roller',
+    name: 'Savage Worlds Dice Roller',
+    url: 'https://immaterialplane.com/apps/swdr/',
+    description: 'Basic SW Dice Roller.'
+  }];
   const DICE_STYLE_KEY = 'wildcard-dice-style-v1';
   const DICE_ACING_KEY = 'wildcard-dice-acing-v1';
   const DICE_THEME_KEY = 'wildcard-dice-theme-v1';
@@ -22,6 +30,8 @@
     extraCountControl: $('#extraCountControl')
   };
   let state = loadState();
+  let externalLinks = DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
+  let externalLinksUpdatedAt = 0;
   let diceStyle = loadDiceStyle();
   let acingEnabled = loadAcingPreference();
   let activeDiceTheme = loadDiceThemePreference();
@@ -80,7 +90,7 @@
         extraDeck: Array.isArray(saved.extraDeck) ? saved.extraDeck : shuffledDeck(),
         extraDiscard: Array.isArray(saved.extraDiscard) ? saved.extraDiscard : [],
         cardDraws: Array.isArray(saved.cardDraws) ? saved.cardDraws : [],
-        activeToolPanel: ['initiative','dice','deck','chase','dramatic'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
+        activeToolPanel: ['initiative','dice','deck','chase','dramatic','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
         chase: normalizeChase(saved.chase),
         dramaticTask: normalizeDramaticTask(saved.dramaticTask)
       };
@@ -183,6 +193,257 @@
   }
   function parentGM() {
     try { return hostWindow()?.GM || null; } catch (_) { return null; }
+  }
+  function normalizeExternalLink(value) {
+    if (!value || typeof value !== 'object') return null;
+    const name = String(value.name || '').trim().slice(0, 80);
+    const description = String(value.description || '').trim().slice(0, 180);
+    let parsedUrl;
+    try { parsedUrl = new URL(String(value.url || '').trim()); } catch { return null; }
+    if (!name || !description || !['http:', 'https:'].includes(parsedUrl.protocol)) return null;
+    const id = String(value.id || window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    return { id, name, url: parsedUrl.href, description };
+  }
+  function parseExternalLinks(raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const links = Array.isArray(parsed) ? parsed : parsed?.links;
+      if (!Array.isArray(links)) return null;
+      return links.map(normalizeExternalLink).filter(Boolean);
+    } catch { return null; }
+  }
+  function externalLinksTimestamp(raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const value = Number(parsed?.updatedAt || 0);
+      return Number.isFinite(value) ? value : 0;
+    } catch { return 0; }
+  }
+  function saveExternalLinksBackup() {
+    try { localStorage.setItem(EXTERNAL_LINKS_KEY, JSON.stringify({ version: 1, updatedAt: externalLinksUpdatedAt, links: externalLinks })); }
+    catch { /* the connected data folder remains available if browser storage is full */ }
+  }
+  function setExternalLinkStatus(message, kind = '') {
+    const status = $('#externalLinkStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.dataset.state = kind;
+  }
+  async function persistExternalLinks() {
+    externalLinksUpdatedAt = Date.now();
+    saveExternalLinksBackup();
+    const data = parentGM()?.data;
+    const connection = data?.getStatus?.() || {};
+    if (!connection.connected) {
+      setExternalLinkStatus('Saved in this browser. Connect a writable data folder to share links across devices.', 'browser');
+      return;
+    }
+    if (connection.readOnly) {
+      setExternalLinkStatus('Browser backup saved. The connected server data is read-only.', 'browser');
+      return;
+    }
+    try {
+      await data.writeFile(EXTERNAL_LINKS_FILE, JSON.stringify({ version: 1, updatedAt: externalLinksUpdatedAt, links: externalLinks }, null, 2) + '\n');
+      setExternalLinkStatus('Saved to the data folder and backed up in this browser.', 'saved');
+    } catch (error) {
+      setExternalLinkStatus(`Browser backup saved, but the data folder could not be updated: ${error?.message || error}`, 'error');
+    }
+  }
+  function createExternalLinkButton(text, label, className = 'external-link-action') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = text;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    return button;
+  }
+  function moveExternalLink(index, delta) {
+    const next = index + delta;
+    if (next < 0 || next >= externalLinks.length) return;
+    [externalLinks[index], externalLinks[next]] = [externalLinks[next], externalLinks[index]];
+    renderExternalLinks();
+    persistExternalLinks();
+  }
+  function renderExternalLinks() {
+    const list = $('#externalLinkList');
+    if (!list) return;
+    list.replaceChildren();
+    if (!externalLinks.length) {
+      const empty = document.createElement('p');
+      empty.className = 'external-link-empty';
+      empty.textContent = 'No external links yet. Add one above.';
+      list.appendChild(empty);
+      return;
+    }
+    externalLinks.forEach((link, index) => {
+      const row = document.createElement('article');
+      row.className = 'external-link-row';
+      const handle = createExternalLinkButton('⠿', `Drag to reorder ${link.name}`, 'external-link-drag-handle');
+      handle.draggable = window.matchMedia?.('(pointer:fine)').matches ?? true;
+      handle.addEventListener('dragstart', (event) => {
+        if (!handle.draggable) return;
+        row.classList.add('is-dragging');
+        list.dataset.draggedLinkId = link.id;
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', link.id);
+        }
+      });
+      handle.addEventListener('dragend', () => {
+        row.classList.remove('is-dragging');
+        list.dataset.draggedLinkId = '';
+        list.querySelectorAll('.drag-over').forEach(item => item.classList.remove('drag-over'));
+      });
+      row.addEventListener('dragover', (event) => {
+        if (!list.dataset.draggedLinkId || list.dataset.draggedLinkId === link.id) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        row.classList.add('drag-over');
+      });
+      row.addEventListener('dragleave', (event) => {
+        if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over');
+      });
+      row.addEventListener('drop', (event) => {
+        event.preventDefault();
+        row.classList.remove('drag-over');
+        const draggedId = event.dataTransfer?.getData('text/plain') || list.dataset.draggedLinkId;
+        const from = externalLinks.findIndex(item => item.id === draggedId);
+        const to = externalLinks.findIndex(item => item.id === link.id);
+        if (from < 0 || to < 0 || from === to) return;
+        const [moved] = externalLinks.splice(from, 1);
+        const insertAt = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2 ? to + (from < to ? 0 : 1) : to - (from < to ? 1 : 0);
+        externalLinks.splice(Math.max(0, Math.min(externalLinks.length, insertAt)), 0, moved);
+        renderExternalLinks();
+        persistExternalLinks();
+      });
+
+      const copy = document.createElement('div');
+      copy.className = 'external-link-copy';
+      const anchor = document.createElement('a');
+      anchor.className = 'external-link-name';
+      anchor.href = link.url;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.textContent = link.name;
+      anchor.title = `${link.name} — opens in a new window`;
+      const description = document.createElement('p');
+      description.textContent = link.description;
+      const urlLabel = document.createElement('small');
+      urlLabel.textContent = link.url;
+      copy.append(anchor, description, urlLabel);
+
+      const controls = document.createElement('div');
+      controls.className = 'external-link-controls';
+      const up = createExternalLinkButton('↑', `Move ${link.name} up`);
+      up.disabled = index === 0;
+      up.addEventListener('click', () => moveExternalLink(index, -1));
+      const down = createExternalLinkButton('↓', `Move ${link.name} down`);
+      down.disabled = index === externalLinks.length - 1;
+      down.addEventListener('click', () => moveExternalLink(index, 1));
+      const edit = createExternalLinkButton('Edit', `Edit ${link.name}`);
+      edit.addEventListener('click', () => editExternalLink(row, link));
+      const remove = createExternalLinkButton('Delete', `Delete ${link.name}`, 'external-link-action is-danger');
+      remove.addEventListener('click', async () => {
+        externalLinks = externalLinks.filter(item => item.id !== link.id);
+        renderExternalLinks();
+        await persistExternalLinks();
+      });
+      controls.append(up, down, edit, remove);
+      row.append(handle, copy, controls);
+      list.appendChild(row);
+    });
+  }
+  function editExternalLink(row, link) {
+    row.classList.add('is-editing');
+    row.replaceChildren();
+    const form = document.createElement('form');
+    form.className = 'external-link-edit-form';
+    const fields = [
+      { key: 'name', label: 'Link name', value: link.name, type: 'text', max: 80 },
+      { key: 'url', label: 'URL', value: link.url, type: 'url' },
+      { key: 'description', label: 'Brief description', value: link.description, type: 'text', max: 180 },
+    ];
+    const inputs = {};
+    fields.forEach(field => {
+      const label = document.createElement('label');
+      label.textContent = field.label;
+      const input = document.createElement('input');
+      input.type = field.type;
+      input.value = field.value;
+      if (field.max) input.maxLength = field.max;
+      input.required = true;
+      label.appendChild(input);
+      form.appendChild(label);
+      inputs[field.key] = input;
+    });
+    const actions = document.createElement('div');
+    actions.className = 'external-link-edit-actions';
+    const saveButton = document.createElement('button');
+    saveButton.type = 'submit';
+    saveButton.className = 'button button-primary';
+    saveButton.textContent = 'Save';
+    const cancelButton = createExternalLinkButton('Cancel', 'Cancel editing');
+    cancelButton.addEventListener('click', () => renderExternalLinks());
+    actions.append(saveButton, cancelButton);
+    form.appendChild(actions);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const updated = normalizeExternalLink({ id: link.id, name: inputs.name.value, url: inputs.url.value, description: inputs.description.value });
+      if (!updated) {
+        setExternalLinkStatus('Enter a name, an http(s) URL, and a brief description.', 'error');
+        return;
+      }
+      const index = externalLinks.findIndex(item => item.id === link.id);
+      if (index >= 0) externalLinks[index] = updated;
+      renderExternalLinks();
+      await persistExternalLinks();
+    });
+    row.appendChild(form);
+    inputs.name.focus();
+  }
+  async function initializeExternalLinks() {
+    let backup = null;
+    let backupRaw = null;
+    try { backupRaw = localStorage.getItem(EXTERNAL_LINKS_KEY); backup = parseExternalLinks(backupRaw); } catch { backup = null; }
+    const backupUpdatedAt = externalLinksTimestamp(backupRaw);
+    const data = parentGM()?.data;
+    const connection = data?.getStatus?.() || {};
+    if (connection.connected) {
+      try {
+        const stored = await data.readFile(EXTERNAL_LINKS_FILE);
+        if (stored !== null) {
+          const parsed = parseExternalLinks(stored);
+          const dataUpdatedAt = externalLinksTimestamp(stored);
+          if (parsed && (!backup || dataUpdatedAt >= backupUpdatedAt)) {
+            externalLinks = parsed;
+            externalLinksUpdatedAt = dataUpdatedAt;
+            saveExternalLinksBackup();
+            renderExternalLinks();
+            setExternalLinkStatus(connection.readOnly ? 'Loaded from the connected data folder. Browser backup is up to date.' : 'Loaded from the data folder; browser backup is up to date.', 'saved');
+            return;
+          } else if (parsed && backup && backupUpdatedAt > dataUpdatedAt) {
+            externalLinks = backup;
+            externalLinksUpdatedAt = backupUpdatedAt;
+            renderExternalLinks();
+            if (!connection.readOnly) await persistExternalLinks();
+            else {
+              saveExternalLinksBackup();
+              setExternalLinkStatus('Loaded the newer browser backup. The connected server data is read-only.', 'browser');
+            }
+            return;
+          }
+        }
+      } catch (error) {
+        setExternalLinkStatus(`Could not read the data folder; using the browser backup: ${error?.message || error}`, 'error');
+      }
+    }
+    externalLinks = backup || DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
+    externalLinksUpdatedAt = backupUpdatedAt;
+    saveExternalLinksBackup();
+    renderExternalLinks();
+    if (connection.connected && !connection.readOnly) await persistExternalLinks();
+    else if (!$('#externalLinkStatus')?.textContent) setExternalLinkStatus(connection.readOnly ? 'Using this browser’s backup. Server data is read-only.' : 'Using this browser’s backup. Connect a writable data folder to share links across devices.', 'browser');
   }
   function normalizePortraitReference(value){
     const source=String(value||'').trim();
@@ -601,9 +862,9 @@
     }
   }
   function setToolPanel(panel, persist = true) {
-    const activePanel = ['initiative', 'dice', 'deck', 'chase', 'dramatic'].includes(panel) ? panel : 'initiative';
+    const activePanel = ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].includes(panel) ? panel : 'initiative';
     document.body.dataset.activeToolPanel = activePanel;
-    ['initiative', 'dice', 'deck', 'chase', 'dramatic'].forEach(name => {
+    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].forEach(name => {
       document.body.classList.toggle(`tool-tab-${name}`, activePanel === name);
     });
     state.activeToolPanel = activePanel;
@@ -1358,6 +1619,22 @@
   document.querySelectorAll('[data-tool-panel]').forEach(button => {
     button.addEventListener('click', () => setToolPanel(button.dataset.toolPanel));
   });
+  $('#externalLinkForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const link = normalizeExternalLink({
+      name: $('#externalLinkName')?.value,
+      url: $('#externalLinkUrl')?.value,
+      description: $('#externalLinkDescription')?.value,
+    });
+    if (!link) {
+      setExternalLinkStatus('Enter a name, an http(s) URL, and a brief description.', 'error');
+      return;
+    }
+    externalLinks.push(link);
+    $('#externalLinkForm').reset();
+    renderExternalLinks();
+    await persistExternalLinks();
+  });
   document.querySelectorAll('[data-rules-reference-tab][data-rules-reference-page]').forEach(button => {
     button.addEventListener('click', () => {
       postToHost({
@@ -1369,6 +1646,8 @@
     });
   });
   $('#resetToolsTabButton').addEventListener('click',()=>$('#resetAll').click());
+  renderExternalLinks();
+  initializeExternalLinks();
   setToolPanel(state.activeToolPanel);
   $('#dramaticAddForm').addEventListener('submit', event => {
     event.preventDefault();
