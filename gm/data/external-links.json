@@ -1,11 +1,24 @@
 {
   "version": 1,
+  "updatedAt": 1796848604087,
   "links": [
     {
       "id": "savage-worlds-dice-roller",
       "name": "Savage Worlds Dice Roller",
       "url": "https://immaterialplane.com/apps/swdr/",
       "description": "Basic SW Dice Roller."
+    },
+    {
+      "id": "b04520cc-e235-4d21-b22d-89d71f20f1c2",
+      "name": "Sci-fi name generator",
+      "url": "https://donjon.bin.sh/scifi/name/",
+      "description": "Sci-fi names"
+    },
+    {
+      "id": "5f515338-049a-41c1-b716-ca5aaa127e32",
+      "name": "Fantasy name generator",
+      "url": "https://donjon.bin.sh/fantasy/name/",
+      "description": "Fantasy names and other tables"
     }
   ]
 }
