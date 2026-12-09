@@ -2,6 +2,7 @@
   "version": 1,
   "files": [
     ".DS_Store",
+    "characters/.DS_Store",
     "characters/retired/Jean-Grayson.md",
     "config.js",
     "external-links.json",
@@ -10,6 +11,7 @@
     "images/sb_logo.png",
     "index.json",
     "manifest.json",
+    "monsters/.DS_Store",
     "monsters/fantasy/dragon.md",
     "monsters/sci-fi/bozrak-air-demon.md",
     "notes/sierra-kilo-fin.md",

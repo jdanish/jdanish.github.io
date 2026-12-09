@@ -18,6 +18,7 @@
     serverDataJson: null,
     lastError: '',
   };
+  let serverManifestPromise = null;
 
   function supportsAccess() {
     return typeof window.showDirectoryPicker === 'function';
@@ -167,15 +168,14 @@
 
     // Remote/server data has a real HTTP base URL.
     if (state.readOnly && state.serverBaseUrl) {
-      const data = await loadServerDataJson();
-      if (!data) return '';
-      let available = Object.prototype.hasOwnProperty.call(data, normalized);
+      const paths = await getServerFilePaths();
+      let available = paths.includes(normalized);
+      // Keep compatibility with server-data snapshots that contain files not
+      // listed in the served manifest, without downloading that whole snapshot
+      // for every normal asset lookup.
       if (!available) {
-        try {
-          const manifest = JSON.parse(data['manifest.json'] || '{}');
-          const paths = Array.isArray(manifest) ? manifest : Array.isArray(manifest.files) ? manifest.files : [];
-          available = paths.some((entry) => normalizePath(typeof entry === 'string' ? entry : entry?.path) === normalized);
-        } catch { /* An absent or invalid manifest leaves only indexed data paths available. */ }
+        const data = await loadServerDataJson();
+        available = Boolean(data && Object.prototype.hasOwnProperty.call(data, normalized));
       }
       if (!available) return '';
       const result = buildServerFileUrl(normalized) || '';
@@ -406,6 +406,7 @@
     };
     await writeFile('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
     state.serverManifest = null;
+    serverManifestPromise = null;
     return manifest.files.length;
   }
 
@@ -421,25 +422,31 @@
 
   async function getServerFilePaths() {
     if (Array.isArray(state.serverManifest)) return state.serverManifest;
-    const data = await loadServerDataJson();
-    let paths = [];
-    try {
-      // The served manifest describes the current folder contents. Prefer it
-      // over the bundled copy in server-data.json, which may lag behind after
-      // files are moved or removed.
-      paths = await fetchServerManifest();
-    } catch { /* Fall back to the manifest bundled in server-data.json. */ }
-    if (paths.length) {
-      state.serverManifest = paths;
-      return paths;
+    if (!serverManifestPromise) {
+      serverManifestPromise = (async () => {
+        let paths = [];
+        try {
+          // The served manifest describes the current folder contents. Prefer it
+          // over the bundled copy in server-data.json, which may lag behind after
+          // files are moved or removed.
+          paths = await fetchServerManifest();
+        } catch { /* Fall back to the manifest bundled in server-data.json. */ }
+        if (paths.length) {
+          state.serverManifest = paths;
+          return paths;
+        }
+        const data = await loadServerDataJson();
+        try {
+          const manifest = JSON.parse(data['manifest.json'] || '{}');
+          paths = Array.isArray(manifest) ? manifest : Array.isArray(manifest?.files) ? manifest.files : [];
+        } catch { /* Load the standalone manifest below when the bundled copy is unavailable. */ }
+        paths = paths.map((entry) => typeof entry === 'string' ? entry : entry?.path).filter(Boolean).map(normalizePath).filter(Boolean);
+        state.serverManifest = paths;
+        return paths;
+      })();
     }
-    try {
-      const manifest = JSON.parse(data['manifest.json'] || '{}');
-      paths = Array.isArray(manifest) ? manifest : Array.isArray(manifest?.files) ? manifest.files : [];
-    } catch { /* Load the standalone manifest below when the bundled copy is unavailable. */ }
-    paths = paths.map((entry) => typeof entry === 'string' ? entry : entry?.path).filter(Boolean).map(normalizePath).filter(Boolean);
-    state.serverManifest = paths;
-    return paths;
+    try { return await serverManifestPromise; }
+    catch (error) { serverManifestPromise = null; throw error; }
   }
 
   async function listFiles() {
@@ -525,6 +532,7 @@
       state.serverBaseUrl = normalized.href;
       state.serverDataJson = null;
       state.serverManifest = null;
+      serverManifestPromise = null;
       await loadServerDataJson();
       state.directoryHandle = null;
       state.readOnly = true;
@@ -535,6 +543,7 @@
     } catch (err) {
       state.serverBaseUrl = previous.serverBaseUrl || '';
       state.serverManifest = previous.serverManifest || null;
+      serverManifestPromise = null;
       state.directoryHandle = previous.directoryHandle || null;
       state.readOnly = previous.readOnly || false;
       state.connected = previous.connected || false;
@@ -554,6 +563,7 @@
     state.readOnly = false;
     state.serverBaseUrl = '';
     state.serverManifest = null;
+    serverManifestPromise = null;
     state.serverDataJson = null;
     localStorage.removeItem(SERVER_STORAGE_KEY);
     const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
@@ -600,6 +610,7 @@
     state.readOnly = false;
     state.serverBaseUrl = '';
     state.serverManifest = null;
+    serverManifestPromise = null;
     state.serverDataJson = null;
     localStorage.removeItem(SERVER_STORAGE_KEY);
   }

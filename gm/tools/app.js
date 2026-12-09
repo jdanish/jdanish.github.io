@@ -16,6 +16,8 @@
     url: 'https://immaterialplane.com/apps/swdr/',
     description: 'Basic SW Dice Roller.'
   }];
+  const portraitSourcePromises = new Map();
+  let portraitSourceContext = '';
   const DICE_STYLE_KEY = 'wildcard-dice-style-v1';
   const DICE_ACING_KEY = 'wildcard-dice-acing-v1';
   const DICE_THEME_KEY = 'wildcard-dice-theme-v1';
@@ -457,13 +459,53 @@
   }
   function attachPortraitSource(container,image,portraitPath){
     const {direct,path}=normalizePortraitReference(portraitPath);
-    image.addEventListener('load',()=>container.classList.add('has-image'));
-    image.addEventListener('error',()=>container.classList.remove('has-image'));
-    if(direct){image.src=direct;return;}
+    container.dataset.portraitPath=String(portraitPath||'');
+    if(!image.dataset.portraitEventsReady){
+      image.addEventListener('load',()=>container.classList.add('has-image'));
+      image.addEventListener('error',()=>container.classList.remove('has-image'));
+      image.dataset.portraitEventsReady='true';
+    }
+    if(direct){
+      image.dataset.resolvedPortraitUrl=direct;
+      if(image.src!==direct)image.src=direct;
+      if(image.complete&&image.naturalWidth)container.classList.add('has-image');
+      return;
+    }
     if(!path)return;
     const data=parentGM()?.data;
     if(typeof data?.resolveAssetUrl!=='function')return;
-    data.resolveAssetUrl(path).then(url=>{if(url)image.src=url;}).catch(()=>{});
+    const connection=data.getStatus?.()||{};
+    const nextContext=[connection.connected,connection.mode,connection.serverBaseUrl,connection.name].join('|');
+    container.dataset.portraitContext=nextContext;
+    if(portraitSourceContext!==nextContext){
+      portraitSourcePromises.clear();
+      portraitSourceContext=nextContext;
+    }
+    let sourcePromise=portraitSourcePromises.get(path);
+    if(!sourcePromise){
+      sourcePromise=Promise.resolve().then(()=>data.resolveAssetUrl(path)).then(url=>{
+        if(!url&&portraitSourcePromises.get(path)===sourcePromise)portraitSourcePromises.delete(path);
+        return url||'';
+      }).catch(()=>{
+        if(portraitSourcePromises.get(path)===sourcePromise)portraitSourcePromises.delete(path);
+        return '';
+      });
+      portraitSourcePromises.set(path,sourcePromise);
+    }
+    sourcePromise.then(url=>{
+      if(!url||!image.isConnected||container.dataset.portraitPath!==String(portraitPath||'')||container.dataset.portraitContext!==nextContext)return;
+      if(image.dataset.resolvedPortraitUrl!==url){
+        image.dataset.resolvedPortraitUrl=url;
+        image.src=url;
+      }
+      if(image.complete&&image.naturalWidth)container.classList.add('has-image');
+    });
+  }
+  function refreshPortraitSources(){
+    document.querySelectorAll('.combatant-portrait').forEach(container=>{
+      const image=container.querySelector('img');
+      if(image)attachPortraitSource(container,image,container.dataset.portraitPath||'');
+    });
   }
   function readCounterDefinition(key, fallback, max, enforceMax) {
     const definition = {
@@ -1607,7 +1649,7 @@
       return;
     }
     if(!['gm-refresh-initiative-documents','gm-refresh-initiative-portraits'].includes(event.data?.type))return;
-    syncOpenDocuments().catch(()=>{});
+    syncOpenDocuments().then(refreshPortraitSources).catch(()=>{});
   });
   window.WildCardTools = window.WildCardTools || {};
   window.WildCardTools.applyInitiativeNoteTask = (path,name,task,checked)=>{
@@ -2164,6 +2206,6 @@
   if(hostWindow()){
     window.WildCardToolsReady=true;
     postToHost({type:'gm-tools-ready'});
-    syncOpenDocuments().catch(()=>{});
+    syncOpenDocuments().then(refreshPortraitSources).catch(()=>{});
   }
 })();

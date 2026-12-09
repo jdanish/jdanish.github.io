@@ -189,7 +189,7 @@
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'mobile-memory-404-csp-20261127');
+      moduleUrl.searchParams.set('v', 'portrait-assets-manifest-fast-20261209');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {

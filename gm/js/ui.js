@@ -3569,7 +3569,10 @@
         if (generation !== renderGeneration) return;
         const row = document.createElement('div');
         row.className = `gm-document-row ${entry.kind === 'directory' ? 'gm-document-folder-row' : 'gm-document-file-row'}`;
-        row.style.paddingLeft = `${6 + depth * 20}px`;
+        // Folder labels sit after a 22px disclosure control and an 8px flex gap.
+        // Offset document rows by the same amount so their labels line up with
+        // folder labels at the same tree depth.
+        row.style.paddingLeft = `${6 + depth * 20 + (entry.kind === 'file' ? 30 : 0)}px`;
         if (entry.kind === 'directory' && entry.path === currentFolderPath) row.classList.add('is-selected');
         if (entry.kind === 'directory') {
           const isExpanded = expandedFolders.has(entry.path);
