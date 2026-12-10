@@ -1097,7 +1097,13 @@ window.SIDEBAR_SECTIONS = [];
     }
     const normalizedPath = normalizeWorkspaceDocumentPath(path);
     const fallbackName = String(path || '').split('/').pop()?.replace(/\.md$/i, '') || 'Untitled';
-    const result = { path: normalizedPath || path, type: meta.type || 'note', name: meta.name || fallbackName, portrait: meta.portrait || '' };
+    const result = {
+      path: normalizedPath || path,
+      type: meta.type || 'note',
+      name: meta.name || fallbackName,
+      portrait: meta.portrait || '',
+      hasPortrait: Object.prototype.hasOwnProperty.call(meta, 'portrait'),
+    };
     if (normalizedPath) documentMetaByPath.set(normalizedPath, result);
     return result;
   }

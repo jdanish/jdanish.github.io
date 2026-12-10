@@ -541,7 +541,7 @@
     }
     return trackers;
   }
-  function nameFromOpenDocument(path, markdown) {
+  function nameFromOpenDocument(path, markdown, activeMetadata = null) {
     const text = String(markdown || '').replace(/^\uFEFF/, '');
     const frontMatter = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
     const fields = {};
@@ -552,11 +552,11 @@
       });
     }
     const pathType = String(path || '').match(/(?:^|\/)(characters|monsters)\//i)?.[1]?.toLowerCase();
-    const type = String(fields.type || (pathType === 'characters' ? 'character' : pathType === 'monsters' ? 'monster' : '')).toLowerCase();
+    const type = String(fields.type || activeMetadata?.type || (pathType === 'characters' ? 'character' : pathType === 'monsters' ? 'monster' : '')).toLowerCase();
     if (type !== 'character' && type !== 'monster') return null;
     const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim();
     const filename = String(path || '').split('/').pop()?.replace(/\.md$/i, '') || '';
-    const name = fields.name || heading || filename;
+    const name = fields.name || activeMetadata?.name || heading || filename;
     const wildCardTask = text.match(/^\s*[-*+]\s+\[([ xX])\]\s+(?:\*\*)?Wild Card\b/im);
     const shakenTask = text.match(/^\s*[-*+]\s+\[([ xX])\]\s+(?:\*\*)?Shaken\b/im);
     const wildcard = type === 'monster'
@@ -568,8 +568,8 @@
       aliases: [...new Set([name, heading, filename].filter(Boolean))],
       type,
       trackers: countersFromOpenDocument(text, type),
-      portraitPath: fields.portrait || '',
-      hasPortrait: Object.prototype.hasOwnProperty.call(fields, 'portrait'),
+      portraitPath: Object.prototype.hasOwnProperty.call(fields, 'portrait') ? fields.portrait : (activeMetadata?.portrait || ''),
+      hasPortrait: Object.prototype.hasOwnProperty.call(fields, 'portrait') || Boolean(activeMetadata?.hasPortrait),
       wildcard,
       hasShaken: Boolean(shakenTask),
       shaken: Boolean(shakenTask && /x/i.test(shakenTask[1]))
@@ -652,7 +652,7 @@
         ? activeDocument.markdown
         : await readFile.call(gm.data,path);
       if(markdown==null)continue;
-      const entry=nameFromOpenDocument(path,markdown);
+      const entry=nameFromOpenDocument(path,markdown,path===activeDocument.path?activeDocument:null);
       if(!entry)continue;
       const aliases=new Set(entry.aliases.map(normalizedCombatantName));
       const documentPath=normalizedDocumentPath(entry.path);
@@ -721,7 +721,7 @@
           ? activeDocument.markdown
           : await readFile.call(gm.data, path);
         if (markdown === null || markdown === undefined) continue;
-        const entry = nameFromOpenDocument(path, markdown);
+        const entry = nameFromOpenDocument(path, markdown, path === activeDocument.path ? activeDocument : null);
         if (entry) names.push(entry);
       }
       const seenPaths = new Set();
@@ -873,7 +873,7 @@
       for (const path of paths) {
         const markdown = path === activeDocument.path && typeof activeDocument.markdown === 'string'
           ? activeDocument.markdown : await readFile.call(gm.data, path);
-        const entry = markdown == null ? null : nameFromOpenDocument(path, markdown);
+        const entry = markdown == null ? null : nameFromOpenDocument(path, markdown, path === activeDocument.path ? activeDocument : null);
         if (entry?.type === 'character') entries.push(entry);
       }
       const seen = new Set(state.dramaticTask.participants.map(item => normalizedCombatantIdentity(item.name)).filter(Boolean));
