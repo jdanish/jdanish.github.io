@@ -16,6 +16,12 @@
   const loadedImages = new Map();
 
   function status(message) { $('mapStatus').textContent = message; }
+  function hostGM() {
+    try {
+      const host = window.parent !== window ? window.parent : window.opener;
+      return host?.GM || null;
+    } catch { return null; }
+  }
   function updateEmptyHint() {
     $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || currentStroke);
   }
@@ -43,6 +49,7 @@
       status('Map storage is using a browser fallback.');
     }
     setZoom(scene.zoom || 0.7, false); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint();
+    syncSceneDataControls(); refreshSavedScenes();
   }
   function saveSoon() {
     clearTimeout(saveTimer);
@@ -315,7 +322,7 @@
     const select = $('openDocumentSelect'), statusNode = $('openDocumentStatus'), importButton = $('importOpenDocument');
     select.replaceChildren(new Option('Looking for open documents…', '')); importButton.disabled = true; statusNode.textContent = '';
     try {
-      const gm = window.parent !== window ? window.parent.GM : null, sidebar = gm?.sidebarData, data = gm?.data;
+      const gm = hostGM(), sidebar = gm?.sidebarData, data = gm?.data;
       if (!sidebar || typeof data?.readFile !== 'function') throw new Error('Open this map inside the GM app to import documents.');
       await sidebar.readyPromise;
       const active = sidebar.getActiveDocument?.() || {}, paths = [...new Set([...(sidebar.getWorkspaceDocuments?.() || []), active.path].filter(Boolean).map(String))];
@@ -338,7 +345,7 @@
     const reference = String(portrait || '').trim(); if (!reference) return '';
     let source = reference;
     if (!/^(?:https?:\/\/|blob:|data:image\/)/i.test(reference)) {
-      const gm = window.parent !== window ? window.parent.GM : null;
+      const gm = hostGM();
       source = await gm?.data?.resolveAssetUrl?.(reference) || '';
     }
     if (!source) return '';
@@ -372,6 +379,100 @@
   $('deleteMarker').addEventListener('click', () => { scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); saveSoon(); });
   window.addEventListener('keydown', (event) => { if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); $('deleteMarker').click(); } });
 
+  function sceneDataApi() { return hostGM()?.data || null; }
+  function syncSceneDataControls(message = '') {
+    const data = sceneDataApi(), connection = data?.getStatus?.() || {}, connected = Boolean(connection.connected);
+    $('saveScene').disabled = !connected || Boolean(connection.readOnly);
+    $('savedSceneSelect').disabled = !connected;
+    $('refreshScenes').disabled = !connected;
+    $('loadSceneButton').disabled = !connected || !$('savedSceneSelect').value;
+    if (message) $('sceneDataStatus').textContent = message;
+    else if (!connected) $('sceneDataStatus').textContent = 'Connect a data folder to save or load scenes.';
+    else if (connection.readOnly) $('sceneDataStatus').textContent = 'Read-only data folder: you can load scenes, but cannot save.';
+    else $('sceneDataStatus').textContent = `Scenes save in ${connection.name || 'the connected data folder'} / maps.`;
+    return { data, connection, connected };
+  }
+  function safeSceneSlug(value) {
+    return String(value || '').trim().replace(/\.json$/i, '').toLowerCase()
+      .replace(/[^a-z0-9._ -]+/g, '-')
+      .replace(/[\s_]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[.-]+|[.-]+$/g, '')
+      .slice(0, 60);
+  }
+  async function refreshSavedScenes() {
+    const { data, connected } = syncSceneDataControls();
+    const select = $('savedSceneSelect'), previous = select.value;
+    if (!connected || typeof data?.listFiles !== 'function') {
+      select.replaceChildren(new Option('No saved scenes', '')); syncSceneDataControls(); return;
+    }
+    try {
+      const paths = (await data.listFiles()).map(String)
+        .filter((path) => /^(?:data\/)?maps\/.+\.json$/i.test(path))
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      select.replaceChildren();
+      if (!paths.length) select.appendChild(new Option('No saved scenes yet', ''));
+      paths.forEach((path) => {
+        const base = path.split('/').pop().replace(/\.json$/i, '').replace(/[-_]+/g, ' ');
+        const option = new Option(base, path.replace(/^data\//i, ''));
+        select.appendChild(option);
+      });
+      if (paths.some((path) => path.replace(/^data\//i, '') === previous)) select.value = previous;
+      $('loadSceneButton').disabled = !select.value;
+      if (!paths.length) syncSceneDataControls('No scenes saved in the data folder yet.');
+      else syncSceneDataControls(`${paths.length} saved scene${paths.length === 1 ? '' : 's'} found in maps/.`);
+    } catch (error) {
+      select.replaceChildren(new Option('Could not read saved scenes', ''));
+      $('loadSceneButton').disabled = true;
+      syncSceneDataControls(`Could not list scenes: ${error?.message || error}`);
+    }
+  }
+  async function saveSceneToDataFolder() {
+    const { data, connection, connected } = syncSceneDataControls();
+    if (!connected || connection.readOnly || typeof data?.writeFile !== 'function') return;
+    const name = $('sceneName').value.trim();
+    const slug = safeSceneSlug(name);
+    if (!slug) { $('sceneDataStatus').textContent = 'Enter a name for this scene first.'; $('sceneName').focus(); return; }
+    const path = `maps/${slug}.json`;
+    try {
+      await data.createDirectory?.('maps');
+      if (await data.readFile(path) !== null && !confirm(`A scene named “${name}” already exists. Replace it?`)) return;
+      const document = { format: 'gm-map-scene', version: 1, name, savedAt: new Date().toISOString(), scene: JSON.parse(JSON.stringify(scene)) };
+      await data.writeFile(path, `${JSON.stringify(document, null, 2)}\n`);
+      $('sceneName').value = name;
+      await refreshSavedScenes(); $('savedSceneSelect').value = path; $('loadSceneButton').disabled = false;
+      syncSceneDataControls(`Saved “${name}” in the data folder.`);
+    } catch (error) { syncSceneDataControls(`Could not save scene: ${error?.message || error}`); }
+  }
+  async function loadSceneFromDataFolder() {
+    const { data, connected } = syncSceneDataControls(), path = $('savedSceneSelect').value;
+    if (!connected || !path || typeof data?.readFile !== 'function') return;
+    try {
+      const raw = await data.readFile(path);
+      if (raw === null) throw new Error('That saved scene could not be found. Refresh the list and try again.');
+      const document = JSON.parse(raw), saved = document?.format === 'gm-map-scene' ? document.scene : null;
+      if (!saved || !Array.isArray(saved.markers) || !Array.isArray(saved.strokes)) throw new Error('This file is not a valid map scene.');
+      scene = {
+        ...initial, ...saved,
+        grid: { ...initial.grid, ...(saved.grid || {}) },
+        scale: { ...initial.scale, ...(saved.scale || {}) },
+        objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons(),
+        markers: saved.markers,
+        strokes: saved.strokes,
+        gridVisible: saved.gridVisible !== false,
+      };
+      scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
+      selectedId = null; currentStroke = null;
+      $('gridVisible').checked = scene.gridVisible; $('sceneName').value = document.name || path.split('/').pop().replace(/\.json$/i, '');
+      setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); saveSoon();
+      syncSceneDataControls(`Loaded “${document.name || 'map scene'}”.`);
+    } catch (error) { syncSceneDataControls(`Could not load scene: ${error?.message || error}`); }
+  }
+  $('saveScene').addEventListener('click', saveSceneToDataFolder);
+  $('refreshScenes').addEventListener('click', refreshSavedScenes);
+  $('savedSceneSelect').addEventListener('change', () => syncSceneDataControls());
+  $('loadSceneButton').addEventListener('click', loadSceneFromDataFolder);
+
   $('calibrateScale').addEventListener('click', () => { calibration = { points: [] }; setMode('select'); status('Click the start and end of one inch on the map. The grid will align to those points.'); render(); });
   function finishCalibration() {
     const [a, b] = calibration.points, pixels = Math.hypot(a.x - b.x, a.y - b.y); calibration = null;
@@ -398,6 +499,30 @@
     $('returnToMain').hidden = false;
     $('returnToMain').addEventListener('click', () => window.close());
   }
-  window.addEventListener('message', (event) => { if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark'; });
+  const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'] };
+  function setControlTab(next, persist = true) {
+    const selected = Object.prototype.hasOwnProperty.call(controlTabIds, next) ? next : 'map';
+    Object.entries(controlTabIds).forEach(([key, ids]) => {
+      const button = $(ids[0]), panel = $(ids[1]), active = key === selected;
+      button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1;
+      panel.hidden = !active;
+    });
+    if (persist) { try { localStorage.setItem('gm-map-control-tab-v1', selected); } catch {} }
+  }
+  Object.entries(controlTabIds).forEach(([key, ids]) => $(ids[0]).addEventListener('click', () => setControlTab(key)));
+  document.querySelector('.map-subtabs').addEventListener('keydown', (event) => {
+    const keys = Object.keys(controlTabIds), current = keys.findIndex((key) => $(controlTabIds[key][0]) === document.activeElement);
+    if (current < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
+    const nextKey = keys[nextIndex]; setControlTab(nextKey); $(controlTabIds[nextKey][0]).focus();
+  });
+  let savedControlTab = 'map';
+  try { savedControlTab = localStorage.getItem('gm-map-control-tab-v1') || 'map'; } catch {}
+  setControlTab(savedControlTab, false);
+  window.addEventListener('message', (event) => {
+    if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+    if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); }
+  });
   loadScene();
 })();

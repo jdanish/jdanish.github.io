@@ -6,54 +6,73 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-whiteboard-20261211c">
+  <link rel="stylesheet" href="map.css?v=map-scenes-20261211">
 </head>
 <body>
   <main class="map-app">
     <header class="map-toolbar">
-      <div class="map-toolbar-row map-toolbar-primary">
+      <div class="map-toolbar-heading">
         <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1></div>
-        <div class="map-actions">
-          <button class="tool-button" id="returnToMain" type="button" hidden>↙ Return to main window</button>
+        <button class="tool-button" id="returnToMain" type="button" hidden>↙ Return to main window</button>
+      </div>
+      <div class="map-subtabs" role="tablist" aria-label="Map controls">
+        <button type="button" class="map-subtab active" id="mapControlsTab" role="tab" aria-selected="true" aria-controls="mapControlsPanel">Map</button>
+        <button type="button" class="map-subtab" id="drawControlsTab" role="tab" aria-selected="false" aria-controls="drawControlsPanel">Draw</button>
+        <button type="button" class="map-subtab" id="tokensControlsTab" role="tab" aria-selected="false" aria-controls="tokensControlsPanel">Tokens &amp; Objects</button>
+      </div>
+      <div class="map-control-panels">
+        <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
           <label class="tool-button file-button" title="Choose a map image">▧ <span>Background</span><input id="backgroundInput" type="file" accept="image/*"></label>
           <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
-          <button class="tool-button active" data-mode="select" type="button" aria-pressed="true" title="Select and move markers">↖ <span>Select</span></button>
-          <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map">✎ <span>Draw</span></button>
-          <button class="tool-button" data-mode="erase" type="button" aria-pressed="false" title="Erase nearby drawing strokes">⌫ <span>Erase</span></button>
-          <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
-          <label class="map-color" title="Drawing color"><span>Ink</span><input id="inkColor" type="color" value="#f3cc66" aria-label="Drawing color"></label>
-          <label class="map-width" title="Drawing width"><span>Width</span><input id="inkWidth" type="range" min="2" max="24" value="5" aria-label="Drawing width"></label>
-          <button class="tool-button" id="undoButton" type="button" title="Undo the last drawing stroke">↶ <span>Undo</span></button>
-          <button class="tool-button" id="clearDrawing" type="button" title="Clear all drawing strokes">Clear sketch</button>
-          <button class="tool-button" id="clearAll" type="button" title="Remove the image, sketch, and all markers">Clear all</button>
-        </div>
-      </div>
-      <div class="map-toolbar-row map-toolbar-secondary">
-        <div class="marker-palette" aria-label="Add map markers">
-          <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
-          <span class="palette-divider" aria-hidden="true"></span>
-          <span class="palette-caption">MARKERS</span>
-          <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
-          <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
-          <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
-          <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
-          <span class="palette-divider" aria-hidden="true"></span>
-          <span class="palette-caption">OBJECTS</span>
-          <div id="objectPaletteButtons" class="object-palette-buttons"></div>
-          <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
-          <button class="tool-button delete-marker" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
-        </div>
-        <div class="map-zoom-controls" aria-label="Map scale and zoom">
+          <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button" id="calibrateScale" type="button" title="Click the start and stop of one inch on the map">⌖ <span>Set 1 inch</span></button>
-          <span id="scaleReadout" class="scale-readout" aria-live="polite">Scale not set</span>
+          <span id="scaleReadout" class="scale-readout" aria-live="polite">1 in grid = 2 yd</span>
           <label class="grid-toggle"><input id="gridVisible" type="checkbox" checked> Grid</label>
-          <span class="zoom-divider" aria-hidden="true"></span>
+          <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button zoom-button" id="zoomOut" type="button" aria-label="Zoom out">−</button>
           <input id="zoomRange" type="range" min="25" max="200" step="5" value="70" aria-label="Map zoom">
           <button class="tool-button zoom-button" id="zoomIn" type="button" aria-label="Zoom in">＋</button>
           <span id="zoomReadout" class="zoom-readout">70%</span>
           <button class="tool-button" id="fitMap" type="button" title="Fit the map to the window">Fit</button>
-        </div>
+          <span class="control-divider" aria-hidden="true"></span>
+          <button class="tool-button" id="clearAll" type="button" title="Remove the image, sketch, and all markers">Clear all</button>
+          <div class="map-scene-storage-row">
+            <span class="scene-storage-label">SAVED SCENES</span>
+            <label class="sr-only" for="sceneName">Scene name</label>
+            <input id="sceneName" type="text" maxlength="60" placeholder="Name this map…" autocomplete="off">
+            <button class="tool-button" id="saveScene" type="button" disabled>Save current</button>
+            <label class="sr-only" for="savedSceneSelect">Saved map scenes</label>
+            <select id="savedSceneSelect" disabled><option value="">No saved scenes</option></select>
+            <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
+            <button class="tool-button" id="loadSceneButton" type="button" disabled>Load selected</button>
+            <span id="sceneDataStatus" role="status" aria-live="polite">Connect a data folder to save or load scenes.</span>
+          </div>
+        </section>
+        <section class="map-control-panel" id="drawControlsPanel" role="tabpanel" aria-labelledby="drawControlsTab" hidden>
+          <button class="tool-button active" data-mode="select" type="button" aria-pressed="true" title="Select and move markers">↖ <span>Select</span></button>
+          <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map">✎ <span>Draw</span></button>
+          <button class="tool-button" data-mode="erase" type="button" aria-pressed="false" title="Erase nearby drawing strokes">⌫ <span>Erase</span></button>
+          <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
+          <span class="control-divider" aria-hidden="true"></span>
+          <label class="map-color" title="Drawing color"><span>Ink</span><input id="inkColor" type="color" value="#f3cc66" aria-label="Drawing color"></label>
+          <label class="map-width" title="Drawing width"><span>Width</span><input id="inkWidth" type="range" min="2" max="24" value="5" aria-label="Drawing width"></label>
+          <span class="control-divider" aria-hidden="true"></span>
+          <button class="tool-button" id="undoButton" type="button" title="Undo the last drawing stroke">↶ <span>Undo</span></button>
+          <button class="tool-button" id="clearDrawing" type="button" title="Clear all drawing strokes">Clear sketch</button>
+        </section>
+        <section class="map-control-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
+          <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
+          <span class="palette-caption">SHAPES</span>
+          <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
+          <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
+          <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
+          <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+          <span class="control-divider" aria-hidden="true"></span>
+          <span class="palette-caption">OBJECTS</span>
+          <div id="objectPaletteButtons" class="object-palette-buttons"></div>
+          <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
+          <button class="tool-button delete-marker" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
+        </section>
       </div>
       <p class="map-status" id="mapStatus" role="status" aria-live="polite">Choose a background image or start with a blank map. Drag markers to move them.</p>
     </header>
@@ -90,6 +109,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-whiteboard-20261211c"></script>
+  <script src="map.js?v=map-scenes-20261211"></script>
 </body>
 </html>
