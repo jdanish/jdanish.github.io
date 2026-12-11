@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=rulebook-folder-order-20261211">
+  <link rel="stylesheet" href="css/styles.css?v=map-whiteboard-popout-20261211">
   <link rel="stylesheet" href="css/nav-icons.css?v=workspace-help-icons-logo-size-fix-20261201">
 </head>
 <body>
@@ -73,6 +73,10 @@
               <button type="button" class="btn" id="toolsWorkspaceTab" role="tab" aria-selected="false" aria-controls="toolsFrame"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.8 8.1 4.6v9.2L12 21.2l-8.1-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.9 7.4 8.1 4.7 8.1-4.7M12 12.1v9.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="12" cy="10" r=".8" fill="currentColor"/><circle cx="16" cy="8" r=".8" fill="currentColor"/></svg><span>Tools</span></button>
               <button id="toolsPopoutButton" class="workspace-popout-button" type="button" aria-label="Open tools in a separate window" title="Open tools in a separate window">↗</button>
             </div>
+            <div class="tools-tab-group map-tab-group" id="mapTabGroup" role="presentation">
+              <button type="button" class="btn" id="mapWorkspaceTab" role="tab" aria-selected="false" aria-controls="mapFrame"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20 8.5 17.5 3 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 4v13.5M15.5 6.5V20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m11 9 1.5 2 2-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Map</span></button>
+              <button id="mapPopoutButton" class="workspace-popout-button" type="button" aria-label="Open map in a separate window" title="Open map in a separate window">↗</button>
+            </div>
           </div>
         </div>
         <div class="workspace-header-actions">
@@ -97,6 +101,7 @@
         </div>
         <div class="frame" id="viewerFrame">
           <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=chase-comma-participants-20261211" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=map-whiteboard-20261211c" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
     </main>
@@ -124,14 +129,14 @@
         <main class="gm-help-content">
           <section id="help-start" class="gm-help-section">
             <h2>Getting started</h2>
-            <p>The app has two workspaces: <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span> <strong>Rulebooks</strong> for PDFs and your sidebar, and <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2.8 8.1 4.6v9.2L12 21.2l-8.1-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.9 7.4 8.1 4.7 8.1-4.7M12 12.1v9.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="12" cy="10" r=".8" fill="currentColor"/><circle cx="16" cy="8" r=".8" fill="currentColor"/></svg></span> <strong>Tools</strong> for initiative and table aids. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> <strong>Current</strong>, and <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> <strong>Search</strong>. Open the Reference Index with the <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/><path d="M9 6h10M9 12h10M9 18h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> button beside Search. Your view, theme, open documents, and table tool state are saved in this browser.</p>
+            <p>The app has three workspaces: <strong>Rulebooks</strong> for PDFs and your sidebar, <strong>Tools</strong> for initiative and table aids, and <strong>Map</strong> for a local map whiteboard. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong>. Open the Reference Index with the list button beside Search. Your view, theme, open documents, table tool state, and map are saved in this browser.</p>
             <div class="gm-help-actions"><button type="button" data-help-action="search">Try Search</button><button type="button" data-help-action="data">Open data management</button></div>
           </section>
 
           <section id="help-about" class="gm-help-section">
             <h2>Why this app exists</h2>
             <p>This app is meant to support me as both a player and Game Master of Savage Worlds. I enjoy reading the books and want to keep them central. The challenge is keeping the books and useful details easy to find, so the app brings PDFs, rules notes, campaign notes, and character files together and links them back to the relevant book pages.</p>
-            <p>I want it to work with character builders such as savaged.us and dicey.cc by importing their data, while leaving validation to those tools. I prefer rolling physical dice, so the dice roller is here for times when I do not have my dice handy. Other tools already handle maps, initiative, and shared online tracking; I may connect more of that later, but for now I focus on the book reference and player-level tracking I enjoy and on features that are not already well served elsewhere.</p>
+            <p>I want it to work with character builders such as savaged.us and dicey.cc by importing their data, while leaving validation to those tools. I prefer rolling physical dice, so the dice roller is here for times when I do not have my dice handy. The local Map workspace is a lightweight whiteboard for encounters, while the app continues to focus on book references and player-level tracking.</p>
           </section>
 
           <section id="help-search" class="gm-help-section">
@@ -196,6 +201,7 @@
             <h2>Table tools</h2>
             <p>Choose <span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2.8 8.1 4.6v9.2L12 21.2l-8.1-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.9 7.4 8.1 4.7 8.1-4.7M12 12.1v9.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="12" cy="10" r=".8" fill="currentColor"/><circle cx="16" cy="8" r=".8" fill="currentColor"/></svg></span> <strong>Tools</strong> for the initiative tracker and other table aids:</p>
             <ul>
+              <li><strong>Map:</strong> start with the white one-inch grid, load a background image, sketch, erase, and drag people, creatures, shapes, and objects. Use <strong>Set 1 inch</strong> and click the start and stop of one grid square to align it; each square represents 2 yards. <strong>Manage icons</strong> edits the object palette. Import open characters or monsters with their names and portraits from the token dialog. <strong>Clear all</strong> resets the map. Map data is saved in this browser.</li>
               <li><strong>Initiative:</strong> deal and order Action Cards, track rounds and Jokers, and manage combatant status. Character and monster Shaken, Wounds, and Extra counts connect to their notes.</li>
               <li><strong>Dice:</strong> roll Trait pools with optional Wild Die and acing. Use the 3D tray or <strong>Quick roll</strong>; choose how multiple dice are evaluated. Themes and sound controls are local to the app.</li>
               <li><strong>Deck:</strong> draw cards separately from Initiative, optionally recording why each card was drawn.</li>
@@ -232,7 +238,7 @@
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
   <script src="js/sidebar.js?v=active-current-portrait-20261210"></script>
-  <script src="js/storage.js?v=workspace-tab-persistence-20261123"></script>
+  <script src="js/storage.js?v=local-map-workspace-20261211"></script>
   <script src="js/popup.js?v=data-documents-top-20261125"></script>
   <script src="js/bookmarks.js?v=index-copy-link-help-20261125"></script>
   <script src="js/notes.js"></script>
@@ -240,7 +246,7 @@
   <script src="js/search.js?v=mobile-pdf-search-worker-origin-fix1-20261201"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=pdf-csp-inline-style-20261201"></script>
-  <script src="js/ui.js?v=folder-order-tabs-20261211"></script>
+  <script src="js/ui.js?v=map-whiteboard-popout-20261211"></script>
   <script src="js/app.js?v=rulebook-folder-order-20261211"></script> 
 </body>
 </html>

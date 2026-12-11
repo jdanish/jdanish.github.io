@@ -5463,6 +5463,7 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   overflow: hidden;
 }
 .tools-tab-group #toolsWorkspaceTab { border: 0; border-radius: 0; background: transparent !important; color: var(--text); }
+.map-tab-group #mapWorkspaceTab { border: 0; border-radius: 0; background: transparent !important; color: var(--text); }
 .tools-tab-group .workspace-popout-button {
   width: 34px;
   height: 34px;
@@ -5473,6 +5474,7 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 }
 .tools-tab-group.active { background: var(--accent); border-color: var(--accent-strong); }
 .tools-tab-group.active #toolsWorkspaceTab { background: transparent !important; border-color: transparent !important; }
+.map-tab-group.active #mapWorkspaceTab { background: transparent !important; border-color: transparent !important; }
 .tools-tab-group.active .workspace-popout-button { border-left-color: var(--accent-strong); color: var(--text); }
 .rulebooks-controls {
   display: flex;
@@ -5495,9 +5497,35 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   border: 0;
   background: var(--bg);
 }
+.map-frame {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
 .main.tools-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
 .main.tools-mode .tools-frame { display: block; }
 .main.tools-mode #pageLinks > :not(.books-inside-navigation) { display: none !important; }
+.main.map-mode .rulebooks-controls,
+.main.map-mode .viewer-shell > .topbar { display: none !important; }
+.main.map-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
+.main.map-mode .map-frame { display: block; }
+.main.map-mode #pageLinks > :not(.books-inside-navigation) { display: none !important; }
+.main.map-mode #viewerFrame.map-popout-open .map-frame { display: none !important; }
+.main.map-mode #viewerFrame.map-popout-open::after {
+  content: "Map is open in a separate window. Use ↙ beside the Map tab to return it here.";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 14px;
+}
 html[data-theme="light"] .product-tabs,
 html[data-theme="light"] .rulebooks-controls,
 html[data-theme="light"] .workspace-switcher { background: var(--panel); border-color: var(--line); }

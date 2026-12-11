@@ -12,6 +12,8 @@
   let trackerStorageListenerBound = false;
   const SITE_SOUND_KEY = 'wildcard-sound-enabled-v1';
   let toolsPopoutWindow = null;
+  let mapPopoutWindow = null;
+  let mapPopoutWasOpen = false;
   let popoutMonitorTimer = null;
   let toolsDocumentsRefreshPending = false;
   const toolsPendingMessages = [];
@@ -28,6 +30,7 @@
   }
 
   function isToolsPopoutOpen() { return isOpenWindow(toolsPopoutWindow); }
+  function isMapPopoutOpen() { return isOpenWindow(mapPopoutWindow); }
 
   function sendToolsMessage(payload) {
     const target = getToolsTarget();
@@ -44,23 +47,38 @@
 
   function syncPopoutControls() {
     const toolsButton = document.getElementById('toolsPopoutButton');
+    const mapButton = document.getElementById('mapPopoutButton');
     const toolsOpen = isToolsPopoutOpen();
+    const mapOpen = isMapPopoutOpen();
     const viewer = document.getElementById('viewerFrame');
     viewer?.classList.toggle('tools-popout-open', toolsOpen);
+    viewer?.classList.toggle('map-popout-open', mapOpen);
+    document.getElementById('mapTabGroup')?.classList.toggle('active', mapOpen || document.getElementById('mapWorkspaceTab')?.getAttribute('aria-selected') === 'true');
     if (toolsButton) {
       toolsButton.textContent = toolsOpen ? '↙' : '↗';
       toolsButton.title = toolsOpen ? 'Return tools to this tab' : 'Open tools in a separate window';
       toolsButton.setAttribute('aria-label', toolsButton.title);
       toolsButton.setAttribute('aria-pressed', String(toolsOpen));
     }
+    if (mapButton) {
+      mapButton.textContent = mapOpen ? '↙' : '↗';
+      mapButton.title = mapOpen ? 'Return map to this tab' : 'Open map in a separate window';
+      mapButton.setAttribute('aria-label', mapButton.title);
+      mapButton.setAttribute('aria-pressed', String(mapOpen));
+    }
+    if (mapPopoutWasOpen && !mapOpen) {
+      try { document.getElementById('mapFrame')?.contentWindow?.location.reload(); } catch {}
+    }
+    mapPopoutWasOpen = mapOpen;
   }
 
   function startPopoutMonitor() {
     if (popoutMonitorTimer) return;
     popoutMonitorTimer = window.setInterval(() => {
       if (!isOpenWindow(toolsPopoutWindow)) toolsPopoutWindow = null;
+      if (!isOpenWindow(mapPopoutWindow)) mapPopoutWindow = null;
       syncPopoutControls();
-      if (!toolsPopoutWindow) {
+      if (!toolsPopoutWindow && !mapPopoutWindow) {
         window.clearInterval(popoutMonitorTimer);
         popoutMonitorTimer = null;
       }
@@ -76,6 +94,19 @@
     toolsPopoutWindow = window.open(target.href, 'gm-tools-window', 'popup=yes,width=1180,height=900');
     if (!toolsPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open Table Tools separately.');
+      return;
+    }
+    startPopoutMonitor();
+    syncPopoutControls();
+  }
+
+  function openMapPopout() {
+    if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
+    const theme = document.documentElement.dataset.theme || 'dark';
+    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-whiteboard-20261211c`, document.baseURI);
+    mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
+    if (!mapPopoutWindow) {
+      window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
       return;
     }
     startPopoutMonitor();
@@ -166,6 +197,8 @@
     if (document.body) document.body.dataset.theme = resolved;
     updateThemeButton();
     sendToolsMessage({ type: 'gm-theme-change', theme: resolved });
+    try { document.getElementById('mapFrame')?.contentWindow?.postMessage({ type: 'gm-theme-change', theme: resolved }, '*'); } catch {}
+    try { if (isMapPopoutOpen()) mapPopoutWindow.postMessage({ type: 'gm-theme-change', theme: resolved }, '*'); } catch {}
     return resolved;
   }
 
@@ -182,31 +215,50 @@
 
   function setWorkspaceMode(mode, options = {}) {
     const toolsActive = mode === 'tools';
+    const mapActive = mode === 'map';
     if (toolsActive && isToolsPopoutOpen()) {
       toolsPopoutWindow.focus();
+      return;
+    }
+    if (mapActive && isMapPopoutOpen()) {
+      mapPopoutWindow.focus();
       return;
     }
     const main = document.querySelector('.main');
     const rulebooksTab = document.getElementById('rulebooksWorkspaceTab');
     const toolsTab = document.getElementById('toolsWorkspaceTab');
+    const mapTab = document.getElementById('mapWorkspaceTab');
     const toolsTabGroup = document.getElementById('toolsTabGroup');
-    if (!main || !rulebooksTab || !toolsTab) return;
+    const mapTabGroup = document.getElementById('mapTabGroup');
+    if (!main || !rulebooksTab || !toolsTab || !mapTab) return;
 
     main.classList.toggle('tools-mode', toolsActive);
-    const workspaceMode = toolsActive ? 'tools' : 'rulebooks';
+    main.classList.toggle('map-mode', mapActive);
+    const workspaceMode = toolsActive ? 'tools' : mapActive ? 'map' : 'rulebooks';
     if (getState().workspaceMode !== workspaceMode) {
       getState().workspaceMode = workspaceMode;
       window.GM.storage?.saveState?.();
     }
-    rulebooksTab.classList.toggle('active', !toolsActive);
+    rulebooksTab.classList.toggle('active', !toolsActive && !mapActive);
     toolsTab.classList.toggle('active', toolsActive);
+    mapTab.classList.toggle('active', mapActive);
     toolsTabGroup?.classList.toggle('active', toolsActive);
-    rulebooksTab.setAttribute('aria-selected', String(!toolsActive));
+    mapTabGroup?.classList.toggle('active', mapActive || isMapPopoutOpen());
+    rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive));
     toolsTab.setAttribute('aria-selected', String(toolsActive));
+    mapTab.setAttribute('aria-selected', String(mapActive));
 
     if (toolsActive) {
       sendToolsMessage({ type: 'gm-theme-change', theme: document.documentElement.dataset.theme || 'dark' });
       updateTabButtonLabels();
+      return;
+    }
+    if (mapActive) {
+      try {
+        const payload = { type: 'gm-theme-change', theme: document.documentElement.dataset.theme || 'dark' };
+        document.getElementById('mapFrame')?.contentWindow?.postMessage(payload, '*');
+        if (isMapPopoutOpen()) mapPopoutWindow.postMessage(payload, '*');
+      } catch {}
       return;
     }
 
@@ -5076,6 +5128,7 @@
 
     const rulebooksWorkspaceTab = document.getElementById('rulebooksWorkspaceTab');
     const toolsWorkspaceTab = document.getElementById('toolsWorkspaceTab');
+    const mapWorkspaceTab = document.getElementById('mapWorkspaceTab');
     if (rulebooksWorkspaceTab && rulebooksWorkspaceTab.dataset.bound !== 'true') {
       rulebooksWorkspaceTab.addEventListener('click', () => setWorkspaceMode('rulebooks'));
       rulebooksWorkspaceTab.dataset.bound = 'true';
@@ -5083,6 +5136,18 @@
     if (toolsWorkspaceTab && toolsWorkspaceTab.dataset.bound !== 'true') {
       toolsWorkspaceTab.addEventListener('click', () => setWorkspaceMode('tools'));
       toolsWorkspaceTab.dataset.bound = 'true';
+    }
+    if (mapWorkspaceTab && mapWorkspaceTab.dataset.bound !== 'true') {
+      mapWorkspaceTab.addEventListener('click', () => setWorkspaceMode('map'));
+      mapWorkspaceTab.dataset.bound = 'true';
+    }
+    const mapPopoutButton = document.getElementById('mapPopoutButton');
+    if (mapPopoutButton && mapPopoutButton.dataset.bound !== 'true') {
+      mapPopoutButton.addEventListener('click', () => {
+        if (isMapPopoutOpen()) closePopout(mapPopoutWindow);
+        else openMapPopout();
+      });
+      mapPopoutButton.dataset.bound = 'true';
     }
 
     const toolsPopoutButton = document.getElementById('toolsPopoutButton');
@@ -5193,7 +5258,7 @@
       setViewerTitle(initialTab, getDisplayPage(initialTab));
     }
     syncPopoutControls();
-    setWorkspaceMode(getState().workspaceMode === 'tools' ? 'tools' : 'rulebooks');
+    setWorkspaceMode(getState().workspaceMode === 'tools' ? 'tools' : getState().workspaceMode === 'map' ? 'map' : 'rulebooks');
   }
 
   window.GM.tools = {
