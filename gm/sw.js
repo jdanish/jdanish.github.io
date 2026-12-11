@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261211-rulebook-folder-order';
+const CACHE_NAME = 'gm-reference-shell-v20261211-folder-order-tabs';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

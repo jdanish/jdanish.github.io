@@ -30,8 +30,24 @@ window.BOOKS = {
       { label: "Setting Rules", page: 135 }
     ]
   },
-  "starbreaker_core": {
+  "sfc": {
     order: 2,
+    title: "SWADE Science Fiction Companion",
+    folder: "SciFi and Starbreaker",
+    file: "pdfs/sfc.pdf",
+    pageOffset: -2,
+    defaultPage: 2,
+    defaultScale: 1.25,
+    defaultVisible: true,
+    preload: false,
+    pages: [
+      { label: "TOC", page: 2 },
+      { label: "Index", page: 302 },
+      { label: "Weapons", page: 50 }
+    ]
+  },
+  "starbreaker_core": {
+    order: 3,
     title: "Starbreaker Core",
     folder: "SciFi and Starbreaker",
     file: "pdfs/starbreaker_core.pdf",
@@ -49,7 +65,7 @@ window.BOOKS = {
     ]
   },
   "starbreaker_star_marines": {
-    order: 3,
+    order: 4,
     title: "Starbreaker Star Marines",
     folder: "SciFi and Starbreaker",
     file: "pdfs/starbreaker_star_marines.pdf",
@@ -63,20 +79,6 @@ window.BOOKS = {
       { label: "Professions", page: 21 },
       { label: "Edges", page: 39 },
       { label: "Gear", page: 41 }
-    ]
-  },
-  "starbreaker_star_marshals": {
-    order: 4,
-    title: "Starbreaker Star Marshals",
-    folder: "SciFi and Starbreaker",
-    file: "pdfs/starbreaker_star_marshals.pdf",
-    pageOffset: -1,
-    defaultPage: 2,
-    defaultScale: 1.25,
-    defaultVisible: true,
-    preload: false,
-    pages: [
-      { label: "TOC", page: 2 }
     ]
   },
   "secret_world": {
@@ -359,20 +361,18 @@ window.BOOKS = {
       { label: "Index", page: 143 }
     ]
   },
-  "sfc": {
+  "starbreaker_star_marshals": {
     order: 23,
-    title: "SWADE Science Fiction Companion",
+    title: "Starbreaker Star Marshals",
     folder: "SciFi and Starbreaker",
-    file: "pdfs/sfc.pdf",
-    pageOffset: -2,
+    file: "pdfs/starbreaker_star_marshals.pdf",
+    pageOffset: -1,
     defaultPage: 2,
     defaultScale: 1.25,
     defaultVisible: true,
     preload: false,
     pages: [
-      { label: "TOC", page: 2 },
-      { label: "Index", page: 302 },
-      { label: "Weapons", page: 50 }
+      { label: "TOC", page: 2 }
     ]
   },
   "horror": {

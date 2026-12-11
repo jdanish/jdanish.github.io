@@ -253,7 +253,14 @@
   }
 
   function getBookEntries() {
-    return Object.entries(getBooks()).sort((a, b) => {
+    const books = getBooks();
+    const folderOrder = new Map(getBookFolderPaths(books).map((path, index) => [path, index]));
+    return Object.entries(books).sort((a, b) => {
+      const folderA = normalizeBookFolderPath(a[1]?.folder);
+      const folderB = normalizeBookFolderPath(b[1]?.folder);
+      const rankA = folderA ? (folderOrder.get(folderA) ?? Number.MAX_SAFE_INTEGER) : -1;
+      const rankB = folderB ? (folderOrder.get(folderB) ?? Number.MAX_SAFE_INTEGER) : -1;
+      if (rankA !== rankB) return rankA - rankB;
       const orderA = Number(a[1]?.order ?? 0);
       const orderB = Number(b[1]?.order ?? 0);
       if (orderA !== orderB) return orderA - orderB;

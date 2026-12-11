@@ -6608,13 +6608,13 @@
         "label": "Burned (Minor)",
         "source": "swpf_advanced_players_guide_2/17?highlight=Burned%20%28Minor%29"
       },
+      "can't swim (minor)@@deadlands_weird_west": {
+        "label": "Can’t Swim (minor)",
+        "source": "deadlands_weird_west/22?highlight=CAN%E2%80%99T%20SWIM%20%28MINOR%29"
+      },
       "can't swim@@swade": {
         "label": "Can’t swim",
         "source": "swade/22?highlight=Can%E2%80%99t%20Swim"
-      },
-      "can’t swim (minor)@@deadlands_weird_west": {
-        "label": "Can’t Swim (minor)",
-        "source": "deadlands_weird_west/22?highlight=CAN%E2%80%99T%20SWIM%20%28MINOR%29"
       },
       "cautious (minor)@@deadlands_weird_west": {
         "label": "Cautious (minor)",
@@ -6985,7 +6985,7 @@
         "label": "Loyal",
         "source": "swade/24?highlight=Loyal"
       },
-      "lyin’ eyes (minor)@@deadlands_weird_west": {
+      "lyin' eyes (minor)@@deadlands_weird_west": {
         "label": "Lyin’ Eyes (minor)",
         "source": "deadlands_weird_west/25?highlight=LYIN%E2%80%99%20EYES%20%28MINOR%29"
       },
@@ -7605,7 +7605,7 @@
         "label": "Barbelith Wire",
         "source": "secret_world/53?highlight=Barbelith%20Wire"
       },
-      "big nose george’s medicine bag and shoes@@deadlands_rvr": {
+      "big nose george's medicine bag and shoes@@deadlands_rvr": {
         "label": "Big Nose George’s Medicine Bag and Shoes",
         "source": "deadlands_rvr/116?highlight=Big%20Nose%20George%E2%80%99s%20Medicine%20Bag%20and%20Shoes"
       },
@@ -7825,7 +7825,7 @@
         "label": "Dead Man's Bullets",
         "source": "deadlands_rvr/120?highlight=Dead%20Man%27s%20Bullets"
       },
-      "dead man’s hand@@deadlands_rvr": {
+      "dead man's hand@@deadlands_rvr": {
         "label": "Dead Man’s Hand",
         "source": "deadlands_rvr/120?highlight=Dead%20Man%E2%80%99s%20Hand"
       },
@@ -8649,7 +8649,7 @@
         "label": "Solid Shot",
         "source": "swpf_core/112?highlight=Solid%20Shot"
       },
-      "solomon’s compass@@deadlands_rvr": {
+      "solomon's compass@@deadlands_rvr": {
         "label": "Solomon’s Compass",
         "source": "deadlands_rvr/129?highlight=Solomon%E2%80%99s%20Compass"
       },
@@ -9307,6 +9307,10 @@
       }
     },
     "monsters": {
+      "'glom@@deadlands_rvr": {
+        "label": "’Glom",
+        "source": "deadlands_rvr/77?highlight=%E2%80%99Glom"
+      },
       "aboleth@@swpf_bestiary": {
         "label": "Aboleth",
         "source": "swpf_bestiary/13?highlight=Aboleth"
@@ -9987,6 +9991,10 @@
         "label": "Burhead Fort (Pictland)",
         "source": "deadlands_dark_ages/196?highlight=Burhead%20Fort%20%28Pictland%29"
       },
+      "burnin' dead@@deadlands_rvr": {
+        "label": "Burnin’ Dead",
+        "source": "deadlands_rvr/67?highlight=Burnin%E2%80%99%20Dead"
+      },
       "burnin' dead@@deadlands_weird_west": {
         "label": "Burnin' Dead",
         "source": "deadlands_weird_west/322?highlight=Burnin%27%20Dead"
@@ -9994,10 +10002,6 @@
       "burning pestilent@@deadlands_dark_ages": {
         "label": "Burning Pestilent",
         "source": "deadlands_dark_ages/216?highlight=Burning%20Pestilent"
-      },
-      "burnin’ dead@@deadlands_rvr": {
-        "label": "Burnin’ Dead",
-        "source": "deadlands_rvr/67?highlight=Burnin%E2%80%99%20Dead"
       },
       "burrower@@fantasy": {
         "label": "Burrower",
@@ -11587,7 +11591,7 @@
         "label": "Handmaiden (Gylous)",
         "source": "swpf_bestiary_2/55?highlight=Handmaiden%20%28Gylous%29"
       },
-      "hangin’ judge@@deadlands_rvr": {
+      "hangin' judge@@deadlands_rvr": {
         "label": "Hangin’ Judge",
         "source": "deadlands_rvr/79?highlight=Hangin%E2%80%99%20Judge"
       },
@@ -13103,7 +13107,7 @@
         "label": "Ratling",
         "source": "fantasy/232?highlight=Ratling"
       },
-      "rattler young ‘un@@deadlands_rvr": {
+      "rattler young 'un@@deadlands_rvr": {
         "label": "Rattler Young ‘Un",
         "source": "deadlands_rvr/95?highlight=Rattler%20Young%20%E2%80%98Un"
       },
@@ -14291,15 +14295,15 @@
         "label": "Vrolikai",
         "source": "swpf_bestiary_2/51?highlight=Vrolikai"
       },
-      "walkin’ dead@@deadlands_rvr": {
+      "walkin' dead@@deadlands_rvr": {
         "label": "Walkin’ Dead",
         "source": "deadlands_rvr/107?highlight=Walkin%E2%80%99%20Dead"
       },
-      "walkin’ dead@@deadlands_weird_west": {
+      "walkin' dead@@deadlands_weird_west": {
         "label": "Walkin’ Dead",
         "source": "deadlands_weird_west/327?highlight=Walkin%E2%80%99%20Dead"
       },
-      "walkin’ fossil@@deadlands_rvr": {
+      "walkin' fossil@@deadlands_rvr": {
         "label": "Walkin’ Fossil",
         "source": "deadlands_rvr/108?highlight=Walkin%E2%80%99%20Fossil"
       },
@@ -14371,7 +14375,7 @@
         "label": "Weakness",
         "source": "deadlands_weird_west/315?highlight=Weakness"
       },
-      "weepin’ widow@@deadlands_rvr": {
+      "weepin' widow@@deadlands_rvr": {
         "label": "Weepin’ Widow",
         "source": "deadlands_rvr/109?highlight=Weepin%E2%80%99%20Widow"
       },
@@ -14479,6 +14483,10 @@
         "label": "Wichita Witch",
         "source": "deadlands_weird_west/318?highlight=Wichita%20Witch"
       },
+      "wight's pox@@deadlands_dark_ages": {
+        "label": "Wight’s Pox",
+        "source": "deadlands_dark_ages/224?highlight=Wight%E2%80%99s%20Pox"
+      },
       "wight@@fantasy": {
         "label": "Wight",
         "source": "fantasy/246?highlight=Wight"
@@ -14487,17 +14495,13 @@
         "label": "Wight",
         "source": "swpf_bestiary/122?highlight=Wight"
       },
-      "wight’s pox@@deadlands_dark_ages": {
-        "label": "Wight’s Pox",
-        "source": "deadlands_dark_ages/224?highlight=Wight%E2%80%99s%20Pox"
+      "will o' the wisp@@deadlands_rvr": {
+        "label": "Will o’ the Wisp",
+        "source": "deadlands_rvr/112?highlight=Will%20o%E2%80%99%20the%20Wisp"
       },
       "will o' wisp@@horror": {
         "label": "Will o’ Wisp",
         "source": "horror/173?highlight=Will%20o%E2%80%99%20Wisp"
-      },
-      "will o’ the wisp@@deadlands_rvr": {
-        "label": "Will o’ the Wisp",
-        "source": "deadlands_rvr/112?highlight=Will%20o%E2%80%99%20the%20Wisp"
       },
       "will-o'-wisp@@swpf_bestiary": {
         "label": "Will-o’-Wisp",
@@ -14655,6 +14659,10 @@
         "label": "Xtabay",
         "source": "swpf_bestiary_2/125?highlight=Xtabay"
       },
+      "y'draig och@@deadlands_dark_ages": {
+        "label": "Y’draig Och",
+        "source": "deadlands_dark_ages/225?highlight=Y%E2%80%99draig%20Och"
+      },
       "yeth hound@@swpf_bestiary": {
         "label": "Yeth Hound",
         "source": "swpf_bestiary/126?highlight=Yeth%20Hound"
@@ -14694,10 +14702,6 @@
       "yrthak@@swpf_bestiary_2": {
         "label": "Yrthak",
         "source": "swpf_bestiary_2/126?highlight=Yrthak"
-      },
-      "y’draig och@@deadlands_dark_ages": {
-        "label": "Y’draig Och",
-        "source": "deadlands_dark_ages/225?highlight=Y%E2%80%99draig%20Och"
       },
       "zombie animals@@horror": {
         "label": "Zombie Animals",
@@ -14766,13 +14770,21 @@
       "æthelred ii (king of east anglia)@@deadlands_dark_ages": {
         "label": "Æthelred II (King of East Anglia)",
         "source": "deadlands_dark_ages/190?highlight=%C3%86thelred%20II%20%28King%20of%20East%20Anglia%29"
-      },
-      "’glom@@deadlands_rvr": {
-        "label": "’Glom",
-        "source": "deadlands_rvr/77?highlight=%E2%80%99Glom"
       }
     },
     "npcs": {
+      "\"bad luck\" betty mcgrew@@deadlands_rvr": {
+        "label": "“Bad Luck” Betty McGrew",
+        "source": "deadlands_rvr/46?highlight=%E2%80%9CBad%20Luck%E2%80%9D%20Betty%20McGrew"
+      },
+      "\"bloody\" bill quantrill@@deadlands_rvr": {
+        "label": "“Bloody” Bill Quantrill",
+        "source": "deadlands_rvr/48?highlight=%E2%80%9CBloody%E2%80%9D%20Bill%20Quantrill"
+      },
+      "\"six-hundred-pound sally\" manners@@deadlands_rvr": {
+        "label": "“Six-Hundred-Pound Sally” Manners",
+        "source": "deadlands_rvr/45?highlight=%E2%80%9CSix-Hundred-Pound%20Sally%E2%80%9D%20Manners"
+      },
       "agent@@deadlands_rvr": {
         "label": "Agent",
         "source": "deadlands_rvr/21?highlight=Agent"
@@ -14785,7 +14797,7 @@
         "label": "Alexander Graves",
         "source": "deadlands_rvr/37?highlight=Alexander%20Graves"
       },
-      "andrew lane, “the ghost”@@deadlands_rvr": {
+      "andrew lane, \"the ghost\"@@deadlands_rvr": {
         "label": "Andrew Lane, “The Ghost”",
         "source": "deadlands_rvr/43?highlight=Andrew%20Lane%2C%20%E2%80%9CThe%20Ghost%E2%80%9D"
       },
@@ -14849,11 +14861,11 @@
         "label": "Buffalo Bill Cody",
         "source": "deadlands_rvr/30?highlight=Buffalo%20Bill%20Cody"
       },
-      "bull all the time, charley bull”@@deadlands_rvr": {
+      "bull all the time, charley bull\"@@deadlands_rvr": {
         "label": "Bull All The Time, Charley Bull”",
         "source": "deadlands_rvr/31?highlight=Bull%20All%20The%20Time%2C%20Charley%20Bull%E2%80%9D"
       },
-      "cangpo tam, “big ears tam”@@deadlands_rvr": {
+      "cangpo tam, \"big ears tam\"@@deadlands_rvr": {
         "label": "CangPo Tam, “Big Ears Tam”",
         "source": "deadlands_rvr/53?highlight=CangPo%20Tam%2C%20%E2%80%9CBig%20Ears%20Tam%E2%80%9D"
       },
@@ -14885,7 +14897,7 @@
         "label": "Concordium Member",
         "source": "occult/154?highlight=Concordium%20Member"
       },
-      "coot jenkins, “the prospector”@@deadlands_rvr": {
+      "coot jenkins, \"the prospector\"@@deadlands_rvr": {
         "label": "Coot Jenkins, “The Prospector”",
         "source": "deadlands_rvr/41?highlight=Coot%20Jenkins%2C%20%E2%80%9CThe%20Prospector%E2%80%9D"
       },
@@ -14909,13 +14921,13 @@
         "label": "Crazed Serial Killer",
         "source": "horror/156?highlight=Crazed%20Serial%20Killer"
       },
+      "crazy horse's warband@@deadlands_rvr": {
+        "label": "Crazy Horse’s Warband",
+        "source": "deadlands_rvr/34?highlight=Crazy%20Horse%E2%80%99s%20Warband"
+      },
       "crazy horse@@deadlands_rvr": {
         "label": "Crazy Horse",
         "source": "deadlands_rvr/33?highlight=Crazy%20Horse"
-      },
-      "crazy horse’s warband@@deadlands_rvr": {
-        "label": "Crazy Horse’s Warband",
-        "source": "deadlands_rvr/34?highlight=Crazy%20Horse%E2%80%99s%20Warband"
       },
       "crew member@@sfc": {
         "label": "Crew Member",
@@ -15101,7 +15113,7 @@
         "label": "Innocent Bystander",
         "source": "occult/169?highlight=Innocent%20Bystander"
       },
-      "james “wild bill\" hickok@@deadlands_rvr": {
+      "james \"wild bill\" hickok@@deadlands_rvr": {
         "label": "James “Wild Bill\" Hickok",
         "source": "deadlands_rvr/39?highlight=James%20%E2%80%9CWild%20Bill%22%20Hickok"
       },
@@ -15109,7 +15121,7 @@
         "label": "Jesse James",
         "source": "deadlands_rvr/40?highlight=Jesse%20James"
       },
-      "john hendy “doc\" holliday@@deadlands_rvr": {
+      "john hendy \"doc\" holliday@@deadlands_rvr": {
         "label": "John Hendy “Doc\" Holliday",
         "source": "deadlands_rvr/40?highlight=John%20Hendy%20%E2%80%9CDoc%22%20Holliday"
       },
@@ -15121,7 +15133,7 @@
         "label": "Kang",
         "source": "deadlands_rvr/42?highlight=Kang"
       },
-      "lacy o’malley@@deadlands_rvr": {
+      "lacy o'malley@@deadlands_rvr": {
         "label": "Lacy O’Malley",
         "source": "deadlands_rvr/47?highlight=Lacy%20O%E2%80%99Malley"
       },
@@ -15161,7 +15173,7 @@
         "label": "Marine",
         "source": "sfc/279?highlight=Marine"
       },
-      "martha “calamity jane” cannary@@deadlands_rvr": {
+      "martha \"calamity jane\" cannary@@deadlands_rvr": {
         "label": "Martha “Calamity Jane” Cannary",
         "source": "deadlands_rvr/32?highlight=Martha%20%E2%80%9CCalamity%20Jane%E2%80%9D%20Cannary"
       },
@@ -15201,7 +15213,7 @@
         "label": "Miner",
         "source": "sfc/266?highlight=Miner"
       },
-      "nat love, “deadwood dick”@@deadlands_rvr": {
+      "nat love, \"deadwood dick\"@@deadlands_rvr": {
         "label": "Nat Love, “Deadwood Dick”",
         "source": "deadlands_rvr/44?highlight=Nat%20Love%2C%20%E2%80%9CDeadwood%20Dick%E2%80%9D"
       },
@@ -15381,7 +15393,7 @@
         "label": "Stone",
         "source": "deadlands_rvr/51?highlight=Stone"
       },
-      "suitcase lee, “feichei lee”@@deadlands_rvr": {
+      "suitcase lee, \"feichei lee\"@@deadlands_rvr": {
         "label": "Suitcase Lee, “Feichei Lee”",
         "source": "deadlands_rvr/44?highlight=Suitcase%20Lee%2C%20%E2%80%9CFeichei%20Lee%E2%80%9D"
       },
@@ -15453,11 +15465,11 @@
         "label": "Wichita Witch",
         "source": "deadlands_rvr/28?highlight=Wichita%20Witch"
       },
-      "william “bat” masterson@@deadlands_rvr": {
+      "william \"bat\" masterson@@deadlands_rvr": {
         "label": "William “Bat” Masterson",
         "source": "deadlands_rvr/46?highlight=William%20%E2%80%9CBat%E2%80%9D%20Masterson"
       },
-      "william “bigfoot” wallace@@deadlands_rvr": {
+      "william \"bigfoot\" wallace@@deadlands_rvr": {
         "label": "William “Bigfoot” Wallace",
         "source": "deadlands_rvr/54?highlight=William%20%E2%80%9CBigfoot%E2%80%9D%20Wallace"
       },
@@ -15480,18 +15492,6 @@
       "zargus the great@@rifts_na_foes": {
         "label": "Zargus the Great",
         "source": "rifts_na_foes/22?highlight=Zargus%20the%20Great"
-      },
-      "“bad luck” betty mcgrew@@deadlands_rvr": {
-        "label": "“Bad Luck” Betty McGrew",
-        "source": "deadlands_rvr/46?highlight=%E2%80%9CBad%20Luck%E2%80%9D%20Betty%20McGrew"
-      },
-      "“bloody” bill quantrill@@deadlands_rvr": {
-        "label": "“Bloody” Bill Quantrill",
-        "source": "deadlands_rvr/48?highlight=%E2%80%9CBloody%E2%80%9D%20Bill%20Quantrill"
-      },
-      "“six-hundred-pound sally” manners@@deadlands_rvr": {
-        "label": "“Six-Hundred-Pound Sally” Manners",
-        "source": "deadlands_rvr/45?highlight=%E2%80%9CSix-Hundred-Pound%20Sally%E2%80%9D%20Manners"
       }
     },
     "organizations": {
@@ -15686,7 +15686,7 @@
         "label": "Grim Servant of Death (Hin- drance)",
         "source": "deadlands_dark_ages/23?highlight=Grim%20Servant%20of%20Death%20%28Hin-%20drance%29"
       },
-      "hadrian’s wall (pictland)@@deadlands_dark_ages": {
+      "hadrian's wall (pictland)@@deadlands_dark_ages": {
         "label": "Hadrian’s Wall (Pictland)",
         "source": "deadlands_dark_ages/11?highlight=Hadrian%E2%80%99s%20Wall%20%28Pictland%29"
       },
@@ -17355,6 +17355,10 @@
         "label": "Wall walker",
         "source": "swade/169?highlight=Wall%20Walker"
       },
+      "warrior's gift@@deadlands_weird_west": {
+        "label": "Warrior’s Gift",
+        "source": "deadlands_weird_west/198?highlight=WARRIOR%E2%80%99S%20GIFT"
+      },
       "warrior's gift@@fantasy": {
         "label": "Warrior’s gift",
         "source": "fantasy/143?highlight=WARRIOR%E2%80%99S%20GIFT"
@@ -17362,10 +17366,6 @@
       "warrior's gift@@swade": {
         "label": "Warrior’s gift",
         "source": "swade/169?highlight=Warrior%E2%80%99s%20Gift"
-      },
-      "warrior’s gift@@deadlands_weird_west": {
-        "label": "Warrior’s Gift",
-        "source": "deadlands_weird_west/198?highlight=WARRIOR%E2%80%99S%20GIFT"
       },
       "weather control@@spc": {
         "label": "Weather Control",
@@ -18340,7 +18340,7 @@
         "label": "Maneuvers",
         "source": "deadlands_weird_west/206?highlight=Maneuvers"
       },
-      "marshal’s toolkit@@deadlands_weird_west": {
+      "marshal's toolkit@@deadlands_weird_west": {
         "label": "Marshal’s Toolkit",
         "source": "deadlands_weird_west/203?highlight=Marshal%E2%80%99s%20Toolkit"
       },
@@ -19495,7 +19495,7 @@
         "label": "Deseret",
         "source": "deadlands_weird_west/12?highlight=Deseret"
       },
-      "devil’s armpit@@deadlands_weird_west": {
+      "devil's armpit@@deadlands_weird_west": {
         "label": "Devil’s Armpit",
         "source": "deadlands_weird_west/276?highlight=Devil%E2%80%99s%20Armpit"
       },
@@ -19651,6 +19651,10 @@
         "label": "Gwynedd",
         "source": "deadlands_dark_ages/82?highlight=Gwynedd"
       },
+      "h'wyd raka@@deadlands_dark_ages": {
+        "label": "H’wyd Raka",
+        "source": "deadlands_dark_ages/78?highlight=H%E2%80%99wyd%20Raka"
+      },
       "heaven@@deadlands_rvr": {
         "label": "Heaven",
         "source": "deadlands_rvr/135?highlight=Heaven"
@@ -19694,10 +19698,6 @@
       "horune vehicles@@rifts_atlantis": {
         "label": "Horune Vehicles",
         "source": "rifts_atlantis/127?highlight=Horune%20Vehicles"
-      },
-      "h’wyd raka@@deadlands_dark_ages": {
-        "label": "H’wyd Raka",
-        "source": "deadlands_dark_ages/78?highlight=H%E2%80%99wyd%20Raka"
       },
       "idaho@@deadlands_weird_west": {
         "label": "Idaho",
@@ -19763,7 +19763,7 @@
         "label": "Kreewarr Carapace",
         "source": "rifts_atlantis/113?highlight=Kreewarr%20Carapace"
       },
-      "lacy o’malley@@deadlands_weird_west": {
+      "lacy o'malley@@deadlands_weird_west": {
         "label": "Lacy O’Malley",
         "source": "deadlands_weird_west/10?highlight=Lacy%20O%E2%80%99Malley"
       },
@@ -20339,7 +20339,7 @@
         "label": "Things of the Nightmare",
         "source": "occult/162?highlight=Things%20of%20the%20Nightmare"
       },
-      "thor’s cave (mercia)@@deadlands_dark_ages": {
+      "thor's cave (mercia)@@deadlands_dark_ages": {
         "label": "Thor’s Cave (Mercia)",
         "source": "deadlands_dark_ages/73?highlight=Thor%E2%80%99s%20Cave%20%28Mercia%29"
       },
