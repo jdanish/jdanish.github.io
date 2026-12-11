@@ -5278,8 +5278,11 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 .rulebook-manager-tree { min-width:0; min-height:0; overflow:auto; padding:.45rem; border-right:1px solid var(--line); background:var(--panel); }
 .rulebook-manager-folder { display:block; width:100%; text-align:left; border:0; border-radius:5px; padding:.48rem .55rem; background:transparent; color:inherit; cursor:pointer; }
 .rulebook-manager-folder:hover,.rulebook-manager-folder.is-selected { background:var(--accent-soft, rgba(124,196,255,.14)); }
-.rulebook-manager-folder-row { padding-left:calc(var(--folder-depth, 0) * 13px); border-radius:5px; }
-.rulebook-manager-folder-row.drag-over { outline:2px solid var(--accent, #7cc4ff); }
+.rulebook-manager-folder-row { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; padding-left:calc(var(--folder-depth, 0) * 13px); border-radius:5px; }
+.rulebook-manager-folder-row.drag-over,.rulebook-manager-folder.drag-over { outline:2px solid var(--accent, #7cc4ff); }
+.rulebook-manager-folder-handle { border:0; background:transparent; color:var(--muted, #9aa4b2); cursor:grab; font-size:1.05rem; line-height:1; padding:.3rem; }
+.rulebook-manager-folder-handle:active { cursor:grabbing; }
+.rulebook-manager-folder-row .rulebook-manager-folder { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rulebook-manager-content { min-width:0; min-height:0; overflow:auto; padding:.6rem; }
 .rulebook-manager-folder-title { margin:0 0 .55rem; font-size:1rem; }
 .rulebook-manager-list { display:grid; gap:.55rem; min-width:1110px; }

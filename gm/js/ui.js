@@ -3952,16 +3952,22 @@
   }
 
   function getBookFolderPaths(books = getBooks(), configured = window.BOOK_FOLDERS) {
-    const paths = new Set();
+    const paths = [];
+    const known = new Set();
     const addPath = (value) => {
       const normalized = normalizeBookFolderPath(value);
       if (!normalized) return;
       const parts = normalized.split('/');
-      for (let i = 1; i <= parts.length; i += 1) paths.add(parts.slice(0, i).join('/'));
+      for (let i = 1; i <= parts.length; i += 1) {
+        const path = parts.slice(0, i).join('/');
+        if (known.has(path)) continue;
+        known.add(path);
+        paths.push(path);
+      }
     };
     (Array.isArray(configured) ? configured : []).forEach(addPath);
     Object.values(books || {}).forEach((book) => addPath(book?.folder));
-    return Array.from(paths).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+    return paths;
   }
 
   function serializeBooksConfig(books, folders = window.BOOK_FOLDERS) {
@@ -4026,13 +4032,14 @@
       .map(([key]) => key);
     let selectedFolder = '';
     let draggedKey = '';
+    let draggedFolderPath = '';
     let saveQueue = Promise.resolve();
 
     const wrap = document.createElement('div');
     wrap.className = 'rulebook-manager';
     const intro = document.createElement('p');
     intro.className = 'book-visibility-intro';
-    intro.textContent = 'Organize books into folders, drag to reorder books, and manage page references. Folders organize the Rulebooks panel; PDF files can stay in the pdfs folder.';
+    intro.textContent = 'Organize books into folders. Drop a book on All rulebooks to move it to the top level; drag folder handles or use Move folder up/down to reorder folders. Drag books to reorder them. PDF files can stay in the pdfs folder.';
 
     const toolbar = document.createElement('div');
     toolbar.className = 'rulebook-manager-toolbar';
@@ -4044,7 +4051,11 @@
     renameFolderButton.type = 'button'; renameFolderButton.textContent = 'Rename folder';
     const deleteFolderButton = document.createElement('button');
     deleteFolderButton.type = 'button'; deleteFolderButton.textContent = 'Delete folder';
-    toolbar.append(newFolderButton, newSubfolderButton, renameFolderButton, deleteFolderButton);
+    const folderUpButton = document.createElement('button');
+    folderUpButton.type = 'button'; folderUpButton.textContent = 'Move folder up';
+    const folderDownButton = document.createElement('button');
+    folderDownButton.type = 'button'; folderDownButton.textContent = 'Move folder down';
+    toolbar.append(newFolderButton, newSubfolderButton, renameFolderButton, deleteFolderButton, folderUpButton, folderDownButton);
 
     const browser = document.createElement('div');
     browser.className = 'rulebook-manager-browser';
@@ -4132,6 +4143,32 @@
       persistConfig(`Moved ${book.title || key} to ${next || 'the root folder'}.`);
     };
 
+    const getFolderParent = (path) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    const reorderFolderBlock = (movingPath, targetPath, after = false) => {
+      if (!movingPath || !targetPath || movingPath === targetPath || getFolderParent(movingPath) !== getFolderParent(targetPath)) return false;
+      const movingBlock = managerFolders.filter((path) => path === movingPath || path.startsWith(`${movingPath}/`));
+      if (!movingBlock.length) return false;
+      const movingSet = new Set(movingBlock);
+      const remaining = managerFolders.filter((path) => !movingSet.has(path));
+      const targetBlock = remaining.filter((path) => path === targetPath || path.startsWith(`${targetPath}/`));
+      const targetIndex = after
+        ? remaining.indexOf(targetBlock[targetBlock.length - 1]) + 1
+        : remaining.indexOf(targetPath);
+      if (targetIndex < 0) return false;
+      remaining.splice(targetIndex, 0, ...movingBlock);
+      managerFolders = remaining;
+      renderManager();
+      persistConfig(`Moved folder ${movingPath} ${after ? 'after' : 'before'} ${targetPath}.`);
+      return true;
+    };
+    const shiftSelectedFolder = (direction) => {
+      if (!selectedFolder) return;
+      const siblings = managerFolders.filter((path) => getFolderParent(path) === getFolderParent(selectedFolder));
+      const index = siblings.indexOf(selectedFolder);
+      const target = siblings[index + direction];
+      if (target) reorderFolderBlock(selectedFolder, target, direction > 0);
+    };
+
     const addFolder = (parentPath = '') => {
       const parent = normalizeBookFolderPath(parentPath);
       const name = window.prompt(parent ? `New subfolder inside ${parent}:` : 'Name of the new folder:');
@@ -4152,7 +4189,22 @@
       allButton.type = 'button'; allButton.className = 'rulebook-manager-folder';
       allButton.classList.toggle('is-selected', selectedFolder === '');
       allButton.textContent = `▦  All rulebooks (${managerOrder.length})`;
+      allButton.title = 'Show all books. Drop a book here to move it to the top level.';
       allButton.addEventListener('click', () => { selectedFolder = ''; renderManager(); });
+      allButton.addEventListener('dragover', (event) => {
+        if (!draggedKey) return;
+        event.preventDefault();
+        allButton.classList.add('drag-over');
+      });
+      allButton.addEventListener('dragleave', () => allButton.classList.remove('drag-over'));
+      allButton.addEventListener('drop', (event) => {
+        if (!draggedKey) return;
+        event.preventDefault();
+        allButton.classList.remove('drag-over');
+        const key = draggedKey;
+        draggedKey = '';
+        moveBookToFolder(key, '');
+      });
       tree.appendChild(allButton);
 
       const childrenByParent = new Map();
@@ -4166,6 +4218,26 @@
           const row = document.createElement('div');
           row.className = 'rulebook-manager-folder-row';
           row.style.setProperty('--folder-depth', String(depth));
+          row.dataset.folderPath = path;
+          const handle = document.createElement('button');
+          handle.type = 'button';
+          handle.className = 'rulebook-manager-folder-handle';
+          handle.textContent = '⠿';
+          handle.title = `Drag to reorder ${path}`;
+          handle.setAttribute('aria-label', `Drag to reorder ${path}`);
+          handle.draggable = true;
+          handle.addEventListener('dragstart', (event) => {
+            draggedFolderPath = path;
+            draggedKey = '';
+            if (event.dataTransfer) {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', `folder:${path}`);
+            }
+          });
+          handle.addEventListener('dragend', () => {
+            draggedFolderPath = '';
+            tree.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+          });
           const button = document.createElement('button');
           button.type = 'button'; button.className = 'rulebook-manager-folder';
           button.classList.toggle('is-selected', selectedFolder === path);
@@ -4173,14 +4245,29 @@
           button.textContent = `📁  ${path.split('/').pop()} (${directCount})`;
           button.title = path;
           button.addEventListener('click', () => { selectedFolder = path; renderManager(); });
-          row.appendChild(button);
+          row.append(handle, button);
           row.addEventListener('dragover', (event) => {
+            if (draggedFolderPath) {
+              if (getFolderParent(draggedFolderPath) !== getFolderParent(path) || draggedFolderPath === path) return;
+              event.preventDefault();
+              row.classList.add('drag-over');
+              return;
+            }
             if (!draggedKey) return;
             event.preventDefault();
             row.classList.add('drag-over');
           });
           row.addEventListener('dragleave', (event) => { if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over'); });
           row.addEventListener('drop', (event) => {
+            if (draggedFolderPath) {
+              event.preventDefault();
+              row.classList.remove('drag-over');
+              const movingPath = draggedFolderPath;
+              draggedFolderPath = '';
+              const insertAfter = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+              reorderFolderBlock(movingPath, path, insertAfter);
+              return;
+            }
             if (!draggedKey) return;
             event.preventDefault(); row.classList.remove('drag-over');
             const key = draggedKey; draggedKey = '';
@@ -4304,6 +4391,10 @@
       newSubfolderButton.disabled = !selectedFolder;
       renameFolderButton.disabled = !selectedFolder;
       deleteFolderButton.disabled = !selectedFolder;
+      const siblings = managerFolders.filter((path) => getFolderParent(path) === getFolderParent(selectedFolder));
+      const selectedIndex = siblings.indexOf(selectedFolder);
+      folderUpButton.disabled = !selectedFolder || selectedIndex <= 0;
+      folderDownButton.disabled = !selectedFolder || selectedIndex < 0 || selectedIndex >= siblings.length - 1;
     };
 
     newFolderButton.addEventListener('click', () => addFolder(''));
@@ -4334,6 +4425,8 @@
       managerFolders = managerFolders.filter((path) => path !== selectedFolder);
       const deleted = selectedFolder; selectedFolder = ''; renderManager(); persistConfig(`Deleted folder ${deleted}.`);
     });
+    folderUpButton.addEventListener('click', () => shiftSelectedFolder(-1));
+    folderDownButton.addEventListener('click', () => shiftSelectedFolder(1));
     addBookButton.addEventListener('click', () => {
       let number = 1;
       while (managerBooks[`book_${number}`]) number += 1;
