@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "updatedAt": 1796850608752,
+  "updatedAt": 1796914648118,
   "links": [
-    {
-      "id": "f7623bcf-1e0d-43a0-8a0b-0feccc7e703e",
-      "name": "Dicey.cc",
-      "url": "https://savageworlds.dicey.cc/",
-      "description": "Character editing app for SWADE"
-    },
     {
       "id": "savage-worlds-dice-roller",
       "name": "Savage Worlds Dice Roller",
       "url": "https://immaterialplane.com/apps/swdr/",
       "description": "Basic SW Dice Roller."
+    },
+    {
+      "id": "f7623bcf-1e0d-43a0-8a0b-0feccc7e703e",
+      "name": "Dicey.cc",
+      "url": "https://savageworlds.dicey.cc/",
+      "description": "Character editing app for SWADE"
     },
     {
       "id": "b04520cc-e235-4d21-b22d-89d71f20f1c2",

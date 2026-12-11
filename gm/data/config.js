@@ -362,5 +362,69 @@ window.BOOKS = {
     preload: false,
     pages: [
     ]
+  },
+  "deadlands_dark_ages": {
+    order: 27,
+    title: "Deadlands: Dark Ages",
+    file: "pdfs/Deadlands_Dark_Ages.pdf",
+    pageOffset: -2,
+    defaultPage: 3,
+    defaultScale: 1.25,
+    defaultVisible: false,
+    preload: false,
+    pages: [
+      { label: "TOC", page: 3 },
+      { label: "New Hindrances", page: 21 },
+      { label: "New Edges", page: 25 },
+      { label: "Arcane Backgrounds", page: 29 },
+      { label: "New Powers", page: 48 },
+      { label: "Gear and Goods", page: 51 },
+      { label: "Setting Rules", page: 59 },
+      { label: "Bestiary", page: 187 },
+      { label: "Index", page: 239 }
+    ]
+  },
+  "deadlands_weird_west": {
+    order: 28,
+    title: "Deadlands: The Weird West",
+    file: "pdfs/Deadlands_The_Weird_West.pdf",
+    pageOffset: -2,
+    defaultPage: 3,
+    defaultScale: 1.25,
+    defaultVisible: false,
+    preload: false,
+    pages: [
+      { label: "TOC", page: 3 },
+      { label: "Hindrances", page: 20 },
+      { label: "Edges", page: 38 },
+      { label: "Arcane Backgrounds", page: 65 },
+      { label: "Gear and Goods", page: 113 },
+      { label: "Rules", page: 139 },
+      { label: "Powers", page: 167 },
+      { label: "Marshal’s Toolkit", page: 203 },
+      { label: "Setting Rules", page: 247 },
+      { label: "Bestiary", page: 309 },
+      { label: "Index", page: 330 }
+    ]
+  },
+  "deadlands_rvr": {
+    order: 29,
+    title: "Deadlands: Rascals, Varmints, and Relics",
+    file: "pdfs/Deadlands_Rascals_Varmints_Relics.pdf",
+    pageOffset: -2,
+    defaultPage: 3,
+    defaultScale: 1.25,
+    defaultVisible: false,
+    preload: false,
+    pages: [
+      { label: "TOC", page: 3 },
+      { label: "Monstrous Abilities", page: 6 },
+      { label: "Encounters", page: 13 },
+      { label: "Rascals", page: 21 },
+      { label: "Varmints", page: 57 },
+      { label: "Relics", page: 115 },
+      { label: "Hunting Grounds", page: 132 },
+      { label: "Index", page: 143 }
+    ]
   }
 };
