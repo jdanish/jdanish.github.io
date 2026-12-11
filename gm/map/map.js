@@ -157,7 +157,9 @@
   }
   function drawObject(marker) {
     const size = marker.size || scene.grid.spacing;
-    ctx.save(); ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save();
+    if (marker.color) { ctx.globalAlpha = .28; ctx.fillStyle = marker.color; ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .46, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (selectedId === marker.id) { ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .55, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
     ctx.fillText(marker.icon || '•', marker.x, marker.y); ctx.restore();
   }
@@ -178,7 +180,7 @@
   }
   function fitMarkersToGrid() {
     const cellSize = Math.max(8, Number(scene.grid?.spacing) || 60);
-    scene.markers.forEach((marker) => { if (marker.kind !== 'template') marker.size = cellSize; });
+    scene.markers.forEach((marker) => { if (marker.kind !== 'template' && !marker.userSized) marker.size = cellSize; });
   }
   function drawMarkers() {
     scene.markers.forEach((marker) => {
@@ -186,7 +188,13 @@
       else if (marker.kind === 'token') drawToken(marker);
       else if (marker.kind === 'shape') drawShape(marker);
       else drawObject(marker);
+      if (selectedId === marker.id && marker.kind !== 'template') drawResizeHandle(marker);
     });
+  }
+  function drawResizeHandle(marker) {
+    const size = marker.size || scene.grid.spacing, x = marker.x + size / 2, y = marker.y + size / 2;
+    ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+    ctx.fillRect(x - 7, y - 7, 14, 14); ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.restore();
   }
   function render() {
     ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers();
@@ -246,7 +254,7 @@
     if (event.pointerType === 'touch') {
       touchPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
       if (touchPointers.size >= 2) {
-        if (pointer?.kind === 'marker') saveSoon();
+        if (pointer?.kind === 'marker' || pointer?.kind === 'resize') saveSoon();
         pointer = null; currentStroke = null; workspace.classList.remove('panning'); updateEmptyHint(); render();
         const [first, second] = [...touchPointers.values()];
         pinchStart = { distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)), zoom: scene.zoom };
@@ -262,8 +270,17 @@
     if (mode === 'pan' || event.button === 1) { pointer = { kind: 'pan', x: event.clientX, y: event.clientY, left: workspace.scrollLeft, top: workspace.scrollTop }; workspace.classList.add('panning'); event.preventDefault(); return; }
     if (mode === 'draw') { currentStroke = { color: $('inkColor').value, width: Number($('inkWidth').value), points: [point] }; updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); return; }
     if (mode === 'erase') { eraseAt(point); pointer = { kind: 'erase' }; return; }
+    const selected = scene.markers.find((item) => item.id === selectedId);
+    if (selected && selected.kind !== 'template') {
+      const size = selected.size || scene.grid.spacing, handleX = selected.x + size / 2, handleY = selected.y + size / 2;
+      if (Math.hypot(point.x - handleX, point.y - handleY) <= 18) {
+        pointer = { kind: 'resize', marker: selected, startSize: size, startDistance: Math.max(1, Math.hypot(handleX - selected.x, handleY - selected.y)) };
+        event.preventDefault(); return;
+      }
+    }
     const marker = nearestMarker(point);
     selectedId = marker?.id || null;
+    updateSelectedColorControl();
     if (marker) pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y };
     render(); updateDeleteButton();
   });
@@ -278,6 +295,10 @@
     const point = canvasPoint(event);
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
     else if (pointer?.kind === 'marker') { pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render(); }
+    else if (pointer?.kind === 'resize') {
+      const distance = Math.hypot(point.x - pointer.marker.x, point.y - pointer.marker.y);
+      pointer.marker.size = Math.max(8, Math.min(scene.grid.spacing * 4, pointer.startSize * distance / pointer.startDistance)); pointer.marker.userSized = true; render();
+    }
     else if (pointer?.kind === 'erase') eraseAt(point);
     else if (currentStroke) { currentStroke.points.push(point); render(); }
   });
@@ -291,7 +312,7 @@
     }
     workspace.classList.remove('panning');
     if (currentStroke) { scene.strokes.push(currentStroke); currentStroke = null; updateEmptyHint(); saveSoon(); }
-    if (pointer?.kind === 'marker') saveSoon();
+    if (pointer?.kind === 'marker' || pointer?.kind === 'resize') saveSoon();
     pointer = null;
   }
   canvas.addEventListener('pointerup', stopPointer); canvas.addEventListener('pointercancel', stopPointer);
@@ -300,7 +321,7 @@
   function setMode(next) {
     mode = next; workspace.dataset.mode = next;
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : 'Select and drag a marker to move it. Double-click a marker to edit its label.');
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
   function setZoom(value, center = true, anchor = null) {
@@ -483,9 +504,22 @@
   function updateDeleteButton() {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     $('deleteMarker').disabled = !selected;
+    updateSelectedColorControl();
     $('rotateSelectedTemplate').disabled = selected?.kind !== 'template' || selected.templateType !== 'cone';
     $('removeSelectedTemplate').disabled = selected?.kind !== 'template';
   }
+  function updateSelectedColorControl() {
+    const marker = scene.markers.find((item) => item.id === selectedId);
+    const input = $('selectedMarkerColor');
+    const editable = marker && (marker.kind === 'shape' || marker.kind === 'object');
+    input.disabled = !editable;
+    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'shape' ? '#e3bd5b' : '#ffffff';
+  }
+  $('selectedMarkerColor').addEventListener('input', (event) => {
+    const marker = scene.markers.find((item) => item.id === selectedId);
+    if (!marker || !['shape', 'object'].includes(marker.kind)) return;
+    marker.color = event.target.value; render(); saveSoon();
+  });
   function removeSelectedMarker() {
     scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveSoon();
   }
@@ -526,6 +560,59 @@
       .replace(/^[.-]+|[.-]+$/g, '')
       .slice(0, 60);
   }
+  function sceneImageName(value, fallback) {
+    const slug = safeSceneSlug(value) || fallback;
+    return `${slug.slice(0, 48)}.webp`;
+  }
+  async function copySceneImageToDataFolder(source, data, label, fallback) {
+    if (!source) return '';
+    if (/^images\//i.test(source)) return source;
+    let url = source;
+    if (!/^(?:data:|blob:|https?:)/i.test(url)) {
+      url = await data.resolveAssetUrl?.(url);
+      if (!url) throw new Error(`Could not locate ${label}.`);
+    }
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not read ${label} (HTTP ${response.status}).`);
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) throw new Error(`${label} is not an image file.`);
+    const file = new File([blob], sceneImageName(fallback, 'map-image'), { type: blob.type });
+    return data.importImageFile(file);
+  }
+  async function makeScenePortableForData(sceneCopy, data, sceneSlug) {
+    const copied = new Map();
+    const copy = async (source, key, fallback) => {
+      if (!source) return '';
+      if (/^images\//i.test(source)) return source;
+      if (!copied.has(source)) copied.set(source, await copySceneImageToDataFolder(source, data, key, `${sceneSlug}-${fallback}`));
+      return copied.get(source);
+    };
+    if (sceneCopy.background) sceneCopy.background = await copy(sceneCopy.background, 'the map background', 'background');
+    for (const marker of sceneCopy.markers || []) {
+      if (marker.image) marker.image = await copy(marker.image, `the portrait for ${marker.name || 'a token'}`, `token-${marker.name || marker.id || 'portrait'}`);
+    }
+    return sceneCopy;
+  }
+  async function makeSceneUsableInBrowser(sceneCopy, data) {
+    const restored = new Map();
+    const restore = async (source, label) => {
+      if (!source || /^(?:data:|blob:)/i.test(source)) return source;
+      if (!restored.has(source)) {
+        const url = /^(?:https?:)/i.test(source) ? source : await data.resolveAssetUrl?.(source);
+        if (!url) throw new Error(`Could not locate ${label} in the connected data folder.`);
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Could not load ${label} (HTTP ${response.status}).`);
+        const blob = await response.blob();
+        restored.set(source, await compressedImage(blob, label === 'map background' ? 2400 : 640));
+      }
+      return restored.get(source);
+    };
+    if (sceneCopy.background) sceneCopy.background = await restore(sceneCopy.background, 'map background');
+    for (const marker of sceneCopy.markers || []) {
+      if (marker.image) marker.image = await restore(marker.image, `portrait for ${marker.name || 'a token'}`);
+    }
+    return sceneCopy;
+  }
   async function refreshSavedScenes() {
     const { data, connected } = syncSceneDataControls();
     const select = $('savedSceneSelect'), previous = select.value;
@@ -563,7 +650,10 @@
     try {
       await data.createDirectory?.('maps');
       if (await data.readFile(path) !== null && !confirm(`A scene named “${name}” already exists. Replace it?`)) return;
-      const document = { format: 'gm-map-scene', version: 1, name, savedAt: new Date().toISOString(), scene: JSON.parse(JSON.stringify(scene)) };
+      const sceneCopy = JSON.parse(JSON.stringify(scene));
+      $('sceneDataStatus').textContent = 'Copying scene images to images/…';
+      await makeScenePortableForData(sceneCopy, data, slug);
+      const document = { format: 'gm-map-scene', version: 1, name, savedAt: new Date().toISOString(), scene: sceneCopy };
       await data.writeFile(path, `${JSON.stringify(document, null, 2)}\n`);
       $('sceneName').value = name;
       await refreshSavedScenes(); $('savedSceneSelect').value = path; $('loadSceneButton').disabled = false;
@@ -578,6 +668,7 @@
       if (raw === null) throw new Error('That saved scene could not be found. Refresh the list and try again.');
       const document = JSON.parse(raw), saved = document?.format === 'gm-map-scene' ? document.scene : null;
       if (!saved || !Array.isArray(saved.markers) || !Array.isArray(saved.strokes)) throw new Error('This file is not a valid map scene.');
+      await makeSceneUsableInBrowser(saved, data);
       scene = {
         ...initial, ...saved,
         grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
@@ -605,6 +696,8 @@
   function finishCalibration() {
     const [a, b] = calibration.points, pixels = Math.abs(b.x - a.x); calibration = null;
     if (pixels > 0) {
+      const scaleFactor = pixels / (Number(scene.grid.spacing) || 60);
+      scene.markers.forEach((marker) => { if (marker.userSized) marker.size = Math.max(8, marker.size * scaleFactor); });
       scene.grid = { spacing: pixels, originX: a.x, originY: a.y, angle: 0 };
       scene.scale = { pixelsPerInch: pixels, yardsPerSquare: 2 };
       fitMarkersToGrid();

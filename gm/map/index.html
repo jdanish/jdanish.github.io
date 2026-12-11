@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-grid-templates-20261211">
+  <link rel="stylesheet" href="map.css?v=map-scene-images-colors-20261211">
 </head>
 <body>
   <main class="map-app">
@@ -68,6 +68,7 @@
           <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
           <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
           <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+          <label class="map-color selected-marker-color" title="Change the selected shape or object color"><span>Selected color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Selected shape or object color" disabled></label>
           <span class="control-divider" aria-hidden="true"></span>
           <span class="palette-caption">OBJECTS</span>
           <div id="objectPaletteButtons" class="object-palette-buttons"></div>
@@ -121,6 +122,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-grid-templates-20261211"></script>
+  <script src="map.js?v=map-scene-images-colors-20261211"></script>
 </body>
 </html>
