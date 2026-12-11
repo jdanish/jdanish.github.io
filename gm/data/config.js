@@ -13,7 +13,7 @@ window.BOOK_FOLDERS = [
 window.BOOKS = {
   "swade": {
     order: 1,
-    title: "SWADE",
+    title: "SWADE Core",
     folder: "",
     file: "pdfs/swade.pdf",
     pageOffset: -3,

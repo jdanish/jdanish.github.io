@@ -1771,8 +1771,11 @@
   });
   $('#chaseAddForm').addEventListener('submit',event=>{
     event.preventDefault();
-    const name=$('#chaseParticipantName').value.trim();if(!name)return;
-    state.chase.participants.push({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,name,card:null,color:nextChaseTokenColor(),position:0});
+    const names=$('#chaseParticipantName').value.split(',').map(name=>name.trim().slice(0,32)).filter(Boolean);
+    if(!names.length)return;
+    names.forEach(name=>{
+      state.chase.participants.push({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,name,card:null,color:nextChaseTokenColor(),position:0});
+    });
     $('#chaseParticipantName').value='';save();render();$('#chaseParticipantName').focus();
   });
   $('#dealChaseCards').addEventListener('click',dealChaseRound);
