@@ -2664,79 +2664,48 @@
   function renderBookVisibilityPopup() {
     const wrap = document.createElement('div');
     wrap.className = 'book-visibility-panel sidebar-data-panel';
-
     const intro = document.createElement('p');
     intro.className = 'book-visibility-intro';
-    intro.textContent = 'Checked books appear as tabs. Unchecked books stay available for links, search results, and bookmarks.';
+    intro.textContent = 'Checked books appear as tabs. Use Manage Rulebooks to create folders, move books, reorder them, and build index references.';
     wrap.appendChild(intro);
 
-    const list = document.createElement('div');
-    list.className = 'book-visibility-list';
+    const tree = document.createElement('div');
+    tree.className = 'book-visibility-tree';
+    const books = getBooks();
+    const folders = getBookFolderPaths(books);
+    const directBooks = (folder) => getBookEntries().filter(([key, book]) => normalizeBookFolderPath(book?.folder) === folder);
+    const folderChildren = (parent) => folders.filter((path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '') === parent);
 
-    getBookEntries().forEach(([tab, book]) => {
-      const row = document.createElement('div');
-      row.className = 'book-visibility-item';
-      row.dataset.tab = tab;
-
-      const pickLabel = document.createElement('label');
-      pickLabel.className = 'book-visibility-book-label';
-
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.checked = isBookVisible(tab);
-      input.dataset.tab = tab;
-
-      const title = document.createElement('span');
-      title.textContent = book?.title || tab;
-
-      const meta = document.createElement('small');
-      meta.textContent = `p. ${getDisplayPage(tab)}`;
-
-      input.addEventListener('change', () => {
-        setBookVisible(tab, input.checked);
-        buildTabs();
-        updateTabButtonLabels();
+    const addBookRows = (parent, container) => {
+      directBooks(parent).forEach(([tab, book]) => {
+        const row = document.createElement('div'); row.className = 'book-visibility-item'; row.dataset.tab = tab;
+        const label = document.createElement('label'); label.className = 'book-visibility-book-label';
+        const input = document.createElement('input'); input.type = 'checkbox'; input.checked = isBookVisible(tab); input.dataset.tab = tab;
+        const title = document.createElement('span'); title.textContent = book?.title || tab;
+        const meta = document.createElement('small'); meta.textContent = `p. ${getDisplayPage(tab)}`;
+        input.addEventListener('change', () => { setBookVisible(tab, input.checked); buildTabs(); updateTabButtonLabels(); });
+        label.append(input, title, meta); row.appendChild(label); container.appendChild(row);
       });
-
-      pickLabel.appendChild(input);
-      pickLabel.appendChild(title);
-      pickLabel.appendChild(meta);
-
-      const indexButton = document.createElement('button');
-      indexButton.type = 'button';
-      indexButton.className = 'book-index-button';
-      indexButton.textContent = 'Build Index';
-      indexButton.title = 'Build page references for this book';
-      indexButton.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        window.GM.popup?.hide?.();
-        window.setTimeout(() => openReferenceIndexBuilder(tab), 0);
+    };
+    const renderChildren = (parent, container, depth = 0) => {
+      addBookRows(parent, container);
+      folderChildren(parent).forEach((path) => {
+        const details = document.createElement('details'); details.className = 'book-visibility-folder'; details.open = true;
+        details.style.setProperty('--folder-depth', String(depth));
+        const summary = document.createElement('summary'); summary.textContent = `📁 ${path.split('/').pop()}`;
+        details.appendChild(summary);
+        const contents = document.createElement('div'); contents.className = 'book-visibility-folder-contents';
+        renderChildren(path, contents, depth + 1);
+        details.appendChild(contents); container.appendChild(details);
       });
+    };
+    renderChildren('', tree);
+    wrap.appendChild(tree);
 
-      row.appendChild(pickLabel);
-      row.appendChild(indexButton);
-      list.appendChild(row);
-    });
-
-    wrap.appendChild(list);
-
-    const managerActions = document.createElement('div');
-    managerActions.className = 'book-visibility-manager-actions';
-
-    const manageButton = document.createElement('button');
-    manageButton.type = 'button';
-    manageButton.className = 'primary';
-    manageButton.textContent = 'Manage Rulebooks';
-    manageButton.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      window.GM.popup?.hide?.();
-      window.setTimeout(() => openRulebookManager(), 0);
-    });
-
-    managerActions.appendChild(manageButton);
-    wrap.appendChild(managerActions);
+    const managerActions = document.createElement('div'); managerActions.className = 'book-visibility-manager-actions';
+    const manageButton = document.createElement('button'); manageButton.type = 'button'; manageButton.className = 'primary'; manageButton.textContent = 'Manage Rulebooks';
+    manageButton.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); window.GM.popup?.hide?.(); window.setTimeout(() => openRulebookManager(), 0); });
+    managerActions.appendChild(manageButton); wrap.appendChild(managerActions);
     return wrap;
   }
 
@@ -2751,7 +2720,7 @@
       title: 'Rulebooks',
       content: renderBookVisibilityPopup(),
       className: 'book-visibility-popup',
-      width: 380,
+      width: 520,
       rootClass: 'book-visibility-root',
       closeOnScroll: false,
     });
@@ -3978,10 +3947,29 @@
   }
 
 
-  function serializeBooksConfig(books) {
+  function normalizeBookFolderPath(value) {
+    return String(value || '').replace(/\\/g, '/').split('/').map((part) => part.trim()).filter(Boolean).join('/');
+  }
+
+  function getBookFolderPaths(books = getBooks(), configured = window.BOOK_FOLDERS) {
+    const paths = new Set();
+    const addPath = (value) => {
+      const normalized = normalizeBookFolderPath(value);
+      if (!normalized) return;
+      const parts = normalized.split('/');
+      for (let i = 1; i <= parts.length; i += 1) paths.add(parts.slice(0, i).join('/'));
+    };
+    (Array.isArray(configured) ? configured : []).forEach(addPath);
+    Object.values(books || {}).forEach((book) => addPath(book?.folder));
+    return Array.from(paths).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+  }
+
+  function serializeBooksConfig(books, folders = window.BOOK_FOLDERS) {
+    const folderPaths = getBookFolderPaths(books, folders);
     const ordered = Object.entries(books || {}).sort((a, b) => (Number(a[1]?.order) || 9999) - (Number(b[1]?.order) || 9999));
     const lines = [
       '// Generated by Game Master Rulebook Manager.',
+      `window.BOOK_FOLDERS = ${JSON.stringify(folderPaths, null, 2)};`,
       'window.BOOKS = {',
     ];
     ordered.forEach(([key, book], idx) => {
@@ -3989,6 +3977,7 @@
       lines.push(`  ${JSON.stringify(key)}: {`);
       lines.push(`    order: ${idx + 1},`);
       lines.push(`    title: ${JSON.stringify(String(book.title || key))},`);
+      lines.push(`    folder: ${JSON.stringify(normalizeBookFolderPath(book.folder))},`);
       lines.push(`    file: ${JSON.stringify(String(book.file || ''))},`);
       lines.push(`    pageOffset: ${Number(book.pageOffset) || 0},`);
       lines.push(`    defaultPage: ${Number(book.defaultPage) || 1},`);
@@ -4004,9 +3993,10 @@
     return lines.join('\n');
   }
 
-  function applyBookConfig(books) {
+  function applyBookConfig(books, folders = window.BOOK_FOLDERS) {
     if (!books || typeof books !== 'object' || Array.isArray(books)) return false;
     window.BOOKS = books;
+    window.BOOK_FOLDERS = getBookFolderPaths(books, folders);
     buildTabs();
     const active = getCurrentTab();
     if (active) {
@@ -4019,9 +4009,9 @@
   async function loadSharedBookConfig(raw) {
     try {
       const sandbox = {};
-      const fn = new Function('window', `"use strict"; ${String(raw || '')}; return window.BOOKS;`);
-      const books = fn(sandbox);
-      return applyBookConfig(books);
+      const fn = new Function('window', `${String(raw || '')}; return { books: window.BOOKS, folders: window.BOOK_FOLDERS };`);
+      const config = fn(sandbox);
+      return applyBookConfig(config?.books, config?.folders);
     } catch (err) {
       console.warn('Could not load shared book config:', err);
       return false;
@@ -4029,205 +4019,355 @@
   }
 
   function openRulebookManager() {
-    const books = window.BOOKS || {};
+    const managerBooks = JSON.parse(JSON.stringify(window.BOOKS || {}));
+    let managerFolders = getBookFolderPaths(managerBooks, window.BOOK_FOLDERS);
+    let managerOrder = Object.entries(managerBooks)
+      .sort((a, b) => (Number(a[1]?.order) || 9999) - (Number(b[1]?.order) || 9999))
+      .map(([key]) => key);
+    let selectedFolder = '';
+    let draggedKey = '';
+    let saveQueue = Promise.resolve();
+
     const wrap = document.createElement('div');
     wrap.className = 'rulebook-manager';
+    const intro = document.createElement('p');
+    intro.className = 'book-visibility-intro';
+    intro.textContent = 'Organize books into folders, drag to reorder books, and manage page references. Folders organize the Rulebooks panel; PDF files can stay in the pdfs folder.';
 
+    const toolbar = document.createElement('div');
+    toolbar.className = 'rulebook-manager-toolbar';
+    const newFolderButton = document.createElement('button');
+    newFolderButton.type = 'button'; newFolderButton.textContent = 'New folder';
+    const newSubfolderButton = document.createElement('button');
+    newSubfolderButton.type = 'button'; newSubfolderButton.textContent = 'New subfolder';
+    const renameFolderButton = document.createElement('button');
+    renameFolderButton.type = 'button'; renameFolderButton.textContent = 'Rename folder';
+    const deleteFolderButton = document.createElement('button');
+    deleteFolderButton.type = 'button'; deleteFolderButton.textContent = 'Delete folder';
+    toolbar.append(newFolderButton, newSubfolderButton, renameFolderButton, deleteFolderButton);
+
+    const browser = document.createElement('div');
+    browser.className = 'rulebook-manager-browser';
+    const tree = document.createElement('nav');
+    tree.className = 'rulebook-manager-tree';
+    tree.setAttribute('aria-label', 'Rulebook folders');
+    const contents = document.createElement('section');
+    contents.className = 'rulebook-manager-content';
+    const folderTitle = document.createElement('h3');
+    folderTitle.className = 'rulebook-manager-folder-title';
     const list = document.createElement('div');
     list.className = 'rulebook-manager-list';
-    const status = document.createElement('div');
-    status.className = 'rulebook-manager-status';
-    let draggedRow = null;
-
-    const addRow = (key, book) => {
-      const row = document.createElement('div');
-      row.className = 'rulebook-manager-row';
-      row._originalBook = JSON.parse(JSON.stringify(book || {}));
-
-      const dragHandle = document.createElement('button');
-      dragHandle.type = 'button';
-      dragHandle.className = 'rulebook-manager-drag-handle';
-      dragHandle.textContent = '⠿';
-      dragHandle.title = `Drag to reorder ${book.title || key}`;
-      dragHandle.setAttribute('aria-label', `Drag to reorder ${book.title || key}`);
-      dragHandle.draggable = true;
-      dragHandle.addEventListener('dragstart', (event) => {
-        draggedRow = row;
-        row.classList.add('is-dragging');
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', key);
-        }
-      });
-      dragHandle.addEventListener('dragend', () => {
-        draggedRow = null;
-        row.classList.remove('is-dragging');
-        list.querySelectorAll('.drag-over').forEach((target) => target.classList.remove('drag-over'));
-      });
-      row.addEventListener('dragover', (event) => {
-        if (!draggedRow || draggedRow === row) return;
-        event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-        row.classList.add('drag-over');
-      });
-      row.addEventListener('dragleave', (event) => {
-        if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over');
-      });
-      row.addEventListener('drop', (event) => {
-        event.preventDefault();
-        row.classList.remove('drag-over');
-        if (!draggedRow || draggedRow === row) return;
-        const insertAfter = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
-        list.insertBefore(draggedRow, insertAfter ? row.nextSibling : row);
-        draggedRow.classList.remove('is-dragging');
-        draggedRow = null;
-        persistReorderedBooks();
-      });
-
-      const keyInput = document.createElement('input');
-      keyInput.value = key;
-      keyInput.placeholder = 'Book key';
-      const titleInput = document.createElement('input');
-      titleInput.value = book.title || key;
-      titleInput.placeholder = 'Display name';
-      const fileInput = document.createElement('input');
-      fileInput.value = book.file || '';
-      fileInput.placeholder = 'PDF path, e.g. pdfs/newbook.pdf';
-      const offsetInput = document.createElement('input');
-      offsetInput.type = 'number';
-      offsetInput.value = Number(book.pageOffset) || 0;
-      offsetInput.placeholder = 'Offset';
-      const visibleLabel = document.createElement('label');
-      const visibleInput = document.createElement('input');
-      visibleInput.type = 'checkbox';
-      visibleInput.checked = book.defaultVisible !== false;
-      visibleLabel.append(visibleInput, document.createTextNode(' Visible'));
-
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Remove';
-      remove.addEventListener('click', () => row.remove());
-
-      row.append(dragHandle, keyInput, titleInput, fileInput, offsetInput, visibleLabel, remove);
-      list.appendChild(row);
-      return row;
-    };
-
-    Object.entries(books)
-      .sort((a,b) => (Number(a[1]?.order)||9999) - (Number(b[1]?.order)||9999))
-      .forEach(([key, book]) => addRow(key, book));
-
-    const add = document.createElement('button');
-    add.type = 'button';
-    add.textContent = 'Add book';
-    add.addEventListener('click', () => {
-      const usedKeys = new Set(Array.from(list.children, (row) => String(row.querySelector('input')?.value || '').trim()));
-      let number = 1;
-      while (usedKeys.has(`book_${number}`)) number += 1;
-      const row = addRow(`book_${number}`, {
-        title: 'New Book', file: 'pdfs/newbook.pdf', pageOffset: 0,
-        defaultPage: 1, defaultScale: 1.25, defaultVisible: false,
-        preload: false, pages: [{ label: 'TOC', page: 1 }]
-      });
-      row.classList.add('is-new');
-      list.scrollTop = list.scrollHeight;
-      row.scrollIntoView?.({ block: 'nearest' });
-      row.querySelector('input')?.focus({ preventScroll: true });
-    });
-
-    const collectBooksFromRows = () => {
-      const result = {};
-      Array.from(list.children).forEach((row, idx) => {
-        const inputs = row.querySelectorAll('input');
-        const key = String(inputs[0]?.value || '').trim().replace(/[^A-Za-z0-9_-]+/g, '_');
-        if (!key) return;
-        result[key] = {
-          ...(row._originalBook || {}),
-          order: idx + 1,
-          title: String(inputs[1]?.value || key).trim(),
-          file: String(inputs[2]?.value || '').trim(),
-          pageOffset: Number(inputs[3]?.value) || 0,
-          defaultVisible: Boolean(inputs[4]?.checked),
-        };
-      });
-      return result;
-    };
-
-    async function persistReorderedBooks() {
-      const result = collectBooksFromRows();
-      const configText = serializeBooksConfig(result);
-      applyBookConfig(result);
-      const dataStatus = window.GM.data?.getStatus?.() || {};
-      if (!dataStatus.connected || dataStatus.readOnly) {
-        status.textContent = !dataStatus.connected
-          ? 'Book order updated in the viewer. Connect a writable data folder to save config.js.'
-          : 'Book order updated in the viewer. Server data is read-only; download config.js to persist it.';
-        return;
-      }
-      try {
-        await window.GM.data.writeFile('config.js', configText);
-        status.textContent = 'Book order updated and saved to config.js.';
-      } catch (err) {
-        status.textContent = `Book order updated in the viewer, but config.js could not be saved: ${err?.message || err}`;
-      }
-    }
-
-    const save = async (downloadOnly = false) => {
-      const result = collectBooksFromRows();
-
-      const configText = serializeBooksConfig(result);
-      applyBookConfig(result);
-
-      if (downloadOnly) {
-        const blob = new Blob([configText], { type: 'application/javascript' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url; anchor.download = 'config.js';
-        document.body.appendChild(anchor); anchor.click(); anchor.remove();
-        URL.revokeObjectURL(url);
-        status.textContent = 'Downloaded config.js.';
-        return;
-      }
-
-      const dataStatus = window.GM.data?.getStatus?.() || {};
-      if (!dataStatus.connected || dataStatus.readOnly) {
-        status.textContent = !dataStatus.connected
-          ? 'Connect an editable data folder to save config.js.'
-          : 'Server data is read-only. Download config.js and upload it to the server data store.';
-        return;
-      }
-      try {
-        await window.GM.data.writeFile('config.js', configText);
-        status.textContent = 'Saved config.js to the data folder.';
-      } catch (err) {
-        status.textContent = `Save failed: ${err?.message || err}`;
-      }
-    };
-
-    const saveButton = document.createElement('button');
-    saveButton.type = 'button'; saveButton.className = 'primary'; saveButton.textContent = 'Save config.js';
-    saveButton.addEventListener('click', () => save(false));
-    const downloadButton = document.createElement('button');
-    downloadButton.type = 'button'; downloadButton.textContent = 'Download config.js';
-    downloadButton.addEventListener('click', () => save(true));
-
-    const help = document.createElement('p');
-    help.className = 'book-visibility-intro';
-    help.textContent = 'Add, rename, remove, or point rulebooks at PDFs in the pdfs folder. Existing page shortcuts and settings are preserved. Changes apply immediately.';
+    contents.append(folderTitle, list);
+    browser.append(tree, contents);
 
     const actions = document.createElement('div');
     actions.className = 'rulebook-manager-actions';
-    actions.append(add, saveButton, downloadButton);
+    const addBookButton = document.createElement('button');
+    addBookButton.type = 'button'; addBookButton.textContent = 'Add book';
+    const saveButton = document.createElement('button');
+    saveButton.type = 'button'; saveButton.className = 'primary'; saveButton.textContent = 'Save config.js';
+    const downloadButton = document.createElement('button');
+    downloadButton.type = 'button'; downloadButton.textContent = 'Download config.js';
+    actions.append(addBookButton, saveButton, downloadButton);
+    const status = document.createElement('div');
+    status.className = 'rulebook-manager-status';
+    wrap.append(intro, toolbar, browser, actions, status);
 
-    wrap.append(help, list, actions, status);
-    window.GM.popup?.show?.({
-      title: 'Rulebook Manager',
-      content: wrap,
-      className: 'rulebook-manager-popup',
-      width: 1180,
-      resizable: true,
-      closeOnScroll: false,
+    const getOrderedBooks = () => {
+      const output = {};
+      managerOrder.forEach((key, index) => {
+        if (!managerBooks[key]) return;
+        output[key] = { ...managerBooks[key], order: index + 1, folder: normalizeBookFolderPath(managerBooks[key].folder) };
+      });
+      return output;
+    };
+
+    const updateLiveConfig = () => applyBookConfig(getOrderedBooks(), managerFolders);
+    const persistConfig = (message = 'Saved rulebook organization to config.js.') => {
+      updateLiveConfig();
+      const configText = serializeBooksConfig(getOrderedBooks(), managerFolders);
+      const dataStatus = window.GM.data?.getStatus?.() || {};
+      if (!dataStatus.connected || dataStatus.readOnly) {
+        status.textContent = !dataStatus.connected
+          ? 'Changes are active in this viewer. Connect a writable data folder or download config.js to keep them.'
+          : 'Changes are active in this viewer. Server data is read-only; download config.js to keep them.';
+        return Promise.resolve(false);
+      }
+      saveQueue = saveQueue.then(async () => {
+        try {
+          await window.GM.data.writeFile('config.js', configText);
+          status.textContent = message;
+          return true;
+        } catch (err) {
+          status.textContent = `Changes are active in this viewer, but config.js could not be saved: ${err?.message || err}`;
+          return false;
+        }
+      });
+      return saveQueue;
+    };
+
+    const folderOptions = (select, current) => {
+      select.replaceChildren();
+      const rootOption = document.createElement('option');
+      rootOption.value = ''; rootOption.textContent = 'No folder (root)';
+      select.appendChild(rootOption);
+      managerFolders.forEach((path) => {
+        const option = document.createElement('option');
+        option.value = path; option.textContent = path.replace(/\//g, ' › ');
+        select.appendChild(option);
+      });
+      select.value = current || '';
+    };
+
+    const moveBookToFolder = (key, folder) => {
+      const book = managerBooks[key];
+      if (!book) return;
+      const next = normalizeBookFolderPath(folder);
+      if (next && !managerFolders.includes(next)) managerFolders = getBookFolderPaths(managerBooks, [...managerFolders, next]);
+      if (normalizeBookFolderPath(book.folder) === next) return;
+      book.folder = next;
+      managerOrder = managerOrder.filter((item) => item !== key);
+      managerOrder.push(key);
+      renderManager();
+      persistConfig(`Moved ${book.title || key} to ${next || 'the root folder'}.`);
+    };
+
+    const addFolder = (parentPath = '') => {
+      const parent = normalizeBookFolderPath(parentPath);
+      const name = window.prompt(parent ? `New subfolder inside ${parent}:` : 'Name of the new folder:');
+      if (name === null) return;
+      const cleanName = name.trim().replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ');
+      if (!cleanName) return;
+      const path = normalizeBookFolderPath(parent ? `${parent}/${cleanName}` : cleanName);
+      if (managerFolders.includes(path)) { status.textContent = 'That folder already exists.'; return; }
+      managerFolders = getBookFolderPaths(managerBooks, [...managerFolders, path]);
+      selectedFolder = path;
+      renderManager();
+      persistConfig(`Created folder ${path}.`);
+    };
+
+    const renderFolderTree = () => {
+      tree.replaceChildren();
+      const allButton = document.createElement('button');
+      allButton.type = 'button'; allButton.className = 'rulebook-manager-folder';
+      allButton.classList.toggle('is-selected', selectedFolder === '');
+      allButton.textContent = `▦  All rulebooks (${managerOrder.length})`;
+      allButton.addEventListener('click', () => { selectedFolder = ''; renderManager(); });
+      tree.appendChild(allButton);
+
+      const childrenByParent = new Map();
+      managerFolders.forEach((path) => {
+        const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+        if (!childrenByParent.has(parent)) childrenByParent.set(parent, []);
+        childrenByParent.get(parent).push(path);
+      });
+      const renderChildren = (parent = '', depth = 0) => {
+        (childrenByParent.get(parent) || []).forEach((path) => {
+          const row = document.createElement('div');
+          row.className = 'rulebook-manager-folder-row';
+          row.style.setProperty('--folder-depth', String(depth));
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'rulebook-manager-folder';
+          button.classList.toggle('is-selected', selectedFolder === path);
+          const directCount = managerOrder.filter((key) => normalizeBookFolderPath(managerBooks[key]?.folder) === path).length;
+          button.textContent = `📁  ${path.split('/').pop()} (${directCount})`;
+          button.title = path;
+          button.addEventListener('click', () => { selectedFolder = path; renderManager(); });
+          row.appendChild(button);
+          row.addEventListener('dragover', (event) => {
+            if (!draggedKey) return;
+            event.preventDefault();
+            row.classList.add('drag-over');
+          });
+          row.addEventListener('dragleave', (event) => { if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over'); });
+          row.addEventListener('drop', (event) => {
+            if (!draggedKey) return;
+            event.preventDefault(); row.classList.remove('drag-over');
+            const key = draggedKey; draggedKey = '';
+            moveBookToFolder(key, path);
+          });
+          tree.appendChild(row);
+          renderChildren(path, depth + 1);
+        });
+      };
+      renderChildren();
+    };
+
+    const replaceOrderForVisibleRows = () => {
+      const visibleKeys = Array.from(list.querySelectorAll('.rulebook-manager-row')).map((row) => row.dataset.bookKey);
+      const keySet = new Set(visibleKeys);
+      let nextIndex = 0;
+      managerOrder = managerOrder.map((key) => keySet.has(key) ? visibleKeys[nextIndex++] : key);
+    };
+
+    const renderBookRow = (key) => {
+      const book = managerBooks[key];
+      const row = document.createElement('div');
+      row.className = 'rulebook-manager-row'; row.dataset.bookKey = key;
+
+      const dragHandle = document.createElement('button');
+      dragHandle.type = 'button'; dragHandle.className = 'rulebook-manager-drag-handle';
+      dragHandle.textContent = '⠿'; dragHandle.title = `Drag to reorder ${book.title || key}`;
+      dragHandle.setAttribute('aria-label', `Drag to reorder ${book.title || key}`);
+      dragHandle.draggable = true;
+      dragHandle.addEventListener('dragstart', (event) => {
+        draggedKey = key; row.classList.add('is-dragging');
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', key); }
+      });
+      dragHandle.addEventListener('dragend', () => { draggedKey = ''; row.classList.remove('is-dragging'); tree.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over')); });
+      row.addEventListener('dragover', (event) => {
+        if (!draggedKey || draggedKey === key) return;
+        event.preventDefault(); row.classList.add('drag-over');
+      });
+      row.addEventListener('dragleave', (event) => { if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over'); });
+      row.addEventListener('drop', (event) => {
+        event.preventDefault(); row.classList.remove('drag-over');
+        const fromKey = draggedKey;
+        if (!fromKey || fromKey === key) return;
+        if (selectedFolder && normalizeBookFolderPath(managerBooks[fromKey]?.folder) !== selectedFolder) {
+          moveBookToFolder(fromKey, selectedFolder); return;
+        }
+        const fromRow = list.querySelector(`[data-book-key="${CSS.escape(fromKey)}"]`);
+        if (!fromRow) return;
+        const insertAfter = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+        list.insertBefore(fromRow, insertAfter ? row.nextSibling : row);
+        draggedKey = ''; fromRow.classList.remove('is-dragging');
+        replaceOrderForVisibleRows();
+        renderManager();
+        persistConfig('Book order updated and saved to config.js.');
+      });
+
+      const keyInput = document.createElement('input'); keyInput.value = key; keyInput.placeholder = 'Book key'; keyInput.title = 'Book key';
+      const titleInput = document.createElement('input'); titleInput.value = book.title || key; titleInput.placeholder = 'Display name'; titleInput.title = 'Display name';
+      const fileInput = document.createElement('input'); fileInput.value = book.file || ''; fileInput.placeholder = 'PDF path'; fileInput.title = 'PDF path';
+      const offsetInput = document.createElement('input'); offsetInput.type = 'number'; offsetInput.value = Number(book.pageOffset) || 0; offsetInput.title = 'Printed page offset';
+      const folderSelect = document.createElement('select'); folderSelect.className = 'rulebook-manager-move'; folderSelect.title = 'Move to folder'; folderOptions(folderSelect, book.folder);
+      const visibleLabel = document.createElement('label'); visibleLabel.className = 'rulebook-manager-visible';
+      const visibleInput = document.createElement('input'); visibleInput.type = 'checkbox'; visibleInput.checked = book.defaultVisible !== false;
+      visibleLabel.append(visibleInput, document.createTextNode(' Visible'));
+
+      const buildIndex = document.createElement('button');
+      buildIndex.type = 'button'; buildIndex.className = 'rulebook-manager-index'; buildIndex.textContent = 'Build Index';
+      buildIndex.title = `Build page references for ${book.title || key}`;
+      buildIndex.addEventListener('click', () => {
+        window.GM.popup?.hide?.();
+        window.setTimeout(() => openReferenceIndexBuilder(key), 0);
+      });
+      const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+      remove.addEventListener('click', () => {
+        delete managerBooks[key]; managerOrder = managerOrder.filter((item) => item !== key);
+        renderManager(); persistConfig(`Removed ${book.title || key} from the rulebook list.`);
+      });
+
+      keyInput.addEventListener('change', () => {
+        const nextKey = String(keyInput.value || '').trim().replace(/[^A-Za-z0-9_-]+/g, '_');
+        if (!nextKey || (nextKey !== key && managerBooks[nextKey])) { status.textContent = 'Book keys must be unique and cannot be blank.'; keyInput.value = key; return; }
+        if (nextKey !== key) {
+          managerBooks[nextKey] = managerBooks[key]; delete managerBooks[key];
+          managerOrder = managerOrder.map((item) => item === key ? nextKey : item);
+          renderManager(); persistConfig(`Renamed book key to ${nextKey}.`);
+        }
+      });
+      const updateFields = () => {
+        const activeKey = row.dataset.bookKey;
+        if (!managerBooks[activeKey]) return;
+        managerBooks[activeKey].title = String(titleInput.value || activeKey).trim();
+        managerBooks[activeKey].file = String(fileInput.value || '').trim();
+        managerBooks[activeKey].pageOffset = Number(offsetInput.value) || 0;
+        managerBooks[activeKey].defaultVisible = Boolean(visibleInput.checked);
+        persistConfig(`Updated ${managerBooks[activeKey].title} and saved config.js.`);
+      };
+      [titleInput, fileInput, offsetInput, visibleInput].forEach((el) => el.addEventListener('change', updateFields));
+      folderSelect.addEventListener('change', () => moveBookToFolder(key, folderSelect.value));
+
+      row.append(dragHandle, keyInput, titleInput, fileInput, offsetInput, folderSelect, visibleLabel, buildIndex, remove);
+      return row;
+    };
+
+    const renderManager = () => {
+      managerFolders = getBookFolderPaths(managerBooks, managerFolders);
+      renderFolderTree();
+      folderTitle.textContent = selectedFolder ? selectedFolder.replace(/\//g, ' › ') : 'All rulebooks';
+      list.replaceChildren();
+      managerOrder.forEach((key) => {
+        const book = managerBooks[key];
+        if (!book) return;
+        if (selectedFolder && normalizeBookFolderPath(book.folder) !== selectedFolder) return;
+        list.appendChild(renderBookRow(key));
+      });
+      const anyBooks = list.children.length > 0;
+      if (!anyBooks) {
+        const empty = document.createElement('p'); empty.className = 'rulebook-manager-empty';
+        empty.textContent = selectedFolder ? 'This folder is empty. Move a book here or add a new book.' : 'No rulebooks yet.';
+        list.appendChild(empty);
+      }
+      newSubfolderButton.disabled = !selectedFolder;
+      renameFolderButton.disabled = !selectedFolder;
+      deleteFolderButton.disabled = !selectedFolder;
+    };
+
+    newFolderButton.addEventListener('click', () => addFolder(''));
+    newSubfolderButton.addEventListener('click', () => addFolder(selectedFolder));
+    renameFolderButton.addEventListener('click', () => {
+      if (!selectedFolder) return;
+      const oldPath = selectedFolder;
+      const oldName = oldPath.split('/').pop();
+      const nextName = window.prompt(`Rename folder ${oldPath} to:`, oldName);
+      if (nextName === null) return;
+      const cleanName = nextName.trim().replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ');
+      if (!cleanName) return;
+      const parent = oldPath.includes('/') ? oldPath.slice(0, oldPath.lastIndexOf('/')) : '';
+      const nextPath = normalizeBookFolderPath(parent ? `${parent}/${cleanName}` : cleanName);
+      const renamePath = (path) => path === oldPath || path.startsWith(`${oldPath}/`) ? `${nextPath}${path.slice(oldPath.length)}` : path;
+      managerFolders = getBookFolderPaths(managerBooks, managerFolders.map(renamePath));
+      Object.values(managerBooks).forEach((book) => { book.folder = renamePath(normalizeBookFolderPath(book.folder)); });
+      selectedFolder = nextPath; renderManager(); persistConfig(`Renamed folder to ${nextPath}.`);
     });
+    deleteFolderButton.addEventListener('click', () => {
+      if (!selectedFolder) return;
+      const hasBooks = Object.values(managerBooks).some((book) => {
+        const path = normalizeBookFolderPath(book.folder);
+        return path === selectedFolder || path.startsWith(`${selectedFolder}/`);
+      });
+      const hasSubfolders = managerFolders.some((path) => path.startsWith(`${selectedFolder}/`));
+      if (hasBooks || hasSubfolders) { status.textContent = 'Move books and subfolders out before deleting this folder.'; return; }
+      managerFolders = managerFolders.filter((path) => path !== selectedFolder);
+      const deleted = selectedFolder; selectedFolder = ''; renderManager(); persistConfig(`Deleted folder ${deleted}.`);
+    });
+    addBookButton.addEventListener('click', () => {
+      let number = 1;
+      while (managerBooks[`book_${number}`]) number += 1;
+      const key = `book_${number}`;
+      managerBooks[key] = { title: 'New Book', folder: selectedFolder, file: 'pdfs/newbook.pdf', pageOffset: 0, defaultPage: 1, defaultScale: 1.25, defaultVisible: false, preload: false, pages: [{ label: 'TOC', page: 1 }] };
+      managerOrder.push(key); renderManager();
+      list.querySelector(`[data-book-key="${CSS.escape(key)}"] input`)?.focus();
+      persistConfig(`Added ${key}.`);
+    });
+
+    const save = async (downloadOnly = false) => {
+      const configText = serializeBooksConfig(getOrderedBooks(), managerFolders);
+      updateLiveConfig();
+      if (downloadOnly) {
+        const blob = new Blob([configText], { type: 'application/javascript;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'config.js';
+        document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+        status.textContent = 'Downloaded config.js.';
+        return;
+      }
+      const dataStatus = window.GM.data?.getStatus?.() || {};
+      if (!dataStatus.connected || dataStatus.readOnly) {
+        status.textContent = !dataStatus.connected ? 'Connect an editable data folder to save config.js.' : 'Server data is read-only. Download config.js and upload it to the server data store.';
+        return;
+      }
+      try { await window.GM.data.writeFile('config.js', configText); status.textContent = 'Saved config.js to the data folder.'; }
+      catch (err) { status.textContent = `Save failed: ${err?.message || err}`; }
+    };
+    saveButton.addEventListener('click', () => save(false));
+    downloadButton.addEventListener('click', () => save(true));
+
+    renderManager();
+    window.GM.popup?.show?.({ title: 'Manage Rulebooks', content: wrap, className: 'rulebook-manager-popup', width: 1320, resizable: true, closeOnScroll: false });
   }
 
   function renderSidebarDataPopup() {

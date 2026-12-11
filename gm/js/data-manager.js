@@ -235,7 +235,7 @@
       const writable = await handle.createWritable();
       await writable.write(String(text || ''));
       await writable.close();
-      if (isNewFile && normalized !== 'manifest.json') await refreshManifest();
+      if ((isNewFile || normalized === 'config.js') && normalized !== 'manifest.json') await refreshManifest();
       return normalized;
     } catch (err) {
       if (!_retried && isStaleHandleError(err) && await refreshStoredFolderHandle()) {

@@ -189,7 +189,7 @@
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'portrait-assets-manifest-fast-20261209');
+      moduleUrl.searchParams.set('v', 'rulebook-manifest-refresh-20261211');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {
@@ -200,7 +200,7 @@
       try {
         const moduleUrl = new URL('./reference-index.js', appScriptUrl || new URL('./', window.location.href));
         // Cache-bust the reference-index module when the index editor changes.
-        moduleUrl.searchParams.set('v', 'reference-index-letter-jump-20261125');
+        moduleUrl.searchParams.set('v', 'rulebook-folders-scroll2-20261211');
         await import(moduleUrl.href);
       } catch (err) {
         console.error('Reference Index Builder failed to load', err);
