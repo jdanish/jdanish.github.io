@@ -93,3 +93,5 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 .template-help{flex:1 1 170px;color:var(--muted);font-size:11px}
 .blast-template-button{white-space:nowrap}
 @media(max-width:520px){.template-help{flex-basis:100%;order:10}}
+.tool-button[hidden]{display:none!important}
+#returnToMain[hidden]{display:none!important}

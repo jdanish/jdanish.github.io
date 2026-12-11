@@ -10,6 +10,7 @@
   let toolsDiceRollPending = null;
   let toolsReadyMessageBound = false;
   let trackerStorageListenerBound = false;
+  let mapConnectionRelayBound = false;
   const SITE_SOUND_KEY = 'wildcard-sound-enabled-v1';
   let toolsPopoutWindow = null;
   let mapPopoutWindow = null;
@@ -103,7 +104,7 @@
   function openMapPopout() {
     if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
     const theme = document.documentElement.dataset.theme || 'dark';
-    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-whiteboard-20261211c`, document.baseURI);
+    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-popout-visibility-20261211`, document.baseURI);
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
@@ -5110,6 +5111,14 @@
 
     updateReadOnlyInterface();
     window.addEventListener('gm-data-connection-changed', updateReadOnlyInterface);
+    if (!mapConnectionRelayBound) {
+      window.addEventListener('gm-data-connection-changed', (event) => {
+        const payload = { type: 'gm-data-connection-changed', status: event.detail || null };
+        try { document.getElementById('mapFrame')?.contentWindow?.postMessage(payload, '*'); } catch {}
+        try { if (isMapPopoutOpen()) mapPopoutWindow.postMessage(payload, '*'); } catch {}
+      });
+      mapConnectionRelayBound = true;
+    }
 
     applyThemeMode();
     bindThemeMediaListener();

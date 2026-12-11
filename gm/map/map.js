@@ -717,10 +717,13 @@
   $('zoomRange').addEventListener('input', updateScale);
   $('zoomIn').addEventListener('click', updateScale); $('zoomOut').addEventListener('click', updateScale); $('fitMap').addEventListener('click', updateScale);
   $('gridVisible').addEventListener('change', (event) => { scene.gridVisible = event.target.checked; render(); saveSoon(); });
-  if (new URLSearchParams(location.search).get('popout') === '1') {
-    $('returnToMain').hidden = false;
-    $('returnToMain').addEventListener('click', () => window.close());
-  }
+  const returnToMainButton = $('returnToMain');
+  const query = new URLSearchParams(location.search);
+  const isMapPopout = window.top === window && query.get('popout') === '1'
+    && (Boolean(window.opener) || window.name === 'gm-map-window');
+  returnToMainButton.hidden = !isMapPopout;
+  returnToMainButton.style.display = isMapPopout ? 'inline-flex' : 'none';
+  if (isMapPopout) returnToMainButton.addEventListener('click', () => window.close());
   const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'] };
   function setControlTab(next, persist = true) {
     const selected = Object.prototype.hasOwnProperty.call(controlTabIds, next) ? next : 'map';
