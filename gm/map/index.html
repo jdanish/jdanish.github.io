@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-scenes-20261211">
+  <link rel="stylesheet" href="map.css?v=map-grid-templates-20261211">
 </head>
 <body>
   <main class="map-app">
@@ -19,13 +19,14 @@
         <button type="button" class="map-subtab active" id="mapControlsTab" role="tab" aria-selected="true" aria-controls="mapControlsPanel">Map</button>
         <button type="button" class="map-subtab" id="drawControlsTab" role="tab" aria-selected="false" aria-controls="drawControlsPanel">Draw</button>
         <button type="button" class="map-subtab" id="tokensControlsTab" role="tab" aria-selected="false" aria-controls="tokensControlsPanel">Tokens &amp; Objects</button>
+        <button type="button" class="map-subtab" id="templatesControlsTab" role="tab" aria-selected="false" aria-controls="templatesControlsPanel">Templates</button>
       </div>
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
           <label class="tool-button file-button" title="Choose a map image">▧ <span>Background</span><input id="backgroundInput" type="file" accept="image/*"></label>
           <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
           <span class="control-divider" aria-hidden="true"></span>
-          <button class="tool-button" id="calibrateScale" type="button" title="Click the start and stop of one inch on the map">⌖ <span>Set 1 inch</span></button>
+          <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
           <span id="scaleReadout" class="scale-readout" aria-live="polite">1 in grid = 2 yd</span>
           <label class="grid-toggle"><input id="gridVisible" type="checkbox" checked> Grid</label>
           <span class="control-divider" aria-hidden="true"></span>
@@ -73,6 +74,17 @@
           <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
           <button class="tool-button delete-marker" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
         </section>
+        <section class="map-control-panel" id="templatesControlsPanel" role="tabpanel" aria-labelledby="templatesControlsTab" hidden>
+          <span class="palette-caption">BLAST TEMPLATES</span>
+          <button class="tool-button blast-template-button" data-template="small-blast" type="button">Small Blast · 2″</button>
+          <button class="tool-button blast-template-button" data-template="medium-blast" type="button">Medium Blast · 4″</button>
+          <button class="tool-button blast-template-button" data-template="large-blast" type="button">Large Blast · 6″</button>
+          <button class="tool-button blast-template-button" data-template="cone" type="button">Cone · 9″</button>
+          <span class="template-help">Templates fit the grid; drag to reposition.</span>
+          <button class="tool-button" id="rotateSelectedTemplate" type="button" disabled>Rotate 45°</button>
+          <button class="tool-button" id="removeSelectedTemplate" type="button" disabled>Remove selected</button>
+          <button class="tool-button" id="clearTemplates" type="button">Clear templates</button>
+        </section>
       </div>
       <p class="map-status" id="mapStatus" role="status" aria-live="polite">Choose a background image or start with a blank map. Drag markers to move them.</p>
     </header>
@@ -109,6 +121,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-scenes-20261211"></script>
+  <script src="map.js?v=map-grid-templates-20261211"></script>
 </body>
 </html>

@@ -90,3 +90,6 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 #sceneDataStatus{flex:1 1 180px;min-width:120px;color:var(--muted);font-size:10px}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(max-width:520px){.map-scene-storage-row{gap:5px}.map-scene-storage-row input{flex:1 1 130px}.map-scene-storage-row select{flex:1 1 140px}#sceneDataStatus{flex-basis:100%}}
+.template-help{flex:1 1 170px;color:var(--muted);font-size:11px}
+.blast-template-button{white-space:nowrap}
+@media(max-width:520px){.template-help{flex-basis:100%;order:10}}
