@@ -419,6 +419,17 @@
       image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image')); }; image.src = url;
     });
   }
+  function blobDataUrl(blob, source = '') {
+    const extension = String(source).split(/[?#]/, 1)[0].toLowerCase().match(/\.(png|jpe?g|gif|webp|avif)$/)?.[1] || '';
+    const inferredType = extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg' : extension ? `image/${extension}` : 'image/webp';
+    const typedBlob = blob.type?.startsWith('image/') ? blob : new Blob([blob], { type: inferredType });
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('Could not read the saved image.'));
+      reader.readAsDataURL(typedBlob);
+    });
+  }
   $('backgroundInput').addEventListener('change', async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
     try { scene.background = await compressedImage(file, 2400); updateEmptyHint(); render(); saveSoon(); status(`Map image loaded: ${file.name}`); }
@@ -705,7 +716,9 @@
         const response = await fetch(url);
         if (!response.ok) throw new Error(`Could not load ${label} (HTTP ${response.status}).`);
         const blob = await response.blob();
-        restored.set(source, await compressedImage(blob, label === 'map background' ? 2400 : 640));
+        // Preserve the file bytes so saving a loaded scene reuses the existing
+        // data/images asset instead of re-encoding it into a new duplicate.
+        restored.set(source, await blobDataUrl(blob, source));
       }
       return restored.get(source);
     };

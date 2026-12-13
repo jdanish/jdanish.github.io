@@ -4,7 +4,7 @@
   "name": "Dungeon",
   "savedAt": "2026-12-13T23:22:07.758Z",
   "scene": {
-    "background": "images/dungeon-background-2.webp",
+    "background": "images/dungeon-background.webp",
     "markers": [
       {
         "id": "c1d4405a-fce9-41a4-9f67-c22e3aa39b0a",
