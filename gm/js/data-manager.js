@@ -138,13 +138,16 @@
     const normalized = normalizePath(path);
 
     if (state.readOnly) {
-      const data = await loadServerDataJson();
-      if (Object.prototype.hasOwnProperty.call(data, normalized)) return String(data[normalized] ?? '');
       const paths = await getServerFilePaths();
-      if (!paths.includes(normalized)) return null;
-      const response = await fetch(buildServerFileUrl(normalized), { cache: 'no-store', credentials: 'same-origin' });
-      if (!response.ok) return null;
-      return response.text();
+      if (paths.includes(normalized)) {
+        const response = await fetch(buildServerFileUrl(normalized), { cache: 'no-store', credentials: 'same-origin' });
+        if (response.ok) return response.text();
+      }
+      // Older server-data deployments may bundle files that are absent from
+      // manifest.json. Consult that fallback only when the direct file is not
+      // available, so normal startup does not download and parse the bundle.
+      const data = await loadServerDataJson();
+      return Object.prototype.hasOwnProperty.call(data, normalized) ? String(data[normalized] ?? '') : null;
     }
 
     if (!state.directoryHandle) return null;
@@ -451,9 +454,8 @@
 
   async function listFiles() {
     if (state.readOnly) {
-      const data = await loadServerDataJson();
       const manifestPaths = await getServerFilePaths();
-      const paths = manifestPaths.length ? manifestPaths : Object.keys(data);
+      const paths = manifestPaths.length ? manifestPaths : Object.keys(await loadServerDataJson());
       return Array.from(new Set(paths)).sort((a, b) => a.localeCompare(b));
     }
     if (!state.directoryHandle) return [];
@@ -465,7 +467,8 @@
     const normalized = normalizePath(path);
     const entries = [];
     if (state.readOnly) {
-      const files = await listFiles();
+      const manifestPaths = await getServerFilePaths();
+      const files = manifestPaths.length ? manifestPaths : await listFiles();
       const prefix = normalized ? `${normalized}/` : '';
       const seen = new Set();
       files.forEach((filePath) => {
@@ -521,6 +524,12 @@
       out.push({ path, text, file: null });
     }
     return out;
+  }
+
+  async function readTextFiles(extensions = /\.(?:md|json)$/i) {
+    const paths = (await listFiles()).filter((path) => extensions.test(path) && path !== 'server-data.json');
+    const results = await Promise.all(paths.map(async (path) => ({ path, text: await readFile(path), file: null })));
+    return results.filter((entry) => entry.text !== null);
   }
 
   async function connectServerFolder(baseUrl = '') {
@@ -856,7 +865,10 @@
   async function loadFolderContents() {
     if (!state.connected) return null;
     if (!state.readOnly) await ensureStructure();
-    const files = await readAllFiles();
+    // The sidebar needs markdown documents and a few small metadata files.
+    // Reading PDFs and image bytes as text here made startup scale with the
+    // entire media library.
+    const files = await readTextFiles(/(?:\.md$|^workspace\.json$)/i);
     const byPath = new Map(files.map((file) => [file.path, file.text]));
     let workspace = {};
     try { workspace = JSON.parse(byPath.get('workspace.json') || '{}') || {}; } catch { workspace = {}; }
@@ -907,6 +919,7 @@
     listDirectoryEntries,
     createDirectory,
     readAllFiles,
+    readTextFiles,
     loadFolderContents,
     ensureMonsterTrackingFields,
     writeTextDocument,

@@ -1,0 +1,49 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "Dungeon",
+  "savedAt": "2026-12-13T22:08:01.387Z",
+  "scene": {
+    "background": "images/dungeon-background.webp",
+    "markers": [],
+    "strokes": [],
+    "scale": {
+      "pixelsPerInch": 39.67354910714283,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 39.67354910714283,
+      "originX": 421.3392857142857,
+      "originY": 133.50167410714286,
+      "angle": 0
+    },
+    "gridVisible": true,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "zoom": 0.7762527078063414
+  }
+}

@@ -616,13 +616,22 @@
   async function refreshSavedScenes() {
     const { data, connected } = syncSceneDataControls();
     const select = $('savedSceneSelect'), previous = select.value;
-    if (!connected || typeof data?.listFiles !== 'function') {
+    if (!connected || (typeof data?.listDirectoryEntries !== 'function' && typeof data?.listFiles !== 'function')) {
       select.replaceChildren(new Option('No saved scenes', '')); syncSceneDataControls(); return;
     }
     try {
-      const paths = (await data.listFiles()).map(String)
-        .filter((path) => /^(?:data\/)?maps\/.+\.json$/i.test(path))
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      let paths = [];
+      if (typeof data.listDirectoryEntries === 'function') {
+        for (const directory of ['maps', 'data/maps']) {
+          const entries = await data.listDirectoryEntries(directory);
+          paths.push(...entries.filter((entry) => entry.kind === 'file' && /\.json$/i.test(entry.name)).map((entry) => String(entry.path)));
+          if (paths.length) break;
+        }
+      }
+      if (!paths.length && typeof data.listFiles === 'function') {
+        paths = (await data.listFiles()).map(String).filter((path) => /^(?:data\/)?maps\/.+\.json$/i.test(path));
+      }
+      paths = [...new Set(paths)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
       select.replaceChildren();
       if (!paths.length) select.appendChild(new Option('No saved scenes yet', ''));
       paths.forEach((path) => {
@@ -632,7 +641,8 @@
       });
       if (paths.some((path) => path.replace(/^data\//i, '') === previous)) select.value = previous;
       $('loadSceneButton').disabled = !select.value;
-      if (!paths.length) syncSceneDataControls('No scenes saved in the data folder yet.');
+      if (!paths.length && connection.readOnly) syncSceneDataControls('No scenes are published to this server yet. Add the maps/ scenes and images/ files to its data folder, then refresh.');
+      else if (!paths.length) syncSceneDataControls('No scenes saved in the data folder yet.');
       else syncSceneDataControls(`${paths.length} saved scene${paths.length === 1 ? '' : 's'} found in maps/.`);
     } catch (error) {
       select.replaceChildren(new Option('Could not read saved scenes', ''));

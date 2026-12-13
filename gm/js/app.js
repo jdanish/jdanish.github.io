@@ -189,7 +189,7 @@
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'rulebook-manifest-refresh-20261211');
+      moduleUrl.searchParams.set('v', 'fast-map-scenes-20261213');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {
