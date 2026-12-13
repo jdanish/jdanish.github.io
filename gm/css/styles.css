@@ -1700,6 +1700,14 @@ a.linkicon:hover::before {
   width: 100%;
 }
 
+/* Keep the sidebar data controls near the top with enough room for its bottom actions. */
+.sidebar-data-root .gm-popup {
+  height: min(92vh, calc(100vh - 24px));
+  height: min(92dvh, calc(100dvh - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+
 .sidebar-md-editor-popup .sidebar-md-editor-actions > button,
 .sidebar-md-editor-root .sidebar-md-editor-actions > button {
   width: auto;
