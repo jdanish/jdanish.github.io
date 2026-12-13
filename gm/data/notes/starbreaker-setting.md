@@ -10,7 +10,7 @@ Characters:
 [[note:characters/retired/Jean-Grayson.md|Jean Grayson]]
 \
 
-SWADE:
+SWADE: 
 *  [[swade/135?highlight=Born+A+Hero|Born A Hero]]: Ignore rank requirements during character creation.
 *  [[swade/135?highlight=Conviction|Conviction]]: Gain for major victory or failure, can spend to add d6 to traits and damage for remainder of turn.
 *  [[swade/135?highlight=Creative+Combat|Creative Combat]]: Combat success with raise might be something more than just shaken, roll on table. 
