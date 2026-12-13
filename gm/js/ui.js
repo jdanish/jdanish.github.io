@@ -104,7 +104,7 @@
   function openMapPopout() {
     if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
     const theme = document.documentElement.dataset.theme || 'dark';
-    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=sidebar-data-panel-fit-20261213`, document.baseURI);
+    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=duplicate-documents-20261213`, document.baseURI);
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
@@ -3716,36 +3716,63 @@
         });
         row.appendChild(rename);
 
-        if (/^notes\//i.test(entry.path)) {
+        const duplicateType = entry.path.match(/^(notes|characters|monsters)\//i)?.[1]?.toLowerCase();
+        if (duplicateType) {
+          const duplicateLabel = { notes: 'note', characters: 'character', monsters: 'monster' }[duplicateType];
           const duplicate = document.createElement('button');
           duplicate.type = 'button';
           duplicate.className = 'gm-document-icon-button';
-          duplicate.textContent = '⧉';
-          duplicate.title = 'Duplicate note';
-          duplicate.setAttribute('aria-label', `Duplicate note ${entry.name.replace(/\.md$/i, '')}`);
+          duplicate.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5h7v9h-7zM3.5 4.5h-1v9h7v-1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+          duplicate.title = `Duplicate ${duplicateLabel}`;
+          duplicate.setAttribute('aria-label', `Duplicate ${duplicateLabel} ${entry.name.replace(/\.md$/i, '')}`);
           duplicate.disabled = readonly;
           duplicate.addEventListener('click', async () => {
             const currentName = entry.name.replace(/\.md$/i, '');
             const suggestedName = `${currentName} copy`;
-            const requestedName = window.prompt(`Duplicate ${currentName} as`, suggestedName);
+            const requestedName = window.prompt(`Duplicate ${duplicateLabel} ${currentName} as`, suggestedName);
             if (!requestedName?.trim()) return;
             const safeName = requestedName.trim().replace(/\.md$/i, '').replace(/[\\/<>:"|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
-            if (!safeName) { window.alert('Enter a valid note name.'); return; }
+            if (!safeName) { window.alert(`Enter a valid ${duplicateLabel} name.`); return; }
             const destinationPath = `${parentFolder(entry.path)}/${safeName}.md`;
             try {
               const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
               if (dirtyWorkspaceDocumentPaths.has(entry.path)) {
-                if (activePath !== entry.path) throw new Error('Open and save this note before duplicating it.');
+                if (activePath !== entry.path) throw new Error('Open and save this document before duplicating it.');
                 await window.GM.sidebarData.saveActiveDocument();
                 setWorkspaceDocumentDirty(entry.path, false);
               }
               const contents = await window.GM.data.readFile(entry.path);
-              if (contents === null) throw new Error('The original note could not be found. Refresh the list and try again.');
-              if (await window.GM.data.readFile(destinationPath) !== null) throw new Error(`A note named “${safeName}” already exists in this folder.`);
-              await window.GM.data.writeFile(destinationPath, contents);
+              if (contents === null) throw new Error('The original document could not be found. Refresh the list and try again.');
+              if (await window.GM.data.readFile(destinationPath) !== null) throw new Error(`A document named “${safeName}” already exists in this folder.`);
+              let duplicateContents = contents;
+              const frontMatter = duplicateContents.match(/^---\r?\n[\s\S]*?\r?\n---/);
+              if (frontMatter) {
+                let originalDisplayName = '';
+                const originalNameMatch = frontMatter[0].match(/^name:\s*(.*?)\s*$/im);
+                if (originalNameMatch) originalDisplayName = originalNameMatch[1].replace(/^['"]|['"]$/g, '');
+                let updatedFrontMatter = frontMatter[0];
+                if (originalNameMatch) updatedFrontMatter = updatedFrontMatter.replace(/^name:\s*.*$/im, `name: ${JSON.stringify(safeName)}`);
+                else updatedFrontMatter = updatedFrontMatter.replace(/\r?\n---$/, `\nname: ${JSON.stringify(safeName)}\n---`);
+                duplicateContents = updatedFrontMatter + duplicateContents.slice(frontMatter[0].length);
+                if (originalDisplayName) {
+                  const heading = duplicateContents.match(/^(#\s+)(.+)$/m);
+                  if (heading && heading[2].toLowerCase().startsWith(originalDisplayName.toLowerCase())) {
+                    const suffix = heading[2].slice(originalDisplayName.length);
+                    if (!suffix || /^[\s([:—-]/.test(suffix)) {
+                      duplicateContents = duplicateContents.replace(heading[0], `${heading[1]}${safeName}${suffix}`);
+                    }
+                  }
+                }
+              } else {
+                const heading = duplicateContents.match(/^(#\s+)(.+)$/m);
+                if (heading && heading[2].trim().toLowerCase() === currentName.toLowerCase()) {
+                  duplicateContents = duplicateContents.replace(heading[0], `${heading[1]}${safeName}`);
+                }
+              }
+              await window.GM.data.writeFile(destinationPath, duplicateContents);
               await renderDocuments();
-              window.GM.ui?.showToast?.(`Duplicated ${currentName} as ${safeName}.`);
-            } catch (err) { window.alert(`Could not duplicate note: ${err?.message || err}`); }
+              window.GM.ui?.showToast?.(`Duplicated ${duplicateLabel} ${currentName} as ${safeName}.`);
+            } catch (err) { window.alert(`Could not duplicate ${duplicateLabel}: ${err?.message || err}`); }
           });
           row.appendChild(duplicate);
         }
