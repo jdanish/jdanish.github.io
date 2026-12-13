@@ -2,10 +2,40 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon",
-  "savedAt": "2026-12-13T22:08:01.387Z",
+  "savedAt": "2026-12-13T23:22:07.758Z",
   "scene": {
-    "background": "images/dungeon-background.webp",
-    "markers": [],
+    "background": "images/dungeon-background-2.webp",
+    "markers": [
+      {
+        "id": "c1d4405a-fce9-41a4-9f67-c22e3aa39b0a",
+        "x": 242.25156358582348,
+        "y": 191.61294960580864,
+        "size": 39.67354910714283,
+        "kind": "pin",
+        "name": "Dragon link",
+        "linkPath": "monsters/fantasy/dragon.md",
+        "color": "#d85b52"
+      },
+      {
+        "id": "75a171a2-85ef-47e0-a6e8-768ca31d61a2",
+        "x": 944.2620593803167,
+        "y": 194.51111287852532,
+        "size": 39.67354910714283,
+        "kind": "shape",
+        "shape": "circle",
+        "color": "#c9481d"
+      },
+      {
+        "id": "b4b6abc3-0fb0-4277-9e9e-9fd1b5bbee57",
+        "x": 362.68721094629893,
+        "y": 195.9776485474526,
+        "size": 39.67354910714283,
+        "kind": "object",
+        "icon": "🔥",
+        "name": "",
+        "objectName": "Fire"
+      }
+    ],
     "strokes": [],
     "scale": {
       "pixelsPerInch": 39.67354910714283,

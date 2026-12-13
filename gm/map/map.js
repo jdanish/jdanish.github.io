@@ -12,7 +12,7 @@
   const initial = { background: '', markers: [], strokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null;
-  let openTokenCandidates = [];
+  let openTokenCandidates = [], pendingPin = null, rulerMeasure = null;
   const loadedImages = new Map();
 
   function status(message) { $('mapStatus').textContent = message; }
@@ -23,7 +23,7 @@
     } catch { return null; }
   }
   function updateEmptyHint() {
-    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || currentStroke);
+    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || currentStroke || mode === 'place-pin');
   }
   function database() {
     if (db) return Promise.resolve(db);
@@ -163,6 +163,19 @@
     if (selectedId === marker.id) { ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .55, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
     ctx.fillText(marker.icon || '•', marker.x, marker.y); ctx.restore();
   }
+  function drawPin(marker) {
+    const size = marker.size || scene.grid.spacing;
+    ctx.save(); ctx.translate(marker.x, marker.y);
+    ctx.fillStyle = marker.color || '#d85b52'; ctx.strokeStyle = selectedId === marker.id ? '#fff' : '#45201d'; ctx.lineWidth = selectedId === marker.id ? 4 : 2;
+    ctx.beginPath();
+    ctx.arc(0, -size * .16, size * .34, Math.PI, 0);
+    ctx.bezierCurveTo(size * .33, size * .12, size * .11, size * .38, 0, size * .52);
+    ctx.bezierCurveTo(-size * .11, size * .38, -size * .33, size * .12, -size * .34, -size * .16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -size * .16, size * .105, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.restore();
+    drawLabel(marker, marker.x, marker.y + size * .52 + 5);
+  }
   function drawTemplate(marker) {
     const cell = scene.grid.spacing, size = Math.max(2, Number(marker.inches) || 2);
     ctx.save(); ctx.translate(marker.x, marker.y); ctx.rotate(Number(marker.angle) || 0);
@@ -187,6 +200,7 @@
       if (marker.kind === 'template') drawTemplate(marker);
       else if (marker.kind === 'token') drawToken(marker);
       else if (marker.kind === 'shape') drawShape(marker);
+      else if (marker.kind === 'pin') drawPin(marker);
       else drawObject(marker);
       if (selectedId === marker.id && marker.kind !== 'template') drawResizeHandle(marker);
     });
@@ -197,8 +211,28 @@
     ctx.fillRect(x - 7, y - 7, 14, 14); ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.restore();
   }
   function render() {
-    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers();
+    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawRuler();
     if (calibration?.points?.length === 1) { const point = calibration.points[0]; ctx.save(); ctx.fillStyle = '#ffedac'; ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  }
+  function formatMeasure(value) { return Number(value.toFixed(1)).toString(); }
+  function drawRuler() {
+    if (!rulerMeasure) return;
+    const { start, end } = rulerMeasure, distance = Math.hypot(end.x - start.x, end.y - start.y);
+    const inches = distance / Math.max(8, Number(scene.grid.spacing) || 60);
+    const yards = inches * (Number(scene.scale?.yardsPerSquare) || 2);
+    const label = `${formatMeasure(inches)} in · ${formatMeasure(yards)} yd`;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([10, 7]);
+    ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y);
+    ctx.strokeStyle = '#111820'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]);
+    [start, end].forEach((point) => { ctx.beginPath(); ctx.arc(point.x, point.y, 7, 0, Math.PI * 2); ctx.fillStyle = '#ffd36a'; ctx.fill(); ctx.strokeStyle = '#111820'; ctx.lineWidth = 2; ctx.stroke(); });
+    const midX = (start.x + end.x) / 2, midY = (start.y + end.y) / 2;
+    ctx.font = '700 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const labelWidth = ctx.measureText(label).width + 18;
+    ctx.fillStyle = '#101216ed'; ctx.beginPath(); ctx.roundRect(midX - labelWidth / 2, midY - 30, labelWidth, 25, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, midX, midY - 17);
+    ctx.restore();
   }
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
@@ -268,6 +302,16 @@
       event.preventDefault(); return;
     }
     if (mode === 'pan' || event.button === 1) { pointer = { kind: 'pan', x: event.clientX, y: event.clientY, left: workspace.scrollLeft, top: workspace.scrollTop }; workspace.classList.add('panning'); event.preventDefault(); return; }
+    if (mode === 'place-pin' && pendingPin) {
+      const marker = { id: crypto.randomUUID?.() || `m-${Date.now()}-${Math.random()}`, x: point.x, y: point.y, size: scene.grid.spacing, kind: 'pin', ...pendingPin };
+      scene.markers.push(marker); selectedId = marker.id; pendingPin = null;
+      setMode('select'); updateEmptyHint(); render(); updateDeleteButton(); saveSoon();
+      status(marker.linkPath ? 'Pin placed. Tap it to open its linked document; drag to move it.' : 'Pin placed. Drag to move it or double-click to rename it.');
+      event.preventDefault(); return;
+    }
+    if (mode === 'ruler') {
+      rulerMeasure = { start: point, end: point }; pointer = { kind: 'ruler' }; render(); event.preventDefault(); return;
+    }
     if (mode === 'draw') { currentStroke = { color: $('inkColor').value, width: Number($('inkWidth').value), points: [point] }; updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); return; }
     if (mode === 'erase') { eraseAt(point); pointer = { kind: 'erase' }; return; }
     const selected = scene.markers.find((item) => item.id === selectedId);
@@ -281,7 +325,7 @@
     const marker = nearestMarker(point);
     selectedId = marker?.id || null;
     updateSelectedColorControl();
-    if (marker) pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y };
+    if (marker) pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false };
     render(); updateDeleteButton();
   });
   canvas.addEventListener('pointermove', (event) => {
@@ -294,11 +338,15 @@
     if (!pointer && !currentStroke) return;
     const point = canvasPoint(event);
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
-    else if (pointer?.kind === 'marker') { pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render(); }
+    else if (pointer?.kind === 'marker') {
+      if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 6) pointer.didMove = true;
+      pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render();
+    }
     else if (pointer?.kind === 'resize') {
       const distance = Math.hypot(point.x - pointer.marker.x, point.y - pointer.marker.y);
       pointer.marker.size = Math.max(8, Math.min(scene.grid.spacing * 4, pointer.startSize * distance / pointer.startDistance)); pointer.marker.userSized = true; render();
     }
+    else if (pointer?.kind === 'ruler') { rulerMeasure.end = point; render(); }
     else if (pointer?.kind === 'erase') eraseAt(point);
     else if (currentStroke) { currentStroke.points.push(point); render(); }
   });
@@ -312,16 +360,23 @@
     }
     workspace.classList.remove('panning');
     if (currentStroke) { scene.strokes.push(currentStroke); currentStroke = null; updateEmptyHint(); saveSoon(); }
-    if (pointer?.kind === 'marker' || pointer?.kind === 'resize') saveSoon();
+    const completedPointer = pointer;
+    if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
+    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
+    if (completedPointer?.kind === 'ruler') render();
   }
   canvas.addEventListener('pointerup', stopPointer); canvas.addEventListener('pointercancel', stopPointer);
   canvas.addEventListener('dblclick', (event) => { if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) { const next = prompt('Marker label', marker.name || ''); if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); } } } });
 
   function setMode(next) {
+    if (next !== 'place-pin') pendingPin = null;
+    if (next !== 'ruler') rulerMeasure = null;
     mode = next; workspace.dataset.mode = next;
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
+    $('addPinButton').classList.toggle('active', next === 'place-pin');
+    updateEmptyHint(); render();
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
   function setZoom(value, center = true, anchor = null) {
@@ -376,7 +431,7 @@
   $('clearAll').addEventListener('click', () => {
     if (!confirm('Clear the map image, sketch, markers, and scale alignment? Your saved object icon set will remain.')) return;
     scene.background = ''; scene.markers = []; scene.strokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
-    selectedId = null; $('gridVisible').checked = true; updateEmptyHint(); updateDeleteButton(); render(); updateScale(); saveSoon(); status('Map cleared. The white one-inch grid is ready.');
+    selectedId = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; updateEmptyHint(); updateDeleteButton(); render(); updateScale(); saveSoon(); status('Map cleared. The white one-inch grid is ready.');
   });
 
   function mapCenter() {
@@ -501,6 +556,53 @@
     addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image });
     tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag it to move; double-click to rename.`);
   });
+  const pinDialog = $('pinDialog');
+  async function loadPinDocuments() {
+    const select = $('pinLinkSelect'), statusNode = $('pinDocumentStatus');
+    select.replaceChildren(new Option('Loading documents…', ''));
+    try {
+      const sidebar = hostGM()?.sidebarData;
+      if (typeof sidebar?.listDocuments !== 'function') throw new Error('Document links are unavailable outside the GM app.');
+      await sidebar.readyPromise;
+      const docs = await sidebar.listDocuments();
+      const choices = docs.filter((item) => /^(?:notes|characters|monsters)\//i.test(String(item.path || '')));
+      select.replaceChildren(new Option('No linked document', ''));
+      choices.forEach((item) => {
+        const kind = item.type === 'character' ? 'Character' : item.type === 'monster' ? 'Monster' : 'Note';
+        select.appendChild(new Option(`${item.name} · ${kind}`, item.path));
+      });
+      statusNode.textContent = choices.length ? 'Optional: tap a linked pin to open its document.' : 'No documents found. You can still place an unlinked pin.';
+    } catch (error) {
+      select.replaceChildren(new Option('No linked document', ''));
+      statusNode.textContent = error?.message || 'Could not load documents. You can still place an unlinked pin.';
+    }
+  }
+  $('addPinButton').addEventListener('click', () => {
+    $('pinName').value = '';
+    $('pinLinkSelect').replaceChildren(new Option('Loading documents…', ''));
+    $('pinDocumentStatus').textContent = 'Loading documents…';
+    pinDialog.showModal(); $('pinName').focus();
+    loadPinDocuments();
+  });
+  $('closePinDialog').addEventListener('click', () => pinDialog.close());
+  $('cancelPinDialog').addEventListener('click', () => pinDialog.close());
+  $('pinForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('pinName').value.trim();
+    if (!name) { $('pinName').focus(); return; }
+    pendingPin = { name: name.slice(0, 48), linkPath: $('pinLinkSelect').value || '', color: '#d85b52' };
+    pinDialog.close(); setMode('place-pin');
+  });
+  async function openPinDocument(marker) {
+    if (!marker?.linkPath) return;
+    try {
+      const sidebar = hostGM()?.sidebarData;
+      if (typeof sidebar?.openDocument !== 'function') throw new Error('Document links are unavailable outside the GM app.');
+      await sidebar.openDocument(marker.linkPath);
+    } catch (error) {
+      window.alert(`Could not open the linked document: ${error?.message || error}`);
+    }
+  }
   function updateDeleteButton() {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     $('deleteMarker').disabled = !selected;
@@ -511,13 +613,13 @@
   function updateSelectedColorControl() {
     const marker = scene.markers.find((item) => item.id === selectedId);
     const input = $('selectedMarkerColor');
-    const editable = marker && (marker.kind === 'shape' || marker.kind === 'object');
+    const editable = marker && (marker.kind === 'shape' || marker.kind === 'object' || marker.kind === 'pin');
     input.disabled = !editable;
-    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'shape' ? '#e3bd5b' : '#ffffff';
+    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff';
   }
   $('selectedMarkerColor').addEventListener('input', (event) => {
     const marker = scene.markers.find((item) => item.id === selectedId);
-    if (!marker || !['shape', 'object'].includes(marker.kind)) return;
+    if (!marker || !['shape', 'object', 'pin'].includes(marker.kind)) return;
     marker.color = event.target.value; render(); saveSoon();
   });
   function removeSelectedMarker() {
@@ -691,7 +793,7 @@
       scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
       scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
       fitMarkersToGrid();
-      selectedId = null; currentStroke = null;
+      selectedId = null; currentStroke = null; rulerMeasure = null; pendingPin = null; setMode('select');
       $('gridVisible').checked = scene.gridVisible; $('sceneName').value = document.name || path.split('/').pop().replace(/\.json$/i, '');
       setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); saveSoon();
       syncSceneDataControls(`Loaded “${document.name || 'map scene'}”.`);
