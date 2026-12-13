@@ -74,12 +74,14 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 @media(max-width:520px){
   .map-toolbar-heading{padding:5px 9px}
   .map-subtabs{padding:0 6px;gap:2px}
-  .map-subtab{flex:1 1 auto;min-height:38px;padding:6px 8px;font-size:12px}
+  .map-subtab{flex:1 1 0;min-width:0;min-height:40px;padding:5px 3px;font-size:10px;line-height:1.1;white-space:normal}
   .map-control-panels{padding:7px 8px 3px}
   .map-control-panel{gap:5px}
   .map-control-panel .control-divider{display:none}
   .map-control-panel .tool-button{min-height:34px;padding:5px 8px}
   .map-control-panel .scale-readout{min-width:auto}
+  .map-control-panel .fog-brush-control{display:flex;flex:1 1 135px;min-width:120px;gap:4px}
+  .map-control-panel .fog-brush-control input{min-width:58px;flex:1}
   .map-status{padding:2px 9px 7px;font-size:10px}
 }
 .map-scene-storage-row{display:flex;align-items:center;gap:7px;flex:1 1 100%;min-width:0;padding-top:7px;margin-top:2px;border-top:1px solid var(--line)}
@@ -94,8 +96,10 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
   .map-scene-storage-row>.scene-storage-label{grid-column:1/-1}
   .map-scene-storage-row>input{width:100%;min-width:0;flex:auto}
   .map-scene-storage-row>select{grid-column:1/-1;width:100%;min-width:0;flex:auto}
-  .map-scene-storage-row>#saveScene,.map-scene-storage-row>#refreshScenes,.map-scene-storage-row>#loadSceneButton{width:100%;min-width:0}
+  .map-scene-storage-row>#saveScene,.map-scene-storage-row>#refreshScenes,.map-scene-storage-row>#loadSceneButton,.map-scene-storage-row>#renameSceneButton,.map-scene-storage-row>#deleteSceneButton{width:100%;min-width:0}
   .map-scene-storage-row>#loadSceneButton{grid-column:2}
+  .map-scene-storage-row>#renameSceneButton{grid-column:1}
+  .map-scene-storage-row>#deleteSceneButton{grid-column:2}
   #sceneDataStatus{grid-column:1/-1;min-width:0}
 }
 .template-help{flex:1 1 170px;color:var(--muted);font-size:11px}
@@ -103,3 +107,4 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 @media(max-width:520px){.template-help{flex-basis:100%;order:10}}
 .tool-button[hidden]{display:none!important}
 #returnToMain[hidden]{display:none!important}
+.pin-dialog #pinDocumentStatus{display:block;color:var(--muted);font-size:11px;line-height:1.4}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261211-map-popout-visibility';
+const CACHE_NAME = 'gm-reference-shell-v20261213-map-undo-fog-scenes';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

@@ -104,7 +104,7 @@
   function openMapPopout() {
     if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
     const theme = document.documentElement.dataset.theme || 'dark';
-    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=duplicate-documents-20261213`, document.baseURI);
+    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-image-dedupe-20261213`, document.baseURI);
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');

@@ -3030,7 +3030,7 @@ html[data-theme="light"] .sidebar-tracker-input {
   font-weight: 600;
 }
 .gm-document-folder-open { min-height: 34px; }
-.gm-document-row > .gm-document-open { flex: 1 1 auto; }
+.gm-document-row > .gm-document-open { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-document-row small { opacity: .58; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reference-entry-editor { display: grid; gap: 10px; }
 .reference-entry-editor label { display: grid; gap: 4px; font-size: .92em; }

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-ruler-pins-20261213">
+  <link rel="stylesheet" href="map.css?v=map-undo-fog-scenes-20261213">
 </head>
 <body>
   <main class="map-app">
@@ -20,6 +20,7 @@
         <button type="button" class="map-subtab" id="drawControlsTab" role="tab" aria-selected="false" aria-controls="drawControlsPanel">Draw</button>
         <button type="button" class="map-subtab" id="tokensControlsTab" role="tab" aria-selected="false" aria-controls="tokensControlsPanel">Tokens &amp; Objects</button>
         <button type="button" class="map-subtab" id="templatesControlsTab" role="tab" aria-selected="false" aria-controls="templatesControlsPanel">Templates</button>
+        <button type="button" class="map-subtab" id="fogControlsTab" role="tab" aria-selected="false" aria-controls="fogControlsPanel">Fog</button>
       </div>
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
@@ -38,14 +39,16 @@
           <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button" id="clearAll" type="button" title="Remove the image, sketch, and all markers">Clear all</button>
           <div class="map-scene-storage-row">
-            <span class="scene-storage-label">SAVED SCENES</span>
+            <span class="scene-storage-label">SAVED MAPS</span>
             <label class="sr-only" for="sceneName">Scene name</label>
             <input id="sceneName" type="text" maxlength="60" placeholder="Name this map…" autocomplete="off">
             <button class="tool-button" id="saveScene" type="button" disabled>Save current</button>
-            <label class="sr-only" for="savedSceneSelect">Saved map scenes</label>
+            <label class="sr-only" for="savedSceneSelect">Saved maps</label>
             <select id="savedSceneSelect" disabled><option value="">No saved scenes</option></select>
             <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
             <button class="tool-button" id="loadSceneButton" type="button" disabled>Load selected</button>
+            <button class="tool-button" id="renameSceneButton" type="button" disabled title="Rename the selected saved map">Rename map</button>
+            <button class="tool-button" id="deleteSceneButton" type="button" disabled title="Delete the selected saved map">Delete map</button>
             <span id="sceneDataStatus" role="status" aria-live="polite">Connect a data folder to save or load scenes.</span>
           </div>
         </section>
@@ -59,7 +62,8 @@
           <label class="map-color" title="Drawing color"><span>Ink</span><input id="inkColor" type="color" value="#f3cc66" aria-label="Drawing color"></label>
           <label class="map-width" title="Drawing width"><span>Width</span><input id="inkWidth" type="range" min="2" max="24" value="5" aria-label="Drawing width"></label>
           <span class="control-divider" aria-hidden="true"></span>
-          <button class="tool-button" id="undoButton" type="button" title="Undo the last drawing stroke">↶ <span>Undo</span></button>
+          <button class="tool-button" id="undoButton" type="button" title="Undo the last map change" disabled>↶ <span>Undo</span></button>
+          <button class="tool-button" id="redoButton" type="button" title="Redo the last undone map change" disabled>↷ <span>Redo</span></button>
           <button class="tool-button" id="clearDrawing" type="button" title="Clear all drawing strokes">Clear sketch</button>
         </section>
         <section class="map-control-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
@@ -87,6 +91,13 @@
           <button class="tool-button" id="rotateSelectedTemplate" type="button" disabled>Rotate 45°</button>
           <button class="tool-button" id="removeSelectedTemplate" type="button" disabled>Remove selected</button>
           <button class="tool-button" id="clearTemplates" type="button">Clear templates</button>
+        </section>
+        <section class="map-control-panel" id="fogControlsPanel" role="tabpanel" aria-labelledby="fogControlsTab" hidden>
+          <button class="tool-button active" data-mode="fog-paint" type="button" aria-pressed="true" title="Paint opaque darkness over the map">◼ <span>Paint fog</span></button>
+          <button class="tool-button" data-mode="fog-erase" type="button" aria-pressed="false" title="Erase painted fog to reveal the map">⌫ <span>Erase fog</span></button>
+          <label class="map-width fog-brush-control"><span>Brush</span><input id="fogWidth" type="range" min="12" max="240" step="4" value="84" aria-label="Fog brush size"><output id="fogWidthValue">84 px</output></label>
+          <label class="map-width fog-brush-control"><span>Darkness</span><input id="fogOpacity" type="range" min="20" max="100" step="5" value="90" aria-label="Fog darkness"><output id="fogOpacityValue">90%</output></label>
+          <button class="tool-button" id="clearFog" type="button" title="Remove all fog from this scene">Clear fog</button>
         </section>
       </div>
       <p class="map-status" id="mapStatus" role="status" aria-live="polite">Choose a background image or start with a blank map. Drag markers to move them.</p>
@@ -134,6 +145,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-ruler-pins-20261213"></script>
+  <script src="map.js?v=map-undo-fog-scenes-20261213"></script>
 </body>
 </html>

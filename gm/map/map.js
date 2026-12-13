@@ -3,16 +3,22 @@
   const W = 1800, H = 1200, DB_NAME = 'gm-local-map-v1', STORE = 'scene';
   const $ = (id) => document.getElementById(id);
   const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
+  const fogCanvas = document.createElement('canvas'); fogCanvas.width = W; fogCanvas.height = H;
+  const fogCtx = fogCanvas.getContext('2d');
   const workspace = $('mapWorkspace'), stage = $('stageWrap');
   const defaultObjectIcons = [
     { icon: '🌲', name: 'Tree' }, { icon: '🚪', name: 'Door' }, { icon: '🏠', name: 'Building' },
     { icon: '🔥', name: 'Fire' }, { icon: '⚔️', name: 'Swords' }, { icon: '☠️', name: 'Hazard' },
   ];
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
-  const initial = { background: '', markers: [], strokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
+  const initial = { background: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
+  let currentFogStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null;
   let openTokenCandidates = [], pendingPin = null, rulerMeasure = null;
+  const undoStack = [], redoStack = [];
+  let lastHistorySnapshot = null;
+  const HISTORY_LIMIT = 80;
   const loadedImages = new Map();
 
   function status(message) { $('mapStatus').textContent = message; }
@@ -23,7 +29,7 @@
     } catch { return null; }
   }
   function updateEmptyHint() {
-    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || currentStroke || mode === 'place-pin');
+    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || scene.fogStrokes?.length || currentStroke || currentFogStroke || mode === 'place-pin');
   }
   function database() {
     if (db) return Promise.resolve(db);
@@ -43,19 +49,47 @@
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      if (stored && typeof stored === 'object') scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [] };
+      if (stored && typeof stored === 'object') scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
     } catch (error) {
       try { const saved = JSON.parse(localStorage.getItem('gm-local-map-fallback-v1') || '{}'); scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons() }; } catch {}
       status('Map storage is using a browser fallback.');
     }
     scene.grid = { ...initial.grid, ...(scene.grid || {}), angle: 0 };
     scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
+    resetHistory();
     setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint();
     syncSceneDataControls(); refreshSavedScenes();
+  }
+  function serializeScene() { return JSON.stringify(scene); }
+  function cloneSceneForHistory() {
+    return {
+      ...scene,
+      grid: { ...(scene.grid || {}) }, scale: { ...(scene.scale || {}) },
+      objectIcons: (scene.objectIcons || []).map((item) => ({ ...item })),
+      markers: (scene.markers || []).map((marker) => ({ ...marker })),
+      strokes: (scene.strokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
+      fogStrokes: (scene.fogStrokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
+    };
+  }
+  function updateHistoryButtons() {
+    $('undoButton').disabled = undoStack.length === 0;
+    $('redoButton').disabled = redoStack.length === 0;
+  }
+  function resetHistory() {
+    undoStack.length = 0; redoStack.length = 0; lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons();
+  }
+  function captureHistoryState() {
+    const current = cloneSceneForHistory();
+    if (lastHistorySnapshot === null) { lastHistorySnapshot = current; return; }
+    if (serializeScene() === JSON.stringify(lastHistorySnapshot)) return;
+    undoStack.push(lastHistorySnapshot);
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    redoStack.length = 0; lastHistorySnapshot = current; updateHistoryButtons();
   }
   function saveSoon() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
+      captureHistoryState();
       const snapshot = JSON.parse(JSON.stringify(scene));
       try {
         const databaseHandle = await database();
@@ -74,6 +108,35 @@
         } catch { status('Could not save. Try a smaller background image.'); }
       }
     }, 240);
+  }
+  function restoreHistorySnapshot(saved) {
+    scene = {
+      ...initial, ...saved,
+      grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
+      scale: { ...initial.scale, ...(saved.scale || {}) },
+      objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons(),
+      markers: Array.isArray(saved.markers) ? saved.markers : [],
+      strokes: Array.isArray(saved.strokes) ? saved.strokes : [],
+      fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
+    };
+    scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
+    scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
+    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null;
+    $('gridVisible').checked = scene.gridVisible !== false;
+    fitMarkersToGrid(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
+    lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons(); saveSoon();
+  }
+  function undoScene() {
+    clearTimeout(saveTimer); captureHistoryState();
+    if (!undoStack.length) return;
+    const previous = undoStack.pop(); redoStack.push(cloneSceneForHistory());
+    restoreHistorySnapshot(previous); updateHistoryButtons();
+  }
+  function redoScene() {
+    clearTimeout(saveTimer); captureHistoryState();
+    if (!redoStack.length) return;
+    const next = redoStack.pop(); undoStack.push(cloneSceneForHistory());
+    restoreHistorySnapshot(next); updateHistoryButtons();
   }
   function imgFor(source) {
     if (!source) return null;
@@ -117,6 +180,22 @@
       ctx.strokeStyle = stroke.color || '#f3cc66'; ctx.lineWidth = Number(stroke.width) || 5;
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
     });
+  }
+  function drawFog() {
+    const strokes = currentFogStroke ? [...(scene.fogStrokes || []), currentFogStroke] : (scene.fogStrokes || []);
+    fogCtx.clearRect(0, 0, W, H);
+    strokes.forEach((stroke) => {
+      if (!stroke.points?.length) return;
+      fogCtx.beginPath(); fogCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
+      stroke.points.slice(1).forEach((point) => fogCtx.lineTo(point.x, point.y));
+      if (stroke.points.length === 1) fogCtx.lineTo(stroke.points[0].x + .1, stroke.points[0].y + .1);
+      fogCtx.globalCompositeOperation = stroke.tool === 'erase' ? 'destination-out' : 'source-over';
+      fogCtx.globalAlpha = stroke.tool === 'erase' ? 1 : Math.max(.2, Math.min(1, Number(stroke.opacity) || .9));
+      fogCtx.strokeStyle = '#101318'; fogCtx.lineWidth = Math.max(8, Number(stroke.width) || 84);
+      fogCtx.lineCap = 'round'; fogCtx.lineJoin = 'round'; fogCtx.stroke();
+    });
+    fogCtx.globalCompositeOperation = 'source-over'; fogCtx.globalAlpha = 1;
+    ctx.drawImage(fogCanvas, 0, 0);
   }
   function drawToken(marker) {
     const size = marker.size || scene.grid.spacing, x = marker.x, y = marker.y;
@@ -211,7 +290,7 @@
     ctx.fillRect(x - 7, y - 7, 14, 14); ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.restore();
   }
   function render() {
-    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawRuler();
+    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawRuler();
     if (calibration?.points?.length === 1) { const point = calibration.points[0]; ctx.save(); ctx.fillStyle = '#ffedac'; ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   }
   function formatMeasure(value) { return Number(value.toFixed(1)).toString(); }
@@ -289,7 +368,7 @@
       touchPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
       if (touchPointers.size >= 2) {
         if (pointer?.kind === 'marker' || pointer?.kind === 'resize') saveSoon();
-        pointer = null; currentStroke = null; workspace.classList.remove('panning'); updateEmptyHint(); render();
+        pointer = null; currentStroke = null; currentFogStroke = null; workspace.classList.remove('panning'); updateEmptyHint(); render();
         const [first, second] = [...touchPointers.values()];
         pinchStart = { distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)), zoom: scene.zoom };
         event.preventDefault(); return;
@@ -314,6 +393,10 @@
     }
     if (mode === 'draw') { currentStroke = { color: $('inkColor').value, width: Number($('inkWidth').value), points: [point] }; updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); return; }
     if (mode === 'erase') { eraseAt(point); pointer = { kind: 'erase' }; return; }
+    if (mode === 'fog-paint' || mode === 'fog-erase') {
+      currentFogStroke = { tool: mode === 'fog-erase' ? 'erase' : 'paint', width: Number($('fogWidth').value) || 84, opacity: (Number($('fogOpacity').value) || 90) / 100, points: [point] };
+      updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); event.preventDefault(); return;
+    }
     const selected = scene.markers.find((item) => item.id === selectedId);
     if (selected && selected.kind !== 'template') {
       const size = selected.size || scene.grid.spacing, handleX = selected.x + size / 2, handleY = selected.y + size / 2;
@@ -335,7 +418,7 @@
       const anchor = { clientX: (first.clientX + second.clientX) / 2, clientY: (first.clientY + second.clientY) / 2 };
       setZoom(pinchStart.zoom * distance / pinchStart.distance, true, anchor); return;
     }
-    if (!pointer && !currentStroke) return;
+    if (!pointer && !currentStroke && !currentFogStroke) return;
     const point = canvasPoint(event);
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
     else if (pointer?.kind === 'marker') {
@@ -349,17 +432,19 @@
     else if (pointer?.kind === 'ruler') { rulerMeasure.end = point; render(); }
     else if (pointer?.kind === 'erase') eraseAt(point);
     else if (currentStroke) { currentStroke.points.push(point); render(); }
+    else if (currentFogStroke) { currentFogStroke.points.push(point); render(); }
   });
   function stopPointer(event) {
     if (event?.pointerType === 'touch') {
       touchPointers.delete(event.pointerId);
       if (pinchStart) {
-        if (touchPointers.size < 2) { pinchStart = null; pointer = null; currentStroke = null; workspace.classList.remove('panning'); updateEmptyHint(); }
+        if (touchPointers.size < 2) { pinchStart = null; pointer = null; currentStroke = null; currentFogStroke = null; workspace.classList.remove('panning'); updateEmptyHint(); }
         return;
       }
     }
     workspace.classList.remove('panning');
     if (currentStroke) { scene.strokes.push(currentStroke); currentStroke = null; updateEmptyHint(); saveSoon(); }
+    if (currentFogStroke) { scene.fogStrokes ||= []; scene.fogStrokes.push(currentFogStroke); currentFogStroke = null; updateEmptyHint(); saveSoon(); }
     const completedPointer = pointer;
     if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
@@ -372,11 +457,12 @@
   function setMode(next) {
     if (next !== 'place-pin') pendingPin = null;
     if (next !== 'ruler') rulerMeasure = null;
+    if (!['fog-paint', 'fog-erase'].includes(next)) currentFogStroke = null;
     mode = next; workspace.dataset.mode = next;
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
     $('addPinButton').classList.toggle('active', next === 'place-pin');
     updateEmptyHint(); render();
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
   function setZoom(value, center = true, anchor = null) {
@@ -437,11 +523,15 @@
     event.target.value = '';
   });
   $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
-  $('undoButton').addEventListener('click', () => { if (scene.strokes.length) { scene.strokes.pop(); render(); saveSoon(); } });
+  $('undoButton').addEventListener('click', undoScene);
+  $('redoButton').addEventListener('click', redoScene);
   $('clearDrawing').addEventListener('click', () => { if (!scene.strokes.length || !confirm('Clear all sketch strokes from this map?')) return; scene.strokes = []; updateEmptyHint(); render(); saveSoon(); });
+  $('fogWidth').addEventListener('input', (event) => { $('fogWidthValue').value = `${event.target.value} px`; });
+  $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
+  $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; updateEmptyHint(); render(); saveSoon(); });
   $('clearAll').addEventListener('click', () => {
-    if (!confirm('Clear the map image, sketch, markers, and scale alignment? Your saved object icon set will remain.')) return;
-    scene.background = ''; scene.markers = []; scene.strokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    if (!confirm('Clear the map image, sketch, fog, markers, and scale alignment? Your saved object icon set will remain.')) return;
+    scene.background = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     selectedId = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; updateEmptyHint(); updateDeleteButton(); render(); updateScale(); saveSoon(); status('Map cleared. The white one-inch grid is ready.');
   });
 
@@ -659,6 +749,8 @@
     $('savedSceneSelect').disabled = !connected;
     $('refreshScenes').disabled = !connected;
     $('loadSceneButton').disabled = !connected || !$('savedSceneSelect').value;
+    $('renameSceneButton').disabled = !connected || Boolean(connection.readOnly) || !$('savedSceneSelect').value;
+    $('deleteSceneButton').disabled = !connected || Boolean(connection.readOnly) || !$('savedSceneSelect').value;
     if (message) $('sceneDataStatus').textContent = message;
     else if (!connected) $('sceneDataStatus').textContent = 'Connect a data folder to save or load scenes.';
     else if (connection.readOnly) $('sceneDataStatus').textContent = 'Read-only data folder: you can load scenes, but cannot save.';
@@ -729,7 +821,7 @@
     return sceneCopy;
   }
   async function refreshSavedScenes() {
-    const { data, connected } = syncSceneDataControls();
+    const { data, connection, connected } = syncSceneDataControls();
     const select = $('savedSceneSelect'), previous = select.value;
     if (!connected || (typeof data?.listDirectoryEntries !== 'function' && typeof data?.listFiles !== 'function')) {
       select.replaceChildren(new Option('No saved scenes', '')); syncSceneDataControls(); return;
@@ -801,18 +893,58 @@
         objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons(),
         markers: saved.markers,
         strokes: saved.strokes,
+        fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
         gridVisible: saved.gridVisible !== false,
       };
       scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
       scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
       fitMarkersToGrid();
-      selectedId = null; currentStroke = null; rulerMeasure = null; pendingPin = null; setMode('select');
+      selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
       $('gridVisible').checked = scene.gridVisible; $('sceneName').value = document.name || path.split('/').pop().replace(/\.json$/i, '');
       setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); saveSoon();
       syncSceneDataControls(`Loaded “${document.name || 'map scene'}”.`);
     } catch (error) { syncSceneDataControls(`Could not load scene: ${error?.message || error}`); }
   }
   $('saveScene').addEventListener('click', saveSceneToDataFolder);
+  async function renameSavedScene() {
+    const { data, connection, connected } = syncSceneDataControls();
+    const path = $('savedSceneSelect').value;
+    if (!connected || connection.readOnly || !path || typeof data?.renameFile !== 'function') return;
+    const currentName = path.split('/').pop().replace(/\.json$/i, '').replace(/[-_]+/g, ' ');
+    const requestedName = window.prompt('Rename map', currentName);
+    if (!requestedName?.trim()) return;
+    const name = requestedName.trim().replace(/\.json$/i, ''), slug = safeSceneSlug(name);
+    if (!slug) { window.alert('Enter a valid map name.'); return; }
+    const folder = path.split('/').slice(0, -1).join('/');
+    const destination = `${folder ? `${folder}/` : ''}${slug}.json`;
+    try {
+      const raw = await data.readFile(path);
+      if (raw === null) throw new Error('The saved map could not be found. Refresh the list and try again.');
+      const document = JSON.parse(raw);
+      if (document?.format !== 'gm-map-scene' || !document.scene) throw new Error('This file is not a valid saved map.');
+      if (destination !== path && await data.readFile(destination) !== null) throw new Error(`A saved map named “${name}” already exists.`);
+      if (destination !== path) await data.renameFile(path, destination);
+      document.name = name;
+      await data.writeFile(destination, `${JSON.stringify(document, null, 2)}\n`);
+      await refreshSavedScenes(); $('savedSceneSelect').value = destination;
+      if ($('sceneName').value.trim().toLowerCase() === currentName.toLowerCase()) $('sceneName').value = name;
+      syncSceneDataControls(`Renamed saved map to “${name}”.`);
+    } catch (error) { syncSceneDataControls(`Could not rename saved map: ${error?.message || error}`); }
+  }
+  async function deleteSavedScene() {
+    const { data, connection, connected } = syncSceneDataControls();
+    const path = $('savedSceneSelect').value;
+    if (!connected || connection.readOnly || !path || typeof data?.removeFile !== 'function') return;
+    const name = path.split('/').pop().replace(/\.json$/i, '').replace(/[-_]+/g, ' ');
+    if (!window.confirm(`Delete map “${name}”? The current map and image files will remain.`)) return;
+    try {
+      await data.removeFile(path);
+      await refreshSavedScenes();
+      syncSceneDataControls(`Deleted saved map “${name}”.`);
+    } catch (error) { syncSceneDataControls(`Could not delete saved map: ${error?.message || error}`); }
+  }
+  $('renameSceneButton').addEventListener('click', renameSavedScene);
+  $('deleteSceneButton').addEventListener('click', deleteSavedScene);
   $('refreshScenes').addEventListener('click', refreshSavedScenes);
   $('savedSceneSelect').addEventListener('change', () => syncSceneDataControls());
   $('loadSceneButton').addEventListener('click', loadSceneFromDataFolder);
@@ -849,7 +981,7 @@
   returnToMainButton.hidden = !isMapPopout;
   returnToMainButton.style.display = isMapPopout ? 'inline-flex' : 'none';
   if (isMapPopout) returnToMainButton.addEventListener('click', () => window.close());
-  const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'] };
+  const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'], fog: ['fogControlsTab', 'fogControlsPanel'] };
   function setControlTab(next, persist = true) {
     const selected = Object.prototype.hasOwnProperty.call(controlTabIds, next) ? next : 'map';
     Object.entries(controlTabIds).forEach(([key, ids]) => {
@@ -857,6 +989,8 @@
       button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1;
       panel.hidden = !active;
     });
+    if (selected === 'fog' && !mode.startsWith('fog-')) setMode('fog-paint');
+    else if (selected !== 'fog' && mode.startsWith('fog-')) setMode('select');
     if (persist) { try { localStorage.setItem('gm-map-control-tab-v1', selected); } catch {} }
   }
   Object.entries(controlTabIds).forEach(([key, ids]) => $(ids[0]).addEventListener('click', () => setControlTab(key)));
