@@ -104,7 +104,7 @@
   function openMapPopout() {
     if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
     const theme = document.documentElement.dataset.theme || 'dark';
-    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-popout-visibility-20261211`, document.baseURI);
+    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=hide-maps-duplicate-notes-20261213`, document.baseURI);
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
@@ -3470,7 +3470,7 @@
     const selectedMonsterButton = wrap.querySelector('[data-doc-import-selected-monster]');
     if (selectedMonsterButton) selectedMonsterButton.hidden = !pendingMonsterSelection;
 
-    const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images)(?:\/|$)/i.test(path);
+    const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images|maps)(?:\/|$)/i.test(path);
     const isVisibleMarkdown = (path) => /\.md$/i.test(path) && !/^rules\.md$/i.test(path) && !isHiddenDirectory(path);
     const getCreateSubfolder = (type, folderPath = currentFolderPath) => {
       const root = typeFolders[type];
@@ -3715,6 +3715,40 @@
           } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
         });
         row.appendChild(rename);
+
+        if (/^notes\//i.test(entry.path)) {
+          const duplicate = document.createElement('button');
+          duplicate.type = 'button';
+          duplicate.className = 'gm-document-icon-button';
+          duplicate.textContent = '⧉';
+          duplicate.title = 'Duplicate note';
+          duplicate.setAttribute('aria-label', `Duplicate note ${entry.name.replace(/\.md$/i, '')}`);
+          duplicate.disabled = readonly;
+          duplicate.addEventListener('click', async () => {
+            const currentName = entry.name.replace(/\.md$/i, '');
+            const suggestedName = `${currentName} copy`;
+            const requestedName = window.prompt(`Duplicate ${currentName} as`, suggestedName);
+            if (!requestedName?.trim()) return;
+            const safeName = requestedName.trim().replace(/\.md$/i, '').replace(/[\\/<>:"|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
+            if (!safeName) { window.alert('Enter a valid note name.'); return; }
+            const destinationPath = `${parentFolder(entry.path)}/${safeName}.md`;
+            try {
+              const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
+              if (dirtyWorkspaceDocumentPaths.has(entry.path)) {
+                if (activePath !== entry.path) throw new Error('Open and save this note before duplicating it.');
+                await window.GM.sidebarData.saveActiveDocument();
+                setWorkspaceDocumentDirty(entry.path, false);
+              }
+              const contents = await window.GM.data.readFile(entry.path);
+              if (contents === null) throw new Error('The original note could not be found. Refresh the list and try again.');
+              if (await window.GM.data.readFile(destinationPath) !== null) throw new Error(`A note named “${safeName}” already exists in this folder.`);
+              await window.GM.data.writeFile(destinationPath, contents);
+              await renderDocuments();
+              window.GM.ui?.showToast?.(`Duplicated ${currentName} as ${safeName}.`);
+            } catch (err) { window.alert(`Could not duplicate note: ${err?.message || err}`); }
+          });
+          row.appendChild(duplicate);
+        }
 
         const move = document.createElement('button');
         move.type = 'button';

@@ -24,15 +24,14 @@
     - [[swade/99?highlight=Fatigue|Fatigue]]
     - [[swade/95?highlight=Healing|Healing]]
 
-
 # Other Rules
 
 - [[swade/89|Bennies]]
-		1. 		Reroll trait
+		1. 		Reroll trait (keep highest unless crit fail)
 		2. 		Recover from shaken
 		3. 		[[swade/95?highlight=Soak+Rolls|Soak Rolls]]
 		4. 		Draw a new action card
-		5. 		Reroll damage
+		5. 		Reroll damage (keep highest unless crit fail)
 		6. 		Regain power points
 		7. 		Influence the story
 - [[swade/90?highlight=Initiative|Initiative]]
