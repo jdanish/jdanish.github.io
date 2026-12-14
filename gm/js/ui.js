@@ -640,6 +640,7 @@
   }
 
   function resetSidebarPanels() {
+    currentDocumentStickyCleanup?.();
     sectionEls.clear();
     blockEls.clear();
     clearSidebarSearchIndex();
@@ -670,6 +671,89 @@
   };
 
   const dirtyWorkspaceDocumentPaths = new Set();
+  let currentDocumentStickyCleanup = null;
+
+  function bindCurrentDocumentStickyHeader(documentTabs, stickyHeader, panelBody) {
+    currentDocumentStickyCleanup?.();
+    const update = () => {
+      if (!documentTabs?.isConnected || !stickyHeader?.isConnected) return;
+      const app = document.querySelector('.app');
+      const scrollRoot = app?.classList.contains('mobile-entity-document-open') ? panelBody : dom.sidebarPanelsEl;
+      if (!scrollRoot) return;
+      const tabsRect = documentTabs.getBoundingClientRect();
+      const rootRect = scrollRoot.getBoundingClientRect();
+      stickyHeader.hidden = tabsRect.bottom > rootRect.top + 1;
+    };
+    const onScroll = () => window.requestAnimationFrame(update);
+    const roots = new Set([dom.sidebarPanelsEl, panelBody].filter(Boolean));
+    roots.forEach((root) => root.addEventListener('scroll', onScroll, { passive: true }));
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    currentDocumentStickyCleanup = () => {
+      roots.forEach((root) => root.removeEventListener('scroll', onScroll));
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      currentDocumentStickyCleanup = null;
+    };
+    update();
+  }
+
+  function renderCurrentDocumentStickyHeader(activeDocument) {
+    const header = document.createElement('div');
+    header.className = 'gm-current-document-sticky';
+    header.hidden = true;
+
+    const identity = document.createElement('div');
+    identity.className = 'gm-current-document-sticky-identity';
+    const type = document.createElement('span');
+    type.className = 'gm-current-document-sticky-type';
+    type.textContent = String(activeDocument.type || 'note').toUpperCase();
+    const name = document.createElement('strong');
+    name.className = 'gm-current-document-sticky-name';
+    name.textContent = activeDocument.name || 'Untitled';
+    identity.append(type, name);
+
+    const actions = document.createElement('div');
+    actions.className = 'gm-current-document-sticky-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'gm-current-document-sticky-action';
+    edit.textContent = 'Edit';
+    edit.title = `Edit ${name.textContent}`;
+    edit.addEventListener('click', () => openSidebarMarkdownEditor('current'));
+    markReadOnlySensitive(edit);
+
+    const rename = document.createElement('button');
+    rename.type = 'button';
+    rename.className = 'gm-current-document-sticky-action';
+    rename.textContent = 'Aa';
+    rename.title = `Rename ${name.textContent}`;
+    rename.setAttribute('aria-label', `Rename ${name.textContent}`);
+    rename.addEventListener('click', async () => {
+      try {
+        const current = window.GM.sidebarData?.getActiveDocument?.();
+        const nextName = window.prompt('Rename document', current?.name || name.textContent);
+        if (!nextName?.trim() || nextName.trim() === current?.name) return;
+        await window.GM.sidebarData?.renameActiveDocument?.(nextName.trim());
+      } catch (error) { window.alert(`Could not rename document: ${error?.message || error}`); }
+    });
+    markReadOnlySensitive(rename, 'Renaming is disabled because server data is read-only. Download a copy to edit.');
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'gm-current-document-sticky-action gm-current-document-sticky-close';
+    close.textContent = '×';
+    close.title = `Close ${name.textContent}`;
+    close.setAttribute('aria-label', `Close ${name.textContent}`);
+    close.addEventListener('click', async () => {
+      try { await window.GM.sidebarData?.closeDocument?.(activeDocument.path); }
+      catch (error) { window.alert(`Could not close document: ${error?.message || error}`); }
+    });
+
+    actions.append(edit, rename, close);
+    header.append(identity, actions);
+    return header;
+  }
 
   function updateReadOnlyInterface() {
     const status = window.GM.data?.getStatus?.() || {};
@@ -2265,7 +2349,8 @@
 
     const activeDocument = window.GM.sidebarData?.getActiveDocument?.() || { path: '', markdown: '' };
     panelBody.replaceChildren();
-    panelBody.appendChild(renderWorkspaceTabs());
+    const documentTabs = renderWorkspaceTabs();
+    panelBody.appendChild(documentTabs);
 
     // With no active document, keep the workspace genuinely empty rather than
     // falling back to the legacy Current section, which creates a phantom tab.
@@ -2301,6 +2386,10 @@
       setMobileSidebarOpen(false);
     });
     panelBody.appendChild(mobileClose);
+
+    const stickyHeader = renderCurrentDocumentStickyHeader(activeDocument);
+    panelBody.appendChild(stickyHeader);
+    bindCurrentDocumentStickyHeader(documentTabs, stickyHeader, panelBody);
 
     const tabs = document.createElement('div');
     tabs.className = 'current-subtabs';

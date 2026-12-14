@@ -34,12 +34,13 @@ portrait: images/darqnight.png
 | Weapon | Range | AP | Damage | ROF | Shots | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 |  [[swade/75?highlight=SMG|Laser SMG]]  | 15/30/60 | 2 | 2d6 | 4 | 100 | |
+| [[swade/71?highlight=Survival+Knife|Survival Knife]]| melee |  Str+d4  |  |  |  | Basic tools in handle add +1 to Survival rolls |
 
 ### Armor
 
 ### Gear
 
-- **CREDITS**: 1000
+- **CREDITS**: 950
 - [[starbreaker_star_marines/41?highlight=Explosive%20Brick|Explosive Brick]] ×3
 - [[starbreaker_star_marines/41?highlight=Explosives%20Kit|Explosives Kit]]
 - Tool Kit
