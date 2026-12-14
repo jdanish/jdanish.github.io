@@ -1467,15 +1467,48 @@ window.SIDEBAR_SECTIONS = [];
     parts.pop();
     const folder = parts.join('/');
     const newPath = `${folder ? `${folder}/` : ''}${slug}.md`;
-    if (newPath === activeDocumentPath) return activeDocumentMeta;
-
     const oldPath = activeDocumentPath;
-    await window.GM.data.renameFile(oldPath, newPath);
+    const oldName = activeDocumentMeta.name || oldPath.split('/').pop().replace(/\.md$/i, '');
+    const isCharacter = String(activeDocumentMeta.type || '').toLowerCase() === 'character' || /^characters\//i.test(oldPath);
+    const characterSlug = (value) => String(value || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+    const oldCounterSlug = characterSlug(oldName);
+    const newCounterSlug = characterSlug(cleaned);
+    const counterPattern = oldCounterSlug === newCounterSlug
+      ? null
+      : new RegExp(`(^|-)${oldCounterSlug}(?=-|$)`, 'i');
+    const updatedMarkdown = isCharacter && counterPattern
+      ? String(currentMarkdown || '').replace(/\{\{counter\\?:([^|}]+)(\|[^}]*\}\})/gi, (token, key, tail) => {
+        const nextKey = key.replace(counterPattern, (_match, separator) => `${separator}${newCounterSlug}`);
+        return nextKey === key ? token : `{{counter:${nextKey}${tail}`;
+      })
+      : currentMarkdown;
+    const raw = await window.GM.data.readFile(oldPath);
+    if (raw === null) throw new Error(`Document not found: ${oldPath}`);
+    const frontMatterMatch = String(raw).match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+    let frontMatterLines = frontMatterMatch
+      ? frontMatterMatch[1].split(/\r?\n/)
+      : [`type: ${activeDocumentMeta.type || 'note'}`, ...(isCharacter || activeDocumentMeta.type === 'monster' ? ['portrait:'] : [])];
+    const nameLine = frontMatterLines.findIndex((line) => /^\s*name\s*:/i.test(line));
+    const safeFrontMatterName = cleaned.replace(/[\r\n]/g, ' ');
+    if (nameLine >= 0) frontMatterLines[nameLine] = `name: ${safeFrontMatterName}`;
+    else frontMatterLines.push(`name: ${safeFrontMatterName}`);
+    const body = String(updatedMarkdown || '').trim();
+    const updatedRaw = `---\n${frontMatterLines.join('\n')}\n---\n\n${body}\n`;
+
+    if (newPath !== oldPath) await window.GM.data.renameFile(oldPath, newPath);
+    await window.GM.data.writeFile(newPath, updatedRaw);
 
     activeDocumentPath = newPath;
     activeDocumentMeta = { ...activeDocumentMeta, path: newPath, name: cleaned, type: activeDocumentMeta.type || 'note' };
     openDocumentPaths = openDocumentPaths.map((path) => path === oldPath ? newPath : path);
     if (!openDocumentPaths.includes(newPath)) openDocumentPaths.push(newPath);
+    const cachedMeta = documentMetaByPath.get(oldPath);
+    documentMetaByPath.delete(oldPath);
+    documentMetaByPath.set(newPath, { ...(cachedMeta || activeDocumentMeta), ...activeDocumentMeta });
+    if (isCharacter) {
+      importMarkdownFromText('current', body, getWorkspaceSectionKind(activeDocumentMeta, newPath));
+      notifyInitiativeDocumentRefresh();
+    }
     await saveWorkspaceState();
     window.GM.ui?.refreshSidebarFromData?.();
     return activeDocumentMeta;

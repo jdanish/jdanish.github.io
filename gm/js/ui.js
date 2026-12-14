@@ -717,9 +717,10 @@
     actions.className = 'gm-current-document-sticky-actions';
     const edit = document.createElement('button');
     edit.type = 'button';
-    edit.className = 'gm-current-document-sticky-action';
-    edit.textContent = 'Edit';
+    edit.className = 'gm-current-document-sticky-action gm-workspace-tab-edit';
+    edit.textContent = '';
     edit.title = `Edit ${name.textContent}`;
+    edit.setAttribute('aria-label', `Edit ${name.textContent}`);
     edit.addEventListener('click', () => openSidebarMarkdownEditor('current'));
     markReadOnlySensitive(edit);
 
@@ -3685,6 +3686,7 @@
           open.type = 'button';
           open.textContent = doc.name;
           open.className = 'gm-document-open';
+          open.title = doc.name;
           open.addEventListener('click', () => openDocument(doc.path));
           const path = document.createElement('small');
           path.textContent = doc.path;
@@ -3811,6 +3813,7 @@
           const fileLabel = document.createElement('span');
           fileLabel.className = 'gm-document-file-label';
           fileLabel.textContent = `📄 ${entry.name.replace(/\.md$/i, '')}`;
+          fileLabel.title = entry.name.replace(/\.md$/i, '');
           row.appendChild(fileLabel);
           list.appendChild(row);
           continue;
@@ -3834,6 +3837,7 @@
         }
         open.className = 'gm-document-open gm-document-file-open';
         open.textContent = `📄 ${entry.name.replace(/\.md$/i, '')}`;
+        open.title = entry.name.replace(/\.md$/i, '');
         open.addEventListener('click', () => openDocument(entry.path));
         row.appendChild(open);
 

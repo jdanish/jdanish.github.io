@@ -50,7 +50,7 @@ portrait: images/darqnight.png
 - Arcane Background ([[jump:sfc/113?highlight=CYBORG|Cyborg]])
   - The advanced science of cybernetics fuses flesh and machine, turning this character into a super-powered cyborg.
   - *Prerequisites:* Spirit d6+
-- [[jump:swade/48?highlight=McGyver|Mcgyver]]
+- [[jump:swade/48?highlight=McGyver|McGyver]]
   - Quickly create improvised devices from scraps.
   - *Prerequisites:* Novice, Smarts d6+, Notice d8+, Repair d6+
 - [[jump:starbreaker_star_marines/40?highlight=Undercover|Undercover]]
