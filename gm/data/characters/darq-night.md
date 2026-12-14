@@ -11,14 +11,12 @@ portrait: images/darqnight.png
 ![darqnight](images/darqnight.png){width=240}
 
 **Profession**: [[starbreaker_star_marines/25?highlight=COMBAT+ENGINEER|COMBAT ENGINEER]]
-
+**Ancestry:** [[starbreaker_core/44?highlight=Nahkyra|Nahkyra]]
 **Rank**: Novice
 
 **Attributes:** Agility d6, Smarts d8, Spirit d6, Strength d6, Vigor d4
 
 **Skills:** Academics d4, Athletics d4, Common Knowledge d4, Electronics d8, Fighting d6, Focus d6, Hacking d8, Language (Arusan Basic) d8, Language (Human) d8, Language (Nahkyra) d8, Language (Septrid) d6, Language (Thovin) d4, Notice d6, Persuasion d4, Repair d6, Shooting d6, Stealth d6
-
-**Ancestry:** [[starbreaker_core/44?highlight=Nahkyra|Nahkyra]]
 
 **Pace:** 5 (d4); **Parry:** 6; **Toughness:** 3 (0)
 
@@ -37,8 +35,11 @@ portrait: images/darqnight.png
 | --- | --- | --- | --- | --- | --- | --- |
 |     | 15/30/60 | 2 | 2d6 | 4 | 100 | |
 
+### Armor
+
 ### Gear
 
+- **CREDITS**: 1500
 - [[starbreaker_star_marines/41?highlight=Explosive%20Brick|Explosive Brick]] ×3
 - [[starbreaker_star_marines/41?highlight=Explosives%20Kit|Explosives Kit]]
 - Tool Kit
@@ -63,7 +64,7 @@ portrait: images/darqnight.png
   - Nahkyra gain +1 Parry.
 - Short Legged
   - Nahkyra are slower on the ground: Pace -1 and a smaller running die.
-- [[jump:swpf_core/241?highlight=Flight|Flight]]
+- [[starbreaker_core/45?highlight=Flight|Flight]]
   - Nahkyra fly at Pace 6 using Athletics.
 - Echolocation
   - Nahkyra ignore darkness and many sight penalties within 10" using echolocation.
@@ -80,3 +81,6 @@ portrait: images/darqnight.png
   - **Range:** Self
   - **Duration:** 5
   - **Description:** See detail at great distance; halves Range penalties with a raise.
+	
+	### Advances
+	Not yet
