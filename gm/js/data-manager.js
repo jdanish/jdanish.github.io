@@ -90,9 +90,18 @@
     const parts = normalizePath(path).split('/').filter(Boolean);
     let current = state.directoryHandle;
     for (const part of parts) {
-      current = await current.getDirectoryHandle(part, { create });
+      current = await getChildDirectoryHandle(current, part, create);
     }
     return current;
+  }
+
+  async function getChildDirectoryHandle(parent, name, createIfMissing = false) {
+    try {
+      return await parent.getDirectoryHandle(name);
+    } catch (error) {
+      if (!createIfMissing || error?.name !== 'NotFoundError') throw error;
+      return parent.getDirectoryHandle(name, { create: true });
+    }
   }
 
   async function getFileHandle(path, { create = false } = {}) {
@@ -101,7 +110,7 @@
     const fileName = parts.pop();
     if (!fileName) throw new Error('A file path is required.');
     let dir = state.directoryHandle;
-    for (const part of parts) dir = await dir.getDirectoryHandle(part, { create });
+    for (const part of parts) dir = await getChildDirectoryHandle(dir, part, create);
     return dir.getFileHandle(fileName, { create });
   }
 
@@ -227,7 +236,9 @@
     const normalized = normalizePath(path);
     let isNewFile = false;
     try {
-      await verifyPermission(state.directoryHandle, true);
+      if (!(await verifyPermission(state.directoryHandle, true))) {
+        throw new Error('Write permission for the connected data folder was not granted. Reconnect the folder and try again.');
+      }
       try {
         await getFileHandle(normalized);
       } catch (error) {

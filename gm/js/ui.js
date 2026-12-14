@@ -1073,6 +1073,17 @@
       if (arcaneMatch && arcaneMatch[1].trim()) {
         const arcaneLabel = arcaneMatch[1].trim();
         const arcaneMatches = fgReferenceMatches('edges', arcaneLabel, preferredTypes);
+        const arcaneSelection = fgImportReferenceSelections.get(fgReferenceSelectionKey('edges', arcaneLabel));
+        if (arcaneSelection === '__none__') return null;
+        if (arcaneSelection) {
+          const selected = arcaneMatches.find((entry) => entry.key === arcaneSelection);
+          if (selected) {
+            return {
+              label: selected.label || arcaneLabel,
+              source: selected.source,
+            };
+          }
+        }
 
         if (arcaneMatches.length === 1) {
           const entry = arcaneMatches[0];
@@ -1097,6 +1108,7 @@
       fgReferenceSelectionKey(kind, label)
     );
 
+    if (chosenKey === '__none__') return null;
     if (chosenKey) {
       const selected = matches.find((entry) => entry.key === chosenKey);
       if (selected) {
@@ -1167,6 +1179,10 @@
         option.textContent = window.BOOKS?.[bookKey]?.title || bookKey;
         select.appendChild(option);
       });
+      const noneOption = document.createElement('option');
+      noneOption.value = '__none__';
+      noneOption.textContent = 'None (leave unlinked)';
+      select.appendChild(noneOption);
 
       const currentBook = window.GM.pdfviewer?.getActiveTab?.() || window.GM.storage?.state?.activeTab || '';
       const preferredOption = Array.from(select.options).find((option) => {
@@ -1325,9 +1341,9 @@
     if (!character) throw new Error('No Fantasy Grounds <character> record was found.');
 
     const name = fgCleanName(fgChildText(character, 'name', 'Imported Character')) || 'Imported Character';
-    const race = fgCleanName(fgChildText(character, 'race'));
-    const profession = fgCleanName(fgChildText(character, 'archetype'));
-    const ancestry = fgCleanName(fgChildText(character, 'race'));
+    const profession = fgCleanName(fgChildText(character, 'archetype', fgChildText(character, 'profession')));
+    const ancestry = fgCleanName(fgChildText(character, 'race', fgChildText(character, 'ancestry')));
+    const rank = fgCleanName(fgChildText(character, 'main > rank', fgChildText(character, 'rank')));
 
     const attrNames = ['agility', 'smarts', 'spirit', 'strength', 'vigor'];
     const attrs = attrNames
@@ -1363,6 +1379,25 @@
     const hasPowerPoints = fgMainHasValue(character, 'powerpoints');
     const hasPowerPointsMax = fgMainHasValue(character, 'powerpointsmax');
     const powerPoints = hasPowerPoints ? fgMainValue(character, 'powerpoints') : '';
+    const counterValue = (value, fallback) => {
+      const match = String(value ?? '').trim().match(/^\d+/);
+      return match ? Number(match[0]) : fallback;
+    };
+    const powerPointsCurrent = hasPowerPoints ? counterValue(powerPoints, 0) : 0;
+    const powerPointsMaximum = hasPowerPointsMax
+      ? counterValue(fgMainValue(character, 'powerpointsmax'), powerPointsCurrent)
+      : powerPointsCurrent;
+    const benniesCurrent = counterValue(bennies, 3);
+    const woundsCurrent = counterValue(wounds, 0);
+    const fatigueCurrent = counterValue(fatigue, 0);
+    const characterSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'character';
+    const advanceItems = fgList(character, 'advances')
+      .map((item) => fgCleanName(item.textContent))
+      .filter((item) => item && !/^0+$/.test(item));
+    const advanceText = fgCleanName(advances);
+    const advancesContent = advanceItems.length
+      ? advanceItems.join('\n')
+      : (!advanceText || /^0+$/.test(advanceText) ? 'Nothing yet' : advanceText);
 
     const importChoices = [];
     const considerImportReference = (kind, name, preferredTypes = []) => {
@@ -1398,8 +1433,6 @@
       fgImportReferenceSelections.clear();
       throw new Error('Character import cancelled while choosing ambiguous references.');
     }
-    const powerPointsMax = hasPowerPointsMax ? fgMainValue(character, 'powerpointsmax') : '';
-
     const weaponRows = fgList(character, 'weaponlist')
       .map((item) => {
         const n = fgCleanName(fgChildText(item, 'name'));
@@ -1474,9 +1507,13 @@
       .filter(Boolean);
 
     const summaryParts = [];
+    summaryParts.push(`<p><strong>Profession:</strong> ${fgXmlEscape(profession)}<br><strong>Ancestry:</strong> ${ancestry ? fgReferenceHtml('ancestries', ancestry, ['ancestries', 'other']) : ''}<br><strong>Rank:</strong> ${fgXmlEscape(rank)}</p>`);
+    summaryParts.push(fgBuildTable(['', ''], [
+      [`🔥 <strong>Power Points:</strong> ${powerPointsCurrent}/${powerPointsMaximum}`, `🪙 <strong>Bennies</strong> ${benniesCurrent}/3`],
+      [`🩸 <strong>Wounds</strong> ${woundsCurrent}/4`, `🪫 <strong>Fatigue</strong> ${fatigueCurrent}/4`],
+    ]));
     if (attrs.length) summaryParts.push(`<p><strong>Attributes:</strong> ${fgXmlEscape(attrs.join(', '))}</p>`);
     if (skills.length) summaryParts.push(`<p><strong>Skills:</strong> ${fgXmlEscape(skills.join(', '))}</p>`);
-    if (ancestry) summaryParts.push(`<p><strong>Ancestry:</strong> ${fgReferenceHtml('ancestries', ancestry, ['ancestries', 'other'])}</p>`);
     if (pace || parry || toughness) {
       summaryParts.push(`<p><strong>Pace:</strong> ${fgXmlEscape(pace)}${runDie ? ` (${fgXmlEscape(runDie)})` : ''}; <strong>Parry:</strong> ${fgXmlEscape(parry)}; <strong>Toughness:</strong> ${fgXmlEscape(toughness)}${armor ? ` (${fgXmlEscape(armor)})` : ''}</p>`);
     }
@@ -1490,14 +1527,12 @@
       },
     ];
 
-    if (weaponRows.length) {
-      blocks.push({
-        title: 'Weapons',
-        collapsible: true,
-        expanded: true,
-        html: fgBuildTable(['Weapon', 'Range', 'AP', 'Damage', 'ROF', 'Shots', 'Notes'], weaponRows),
-      });
-    }
+    blocks.push({
+      title: 'Weapons',
+      collapsible: true,
+      expanded: true,
+      html: fgBuildTable(['Weapon', 'Range', 'AP', 'Damage', 'ROF', 'Shots', 'Notes'], weaponRows.length ? weaponRows : [['', '', '', '', '', '', '']]),
+    });
 
     if (armorItems.length) {
       blocks.push({
@@ -1550,6 +1585,12 @@
         html: `<ul>${powerItems.join('')}</ul>`,
       });
     }
+    blocks.push({
+      title: 'Advances',
+      collapsible: true,
+      expanded: true,
+      html: advancesContent === 'Nothing yet' ? '<p>Nothing yet</p>' : `<p>${fgXmlEscape(advancesContent).replace(/\n/g, '<br>')}</p>`,
+    });
 
     const itemHtmlToMarkdown = (html) => {
       const wrapper = document.createElement('div');
@@ -1609,24 +1650,33 @@
 
 
     const lines = [`# ${name}`, ''];
+    const metadataHardBreak = ` ${String.fromCharCode(92)}\n`;
+    lines.push([
+      `**Profession:** ${fgMarkdownEscape(profession)}`,
+      `**Ancestry:** ${ancestry ? fgReferenceMarkdown('ancestries', ancestry, ['ancestries', 'other']) : ''}`,
+      `**Rank:** ${fgMarkdownEscape(rank)}`,
+    ].join(metadataHardBreak), '');
     if (attrs.length) lines.push(`**Attributes:** ${attrs.join(', ')}`, '');
-    const numericPowerPointsMax = hasPowerPointsMax && /^-?\d+(?:\.\d+)?$/.test(String(powerPointsMax).trim())
-      ? Number(powerPointsMax)
-      : null;
-    if (hasPowerPoints && numericPowerPointsMax !== null && numericPowerPointsMax > 0) {
-      const counterKey = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'character'}-power-points`;
-      lines.push(`**Power Points:** {{counter:${counterKey}|${powerPoints}|${powerPointsMax}|true}}`, '');
-    }
     if (skills.length) lines.push(`**Skills:** ${skills.join(', ')}`, '');
-    if (ancestry) lines.push(`**Ancestry:** ${fgReferenceMarkdown('ancestries', ancestry, ['ancestries', 'other'])}`, '');
     if (pace || parry || toughness) lines.push(`**Pace:** ${pace || ''}${runDie ? ` (${runDie})` : ''}; **Parry:** ${parry || ''}; **Toughness:** ${toughness || ''}${armor ? ` (${armor})` : ''}`, '');
     if (hindrances.length) {
       const hindranceRefs = hindrances.map((name) => fgReferenceMarkdown('hindrances', name, ['hindrances', 'other']));
       lines.push(`**Hindrances:** ${hindranceRefs.join(', ')}`, '');
     }
 
-    if (weaponRows.length) {
+    lines.push(
+      '|  |  |',
+      '| --- | --- |',
+      `| 🔥 **Power Points:** {{counter:${characterSlug}-power-points|${powerPointsCurrent}|${powerPointsMaximum}|true}} | 🪙 **Bennies** {{counter:${characterSlug}-bennies|${benniesCurrent}|3|false}} |`,
+      `| 🩸 **Wounds** {{counter:${characterSlug}-wounds|${woundsCurrent}|4|true}} | 🪫 **Fatigue** {{counter:${characterSlug}-fatigue|${fatigueCurrent}|4|true}} |`,
+      '',
+      '- [ ] **Shaken**',
+      '',
+    );
+
+    {
       lines.push('### Weapons', '', '| Weapon | Range | AP | Damage | ROF | Shots | Notes |', '| --- | --- | --- | --- | --- | --- | --- |');
+      if (!weaponRows.length) lines.push('|  |  |  |  |  |  |  |');
       weaponRows.forEach((row, rowIndex) => {
         const item = fgList(character, 'weaponlist').filter((candidate) => fgCleanName(fgChildText(candidate, 'name')) !== 'Unarmed')[rowIndex];
         const weaponName = fgCleanName(fgChildText(item, 'name'));
@@ -1684,6 +1734,7 @@
       });
       lines.push('');
     }
+    lines.push('### Advances', '', advancesContent, '');
     const markdown = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
     const sections = [{

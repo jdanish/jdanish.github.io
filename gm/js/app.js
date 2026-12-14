@@ -189,7 +189,7 @@
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'fast-map-scenes-20261213');
+      moduleUrl.searchParams.set('v', 'connected-folder-save-20261214');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {

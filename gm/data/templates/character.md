@@ -2,11 +2,9 @@
 
 <!-- Optional initiative portrait: set the front-matter portrait field to an image path such as images/portrait.png. -->
 
-**Profession**:
-
-**Ancestry**:
-
-**Rank**: Novice
+**Profession:** \
+**Ancestry:** \
+**Rank:** Novice
 
 **Attributes:** Agility d4, Smarts d4, Spirit d4, Strength d4, Vigor d4
 
@@ -16,10 +14,10 @@
 
 **Hindrances:**
 
-|  |   |
+|  |  |
 | -------- | -------- |
 | 🔥 **Power Points:** {{counter:{{SLUG}}-power-points|0|0|true}} | 🪙 **Bennies** {{counter:{{SLUG}}-bennies|3|3|false}} |
-| 🩸 **Wounds** {{counter:{{SLUG}}-wounds|0|4|true}} | 🪫 **Fatigue** {{counter:{{SLUG}}-fatigue|0|3|true}} |
+| 🩸 **Wounds** {{counter:{{SLUG}}-wounds|0|4|true}} | 🪫 **Fatigue** {{counter:{{SLUG}}-fatigue|0|4|true}} |
 
 - [ ] **Shaken**
 
@@ -47,4 +45,4 @@
 
 ### Advances
 
-- 
+Nothing yet

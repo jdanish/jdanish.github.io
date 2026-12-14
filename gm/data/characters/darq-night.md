@@ -33,13 +33,13 @@ portrait: images/darqnight.png
 
 | Weapon | Range | AP | Damage | ROF | Shots | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-|     | 15/30/60 | 2 | 2d6 | 4 | 100 | |
+|  [[swade/75?highlight=SMG|Laser SMG]]  | 15/30/60 | 2 | 2d6 | 4 | 100 | |
 
 ### Armor
 
 ### Gear
 
-- **CREDITS**: 1500
+- **CREDITS**: 1000
 - [[starbreaker_star_marines/41?highlight=Explosive%20Brick|Explosive Brick]] ×3
 - [[starbreaker_star_marines/41?highlight=Explosives%20Kit|Explosives Kit]]
 - Tool Kit
@@ -82,5 +82,6 @@ portrait: images/darqnight.png
   - **Duration:** 5
   - **Description:** See detail at great distance; halves Range penalties with a raise.
 	
-	### Advances
+### Advances 
+	
 	Not yet
