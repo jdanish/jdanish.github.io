@@ -6004,6 +6004,7 @@ html[data-theme="light"] .gm-workspace-tab.active {
   cursor: pointer;
 }
 .gm-current-document-sticky-action:disabled { opacity: .45; cursor: not-allowed; }
+.gm-current-document-sticky .gm-workspace-tab-edit { width: 32px; height: 32px; min-height: 32px; flex: 0 0 32px; padding: 0; }
 .gm-current-document-sticky-close { min-width: 32px; padding-inline: 7px; font-size: 19px; line-height: 1; }
 @media (max-width: 760px) and (orientation: portrait) {
   .app.mobile-entity-document-open .gm-current-document-sticky { top: 58px; padding: 6px; }

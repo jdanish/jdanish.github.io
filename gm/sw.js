@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261214-sticky-current-document';
+const CACHE_NAME = 'gm-reference-shell-v20261214-markdown-editor-layout';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

@@ -2934,6 +2934,9 @@
     fallbackTextarea: null,
     dirty: false,
     unbindKeydown: null,
+    editorLayoutObserver: null,
+    editorLayoutResizeHandler: null,
+    editorLayoutFrame: 0,
   };
 
   function showLibraryWarning(messages) {
@@ -2989,8 +2992,18 @@
       sidebarMarkdownEditorState.editorPreviewObserver?.disconnect?.();
     } catch {}
     try { sidebarMarkdownEditorState.savedPreviewObserver?.disconnect?.(); } catch {}
+    try { sidebarMarkdownEditorState.editorLayoutObserver?.disconnect?.(); } catch {}
+    if (sidebarMarkdownEditorState.editorLayoutResizeHandler) {
+      window.removeEventListener('resize', sidebarMarkdownEditorState.editorLayoutResizeHandler);
+    }
+    if (sidebarMarkdownEditorState.editorLayoutFrame) {
+      window.cancelAnimationFrame(sidebarMarkdownEditorState.editorLayoutFrame);
+    }
     sidebarMarkdownEditorState.savedPreviewObserver = null;
     sidebarMarkdownEditorState.editorPreviewObserver = null;
+    sidebarMarkdownEditorState.editorLayoutObserver = null;
+    sidebarMarkdownEditorState.editorLayoutResizeHandler = null;
+    sidebarMarkdownEditorState.editorLayoutFrame = 0;
     sidebarMarkdownEditorState.kind = null;
     sidebarMarkdownEditorState.documentPath = '';
     sidebarMarkdownEditorState.editor = null;
@@ -2998,8 +3011,60 @@
     sidebarMarkdownEditorState.dirty = false;
   }
 
+  function captureCurrentDocumentEditorPosition(markdown) {
+    const sourceLines = String(markdown || '').split('\n');
+    const normalize = (value) => String(value || '').toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    const activePane = dom.sidebarCurrentPanelBodyEl?.querySelector('.current-subtab-panel:not([hidden])');
+    let root = null;
+    for (let node = activePane; node && node !== document.body; node = node.parentElement) {
+      const overflowY = getComputedStyle(node).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+        root = node;
+        break;
+      }
+    }
+    root ||= document.querySelector('.app.mobile-entity-document-open')
+      ? dom.sidebarCurrentPanelBodyEl
+      : dom.sidebarPanelsEl;
+    if (!root) return { line: 0, progress: 0 };
+    const maxScroll = Math.max(0, root.scrollHeight - root.clientHeight);
+    const progress = maxScroll ? Math.max(0, Math.min(1, root.scrollTop / maxScroll)) : 0;
+    const approximateLine = Math.round((sourceLines.length - 1) * progress);
+    if (!activePane) return { line: approximateLine, progress };
+
+    const rootRect = root.getBoundingClientRect();
+    const visibleElements = Array.from(activePane.querySelectorAll('h1, h2, h3, h4, p, li, summary, td, th'))
+      .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ element, rect }) => rect.bottom > rootRect.top + 8 && rect.top < rootRect.bottom && normalize(element.textContent).length >= 10)
+      .sort((a, b) => Math.abs(a.rect.top - rootRect.top) - Math.abs(b.rect.top - rootRect.top));
+    const anchor = visibleElements[0] ? normalize(visibleElements[0].element.textContent) : '';
+    if (!anchor) return { line: approximateLine, progress };
+
+    const normalizedLines = sourceLines.map(normalize);
+    const normalizedSource = normalizedLines.join('\n');
+    const snippets = [anchor, anchor.slice(0, 72), anchor.slice(0, 48), anchor.slice(0, 30), anchor.slice(0, 18)]
+      .filter((snippet, index, all) => snippet.length >= 10 && all.indexOf(snippet) === index);
+    let bestLine = null;
+    let bestDistance = Infinity;
+    for (const snippet of snippets) {
+      let offset = 0;
+      while ((offset = normalizedSource.indexOf(snippet, offset)) >= 0) {
+        const line = normalizedSource.slice(0, offset).split('\n').length - 1;
+        const distance = Math.abs(line - approximateLine);
+        if (distance < bestDistance) { bestLine = line; bestDistance = distance; }
+        offset += snippet.length;
+      }
+      if (bestLine !== null) break;
+    }
+    return { line: bestLine === null ? approximateLine : bestLine, progress };
+  }
+
   function openSidebarMarkdownEditor(kind) {
     const activeDoc = kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.() || null) : null;
+    const editorOpenPosition = kind === 'current' ? captureCurrentDocumentEditorPosition(String(activeDoc?.markdown || '')) : null;
     if (window.GM.data?.getStatus?.().readOnly) {
       window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit.');
       return;
@@ -3451,6 +3516,47 @@
         ta.style.display = 'block';
         ta.addEventListener('input', () => setDirty(true));
         bindKeydown();
+      }
+
+      const cm = sidebarMarkdownEditorState.editor?.codemirror || sidebarMarkdownEditorState.editor;
+      if (cm?.refresh) {
+        const restorePosition = () => {
+          const line = Math.max(0, Math.min(Math.max(0, cm.lineCount?.() - 1 || 0), Number(editorOpenPosition?.line) || 0));
+          const position = { line, ch: 0 };
+          cm.setCursor?.(position);
+          cm.scrollIntoView?.(position, 80);
+          cm.focus?.();
+        };
+        const scheduleLayoutRefresh = (restore = false) => {
+          if (sidebarMarkdownEditorState.editorLayoutFrame) {
+            window.cancelAnimationFrame(sidebarMarkdownEditorState.editorLayoutFrame);
+          }
+          sidebarMarkdownEditorState.editorLayoutFrame = window.requestAnimationFrame(() => {
+            sidebarMarkdownEditorState.editorLayoutFrame = 0;
+            try { cm.refresh(); } catch {}
+            if (restore) restorePosition();
+          });
+        };
+        const resizeHandler = () => scheduleLayoutRefresh(false);
+        sidebarMarkdownEditorState.editorLayoutResizeHandler = resizeHandler;
+        window.addEventListener('resize', resizeHandler, { passive: true });
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(resizeHandler);
+          observer.observe(frame);
+          const popupPanel = wrap.closest('.gm-popup');
+          if (popupPanel) observer.observe(popupPanel);
+          sidebarMarkdownEditorState.editorLayoutObserver = observer;
+        }
+        scheduleLayoutRefresh(true);
+      } else if (sidebarMarkdownEditorState.fallbackTextarea && editorOpenPosition) {
+        const textarea = sidebarMarkdownEditorState.fallbackTextarea;
+        const lines = String(initialMarkdown || '').split('\n');
+        const line = Math.max(0, Math.min(lines.length - 1, Number(editorOpenPosition.line) || 0));
+        const offset = lines.slice(0, line).reduce((total, value) => total + value.length + 1, 0);
+        textarea.setSelectionRange(offset, offset);
+        const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 20;
+        textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 3);
+        textarea.focus();
       }
       setDirty(false);
     };
