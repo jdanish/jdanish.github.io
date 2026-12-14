@@ -672,6 +672,7 @@
 
   const dirtyWorkspaceDocumentPaths = new Set();
   let currentDocumentStickyCleanup = null;
+  let lastCurrentDocumentScroll = null;
 
   function bindCurrentDocumentStickyHeader(documentTabs, stickyHeader, panelBody) {
     currentDocumentStickyCleanup?.();
@@ -3018,22 +3019,42 @@
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
     const activePane = dom.sidebarCurrentPanelBodyEl?.querySelector('.current-subtab-panel:not([hidden])');
-    let root = null;
-    for (let node = activePane; node && node !== document.body; node = node.parentElement) {
+    const app = document.querySelector('.app');
+    // There are two intentional reader scroll roots: the panel list on desktop,
+    // and the current document panel on mobile. Prefer these explicit roots
+    // over whichever ancestor happens to report scrollable at the moment.
+    const mobileReader = app?.classList.contains('mobile-entity-document-open');
+    const knownRoot = mobileReader ? dom.sidebarCurrentPanelBodyEl : dom.sidebarPanelsEl;
+    const scrollCandidates = [knownRoot].filter((node) => node && node.scrollHeight > node.clientHeight + 1);
+    for (let node = activePane?.parentElement; node && node !== document.body; node = node.parentElement) {
       const overflowY = getComputedStyle(node).overflowY;
-      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
-        root = node;
-        break;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1 && !scrollCandidates.includes(node)) {
+        scrollCandidates.push(node);
       }
     }
+    const activePath = String(window.GM.sidebarData?.getActiveDocument?.()?.path || '');
+    const rememberedRoot = lastCurrentDocumentScroll?.path === activePath ? lastCurrentDocumentScroll.root : null;
+    let root = knownRoot && scrollCandidates.includes(knownRoot) ? knownRoot : null;
+    root ||= rememberedRoot?.isConnected && (!activePane || rememberedRoot.contains(activePane))
+      ? rememberedRoot
+      : null;
+    const actuallyScrolled = scrollCandidates.filter((node) => node.scrollTop > 0)
+      .sort((a, b) => b.scrollTop - a.scrollTop);
+    root ||= actuallyScrolled[0] || scrollCandidates[0] || null;
     root ||= document.querySelector('.app.mobile-entity-document-open')
       ? dom.sidebarCurrentPanelBodyEl
       : dom.sidebarPanelsEl;
-    if (!root) return { line: 0, progress: 0 };
+    if (!root) return { line: 0, progress: 0, anchored: false };
     const maxScroll = Math.max(0, root.scrollHeight - root.clientHeight);
     const progress = maxScroll ? Math.max(0, Math.min(1, root.scrollTop / maxScroll)) : 0;
     const approximateLine = Math.round((sourceLines.length - 1) * progress);
-    if (!activePane) return { line: approximateLine, progress };
+    // Preserve the exact end-of-document state. Text matching can find a
+    // repeated heading or summary above the final paragraphs and otherwise
+    // pull the editor away from the bottom.
+    if (progress >= 0.98) {
+      return { line: Math.max(0, sourceLines.length - 1), progress, anchored: false };
+    }
+    if (!activePane) return { line: approximateLine, progress, anchored: false };
 
     const rootRect = root.getBoundingClientRect();
     const visibleElements = Array.from(activePane.querySelectorAll('h1, h2, h3, h4, p, li, summary, td, th'))
@@ -3041,10 +3062,10 @@
       .filter(({ element, rect }) => rect.bottom > rootRect.top + 8 && rect.top < rootRect.bottom && normalize(element.textContent).length >= 10)
       .sort((a, b) => Math.abs(a.rect.top - rootRect.top) - Math.abs(b.rect.top - rootRect.top));
     const anchor = visibleElements[0] ? normalize(visibleElements[0].element.textContent) : '';
-    if (!anchor) return { line: approximateLine, progress };
+    if (!anchor) return { line: approximateLine, progress, anchored: false };
 
     const normalizedLines = sourceLines.map(normalize);
-    const normalizedSource = normalizedLines.join('\n');
+    const normalizedSource = normalizedLines.join(' ');
     const snippets = [anchor, anchor.slice(0, 72), anchor.slice(0, 48), anchor.slice(0, 30), anchor.slice(0, 18)]
       .filter((snippet, index, all) => snippet.length >= 10 && all.indexOf(snippet) === index);
     let bestLine = null;
@@ -3052,14 +3073,37 @@
     for (const snippet of snippets) {
       let offset = 0;
       while ((offset = normalizedSource.indexOf(snippet, offset)) >= 0) {
-        const line = normalizedSource.slice(0, offset).split('\n').length - 1;
-        const distance = Math.abs(line - approximateLine);
-        if (distance < bestDistance) { bestLine = line; bestDistance = distance; }
+        // Translate the normalized match back to the source line. Counting
+        // normalized words is unreliable for Markdown tables and wrapped text,
+        // so locate the corresponding normalized line prefix instead.
+        let sourceLine = 0;
+        let sourceOffset = 0;
+        for (const sourceLineText of normalizedLines) {
+          const nextOffset = sourceOffset + sourceLineText.length;
+          if (nextOffset >= offset) break;
+          sourceLine += 1;
+          sourceOffset = nextOffset + 1;
+        }
+        const distance = Math.abs(sourceLine - approximateLine);
+        if (distance < bestDistance) { bestLine = sourceLine; bestDistance = distance; }
         offset += snippet.length;
       }
       if (bestLine !== null) break;
     }
-    return { line: bestLine === null ? approximateLine : bestLine, progress };
+    return { line: bestLine === null ? approximateLine : bestLine, progress, anchored: bestLine !== null };
+  }
+
+  function rememberCurrentDocumentScroll(event) {
+    const pane = dom.sidebarCurrentPanelBodyEl?.querySelector('.current-subtab-panel:not([hidden])');
+    if (!pane) return;
+    let root = event.target === document ? document.scrollingElement : event.target;
+    if (root === window) root = document.scrollingElement;
+    if (!root || typeof root.contains !== 'function' || !root.contains(pane)) return;
+    if (root.scrollHeight <= root.clientHeight + 1) return;
+    lastCurrentDocumentScroll = {
+      root,
+      path: String(window.GM.sidebarData?.getActiveDocument?.()?.path || ''),
+    };
   }
 
   function openSidebarMarkdownEditor(kind) {
@@ -3520,21 +3564,57 @@
 
       const cm = sidebarMarkdownEditorState.editor?.codemirror || sidebarMarkdownEditorState.editor;
       if (cm?.refresh) {
+        let initialPositionRestorePending = false;
         const restorePosition = () => {
           const line = Math.max(0, Math.min(Math.max(0, cm.lineCount?.() - 1 || 0), Number(editorOpenPosition?.line) || 0));
           const position = { line, ch: 0 };
           cm.setCursor?.(position);
-          cm.scrollIntoView?.(position, 80);
           cm.focus?.();
+          cm.scrollIntoView?.(position, 80);
+          const scrollInfo = cm.getScrollInfo?.();
+          const scroller = cm.getScrollerElement?.() || cm.getWrapperElement?.()?.querySelector?.('.CodeMirror-scroll');
+          if ((scrollInfo || scroller) && typeof cm.scrollTo === 'function') {
+            const maxScroll = Math.max(
+              0,
+              Number(scroller?.scrollHeight || 0) - Number(scroller?.clientHeight || 0),
+              Number(scrollInfo?.height || 0) - Number(scrollInfo?.clientHeight || 0),
+            );
+            const lineTop = editorOpenPosition?.anchored && typeof cm.heightAtLine === 'function'
+              ? cm.heightAtLine(line, 'local')
+              : maxScroll * (Number(editorOpenPosition?.progress) || 0);
+            const targetScrollTop = editorOpenPosition?.progress >= 0.98
+              ? maxScroll
+              : Math.max(0, Math.min(maxScroll, lineTop - 48));
+            cm.scrollTo(0, targetScrollTop);
+            if (scroller) scroller.scrollTop = targetScrollTop;
+          }
         };
         const scheduleLayoutRefresh = (restore = false) => {
+          if (restore) initialPositionRestorePending = true;
           if (sidebarMarkdownEditorState.editorLayoutFrame) {
             window.cancelAnimationFrame(sidebarMarkdownEditorState.editorLayoutFrame);
           }
           sidebarMarkdownEditorState.editorLayoutFrame = window.requestAnimationFrame(() => {
             sidebarMarkdownEditorState.editorLayoutFrame = 0;
             try { cm.refresh(); } catch {}
-            if (restore) restorePosition();
+          if (initialPositionRestorePending) {
+            initialPositionRestorePending = false;
+            restorePosition();
+            // The popup and CodeMirror can each finish sizing on a later frame
+            // (notably on mobile). Reapply once after that layout settles.
+            window.requestAnimationFrame(() => {
+              const currentCm = sidebarMarkdownEditorState.editor?.codemirror || sidebarMarkdownEditorState.editor;
+              if (currentCm !== cm) return;
+              try { cm.refresh(); } catch {}
+              restorePosition();
+            });
+            window.setTimeout(() => {
+              const currentCm = sidebarMarkdownEditorState.editor?.codemirror || sidebarMarkdownEditorState.editor;
+              if (currentCm !== cm) return;
+              try { cm.refresh(); } catch {}
+              restorePosition();
+            }, 80);
+          }
           });
         };
         const resizeHandler = () => scheduleLayoutRefresh(false);
@@ -3555,7 +3635,9 @@
         const offset = lines.slice(0, line).reduce((total, value) => total + value.length + 1, 0);
         textarea.setSelectionRange(offset, offset);
         const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight) || 20;
-        textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 3);
+        textarea.scrollTop = editorOpenPosition.anchored
+          ? Math.max(0, line * lineHeight - textarea.clientHeight / 3)
+          : Math.max(0, (textarea.scrollHeight - textarea.clientHeight) * (Number(editorOpenPosition.progress) || 0));
         textarea.focus();
       }
       setDirty(false);
@@ -5421,6 +5503,7 @@
       bookVisibilityButtonEl: document.getElementById('bookVisibilityButton'),
     };
 
+    document.addEventListener('scroll', rememberCurrentDocumentScroll, true);
     updateReadOnlyInterface();
     window.addEventListener('gm-data-connection-changed', updateReadOnlyInterface);
     if (!mapConnectionRelayBound) {
