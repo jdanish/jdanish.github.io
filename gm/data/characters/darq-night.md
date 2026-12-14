@@ -10,8 +10,8 @@ portrait: images/darqnight.png
 
 ![darqnight](images/darqnight.png){width=240}
 
-**Profession**: [[starbreaker_star_marines/25?highlight=COMBAT+ENGINEER|COMBAT ENGINEER]]
-**Ancestry:** [[starbreaker_core/44?highlight=Nahkyra|Nahkyra]]
+**Profession**: [[starbreaker_star_marines/25?highlight=COMBAT+ENGINEER|COMBAT ENGINEER]] \
+**Ancestry:** [[starbreaker_core/44?highlight=Nahkyra|Nahkyra]] \
 **Rank**: Novice
 
 **Attributes:** Agility d6, Smarts d8, Spirit d6, Strength d6, Vigor d4
