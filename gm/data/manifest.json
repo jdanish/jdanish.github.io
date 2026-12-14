@@ -3,9 +3,11 @@
   "files": [
     ".DS_Store",
     "characters/.DS_Store",
+    "characters/darq-night.md",
     "characters/retired/Jean-Grayson.md",
     "config.js",
     "external-links.json",
+    "images/darqnight.png",
     "images/dragon.png",
     "images/dungeon-background.webp",
     "images/psycommando.jpeg",
