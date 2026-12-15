@@ -6010,3 +6010,17 @@ html[data-theme="light"] .gm-workspace-tab.active {
   .app.mobile-entity-document-open .gm-current-document-sticky { top: 58px; padding: 6px; }
   .gm-current-document-sticky-action { min-height: 38px; padding-inline: 8px; }
 }
+
+/* Match the floating current-document header to its selected workspace tab. */
+html:not([data-theme="light"]) .gm-current-document-sticky {
+  background: #273645;
+  border-color: rgba(124, 196, 255, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.08), 0 4px 14px rgba(0, 0, 0, .2);
+}
+
+html[data-theme="light"] .gm-current-document-sticky {
+  background: #eaf2ff;
+  border-color: #a8c7f0;
+  color: #0f172a;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.16), 0 4px 14px rgba(15, 23, 42, .12);
+}

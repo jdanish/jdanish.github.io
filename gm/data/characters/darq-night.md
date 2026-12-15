@@ -18,7 +18,7 @@ portrait: images/darqnight.png
 
 **Skills:** Academics d4, Athletics d4, Common Knowledge d4, Electronics d8, Fighting d6, Focus d6, Hacking d8, Language (Arusan Basic) d8, Language (Human) d8, Language (Nahkyra) d8, Language (Septrid) d6, Language (Thovin) d4, Notice d6, Persuasion d4, Repair d6, Shooting d6, Stealth d6
 
-**Pace:** 5 (d4); **Parry:** 6; **Toughness:** 3 (0)
+**Pace:** 5 (d4); **Parry:** 6; **Toughness:** 5 (2)
 
 **Hindrances:** [[swade/24?highlight=Obligation|Obligation (major)]], [[starbreaker_core/78?highlight=Smart%20Mouth%20(Minor%20or%20Major)|Smart Mouth (minor)]], [[starbreaker_core/77?highlight=Sticky%20Fingers%20(Minor%20or%20Major)|Sticky Fingers (minor)]], [[swade/22?highlight=Delusional|Delusional (minor)]], [[sfc/23?highlight=TROUBLE%20MAGNET|Trouble Magnet (minor)]]
 
@@ -37,10 +37,11 @@ portrait: images/darqnight.png
 | [[swade/71?highlight=Survival+Knife|Survival Knife]]| melee |  Str+d4  |  |  |  | Basic tools in handle add +1 to Survival rolls |
 
 ### Armor
+- [[starbreaker_core/86?highlight=Arachnosynth+Bodysuit+%28torso%2C+arms%2C+legs%29|Arachnosynth Bodysuit (torso, arms, legs)]]: Armor + 2.
 
 ### Gear
 
-- **CREDITS**: 950
+- **CREDITS**: 450
 - [[starbreaker_star_marines/41?highlight=Explosive%20Brick|Explosive Brick]] ×3
 - [[starbreaker_star_marines/41?highlight=Explosives%20Kit|Explosives Kit]]
 - Tool Kit
