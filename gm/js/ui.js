@@ -1774,12 +1774,10 @@
     }
 
     lines.push(
-      '|  |  |',
-      '| --- | --- |',
-      `| 🔥 **Power Points:** {{counter:${characterSlug}-power-points|${powerPointsCurrent}|${powerPointsMaximum}|true}} | 🪙 **Bennies** {{counter:${characterSlug}-bennies|${benniesCurrent}|3|false}} |`,
-      `| 🩸 **Wounds** {{counter:${characterSlug}-wounds|${woundsCurrent}|4|true}} | 🪫 **Fatigue** {{counter:${characterSlug}-fatigue|${fatigueCurrent}|4|true}} |`,
-      '',
-      '- [ ] **Shaken**',
+      '|  |  |  |',
+      '| --- | --- | --- |',
+      `| 🔥 **Power Points:** {{counter:${characterSlug}-power-points|${powerPointsCurrent}|${powerPointsMaximum}|true}} | 🪙 **Bennies** {{counter:${characterSlug}-bennies|${benniesCurrent}|3|false}} |  |`,
+      `| 🩸 **Wounds** {{counter:${characterSlug}-wounds|${woundsCurrent}|4|true}} | 🪫 **Fatigue** {{counter:${characterSlug}-fatigue|${fatigueCurrent}|4|true}} | **Shaken** [ ] |`,
       '',
     );
 

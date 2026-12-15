@@ -295,6 +295,37 @@ window.SIDEBAR_SECTIONS = [];
       .replace(/'/g, '&#39;');
   }
 
+  function prepareInlineTaskCheckboxes(text) {
+    const source = String(text || '');
+    const tokens = [];
+    const pattern = /\[([ xX])\]/g;
+    let value = '';
+    let cursor = 0;
+    let match;
+    while ((match = pattern.exec(source))) {
+      value += escapeHtml(source.slice(cursor, match.index));
+      const token = `GM_TASK_CHECKBOX_${tokens.length}_TOKEN`;
+      const taskText = source.replace(/\[([ xX])\]/g, ' ').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+      const checked = /x/i.test(match[1]);
+      tokens.push({
+        token,
+        html: `<input type="checkbox" class="sidebar-task-checkbox" data-task-text="${escapeHtml(taskText)}"${checked ? ' checked' : ''}>`,
+      });
+      value += token;
+      cursor = match.index + match[0].length;
+    }
+    value += escapeHtml(source.slice(cursor));
+    return { value, tokens };
+  }
+
+  function restoreInlineTaskCheckboxes(value, tokens) {
+    let html = value;
+    (tokens || []).forEach(({ token, html: checkbox }) => {
+      html = html.replace(token, checkbox);
+    });
+    return html;
+  }
+
   function trackerStorageKey(key) {
     return `gm_tracker_${String(key || '').trim().toLowerCase()}`;
   }
@@ -341,7 +372,8 @@ window.SIDEBAR_SECTIONS = [];
   }
 
   function renderInlineMarkdown(text) {
-    let value = escapeHtml(String(text || ''));
+    const taskCheckboxes = prepareInlineTaskCheckboxes(text);
+    let value = taskCheckboxes.value;
     value = value.replace(/\\\n/g, '\u0000GM_BR\u0000');
     value = value.replace(/\\$/g, '\u0000GM_BR\u0000');
     value = value.replace(/ {2,}\n/g, '\u0000GM_BR\u0000');
@@ -361,7 +393,7 @@ window.SIDEBAR_SECTIONS = [];
     });
     value = value.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     value = value.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    return value;
+    return restoreInlineTaskCheckboxes(value, taskCheckboxes.tokens);
   }
 
   function splitMarkdownTableRow(line) {
@@ -501,7 +533,8 @@ window.SIDEBAR_SECTIONS = [];
       .replace(/'/g, '&#39;');
 
     const renderInline = (text) => {
-      let value = escapeHtml(String(text || ''));
+      const taskCheckboxes = prepareInlineTaskCheckboxes(text);
+      let value = taskCheckboxes.value;
       value = value.replace(/\\\n/g, '\u0000GM_BR\u0000');
       value = value.replace(/\\$/g, '\u0000GM_BR\u0000');
       value = value.replace(/ {2,}\n/g, '\u0000GM_BR\u0000');
@@ -525,7 +558,7 @@ window.SIDEBAR_SECTIONS = [];
       });
       value = value.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
       value = value.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      return value;
+      return restoreInlineTaskCheckboxes(value, taskCheckboxes.tokens);
     };
 
     const flushParagraph = (buffer, target = output) => {
@@ -1153,6 +1186,57 @@ window.SIDEBAR_SECTIONS = [];
     window.GM.tools?.sendMessage?.({ type: 'gm-refresh-initiative-documents' });
   }
 
+  function normalizeMarkdownTaskLabel(value) {
+    return String(value || '').replace(/\[([ xX])\]/g, ' ').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  }
+
+  function findMarkdownTaskCheckbox(line, taskText) {
+    const source = String(line || '');
+    const target = normalizeMarkdownTaskLabel(taskText);
+    const statusTask = target.match(/^(shaken|wild\s+card)\b/);
+    const matchesTask = (candidateText) => {
+      const candidate = normalizeMarkdownTaskLabel(candidateText);
+      if (candidate === target) return true;
+      if (!statusTask) return false;
+      return statusTask[1] === 'shaken'
+        ? /^shaken\b/.test(candidate)
+        : /^wild\s+card\b/.test(candidate);
+    };
+
+    const listMatch = source.match(/^\s*([-*+])\s+\[([ xX])\]\s+([\s\S]+)$/);
+    if (listMatch && matchesTask(listMatch[3])) {
+      return listMatch.index + listMatch[0].indexOf('[');
+    }
+
+    if (!source.includes('|')) return -1;
+    for (const checkbox of source.matchAll(/\[([ xX])\]/g)) {
+      const leftPipe = source.lastIndexOf('|', checkbox.index);
+      const rightPipe = source.indexOf('|', checkbox.index + checkbox[0].length);
+      const cell = source.slice(leftPipe + 1, rightPipe < 0 ? source.length : rightPipe);
+      if (matchesTask(cell)) return checkbox.index;
+    }
+    return -1;
+  }
+
+  function captureCurrentReaderScroll() {
+    const mobileReader = document.querySelector('.app')?.classList.contains('mobile-entity-document-open');
+    const root = document.getElementById(mobileReader ? 'sidebarCurrentPanelBody' : 'sidebarPanels');
+    return root ? { root, top: root.scrollTop, left: root.scrollLeft } : null;
+  }
+
+  function restoreCurrentReaderScroll(position) {
+    if (!position?.root) return;
+    const restore = () => {
+      if (!position.root.isConnected) return;
+      position.root.scrollTop = position.top;
+      position.root.scrollLeft = position.left;
+    };
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(restore);
+    });
+  }
+
   function handleMarkdownTaskChange(input, event) {
     if (event && handledTaskCheckboxChanges.has(event)) return;
     if (event) handledTaskCheckboxChanges.add(event);
@@ -1161,27 +1245,22 @@ window.SIDEBAR_SECTIONS = [];
     if (processedTaskCheckboxValues.get(input) === checked) return;
     const taskText = input?.dataset?.taskText || '';
     if (!activeDocumentPath) return;
-    const normalizeTaskText = (value) => String(value || '').replace(/\r/g, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
     const statusTask = taskText.replace(/[*_`]/g, '').trim().match(/^(Shaken|Wild\s+Card)\b/i);
-    const normalizedTaskText = normalizeTaskText(taskText);
     const lines = String(currentMarkdown || '').replace(/\r\n?/g, '\n').split('\n');
+    let checkboxIndex = -1;
     const lineIndex = lines.findIndex((line) => {
-      const match = line.match(/^\s*([-*+])\s+\[([ xX])\]\s+([\s\S]+)$/);
-      if (!match) return false;
-      const candidate = normalizeTaskText(match[3]);
-      if (candidate === normalizedTaskText) return true;
-      if (!statusTask) return false;
-      return statusTask[1].toLocaleLowerCase() === 'shaken'
-        ? /^shaken\b/.test(candidate)
-        : /^wild\s+card\b/.test(candidate);
+      checkboxIndex = findMarkdownTaskCheckbox(line, taskText);
+      return checkboxIndex >= 0;
     });
     if (lineIndex < 0) {
       return;
     }
     processedTaskCheckboxValues.set(input, checked);
 
-    lines[lineIndex] = lines[lineIndex].replace(/^(\s*[-*+]\s+)\[([ xX])\]/, `$1[${checked ? 'x' : ' '}]`);
+    lines[lineIndex] = `${lines[lineIndex].slice(0, checkboxIndex)}[${checked ? 'x' : ' '}]${lines[lineIndex].slice(checkboxIndex + 3)}`;
+    const readerScroll = captureCurrentReaderScroll();
     importMarkdownFromText('current', lines.join('\n'), getWorkspaceSectionKind(activeDocumentMeta, activeDocumentPath));
+    restoreCurrentReaderScroll(readerScroll);
 
     const normalizedPath = normalizeWorkspaceDocumentPath(activeDocumentPath);
     if (statusTask && /^(?:characters|monsters)\//i.test(normalizedPath)) {
@@ -1247,16 +1326,14 @@ window.SIDEBAR_SECTIONS = [];
     if (raw == null) return false;
 
     const lines = String(raw).replace(/\r\n/g, '\n').split('\n');
-    const linePattern = /^\s*([-*+])\s+\[([ xX])\]\s+([\s\S]+)$/;
+    let checkboxIndex = -1;
     const taskIndex = lines.findIndex((line) => {
-      const match = line.match(linePattern);
-      if (!match) return false;
-      const label = match[3].replace(/[*_`]/g, '').trim().toLowerCase();
-      return task === 'wild card' ? /^wild\s+card\b/.test(label) : /^shaken\b/.test(label);
+      checkboxIndex = findMarkdownTaskCheckbox(line, task);
+      return checkboxIndex >= 0;
     });
     const check = checked ? 'x' : ' ';
     if (taskIndex >= 0) {
-      lines[taskIndex] = lines[taskIndex].replace(/^(\s*[-*+]\s+)\[([ xX])\]/, `$1[${check}]`);
+      lines[taskIndex] = `${lines[taskIndex].slice(0, checkboxIndex)}[${check}]${lines[taskIndex].slice(checkboxIndex + 3)}`;
     } else {
       if (task === 'shaken') return false;
       const taskLabel = '- [ ] **Wild Card** (unchecked = Extra)';
@@ -1268,7 +1345,9 @@ window.SIDEBAR_SECTIONS = [];
     }
     const updated = lines.join('\n').replace(/\n*$/, '\n');
     if (isActive) {
+      const readerScroll = captureCurrentReaderScroll();
       importMarkdownFromText('current', updated, getWorkspaceSectionKind(activeDocumentMeta, activeDocumentPath));
+      restoreCurrentReaderScroll(readerScroll);
       const saved = await saveActiveDocument();
       notifyInitiativeDocumentRefresh();
       if (!saved) return false;
