@@ -679,21 +679,33 @@
     const update = () => {
       if (!documentTabs?.isConnected || !stickyHeader?.isConnected) return;
       const app = document.querySelector('.app');
-      const scrollRoot = app?.classList.contains('mobile-entity-document-open') ? panelBody : dom.sidebarPanelsEl;
+      const mobileReader = app?.classList.contains('mobile-entity-document-open');
+      const scrollRoot = mobileReader ? panelBody : dom.sidebarPanelsEl;
       if (!scrollRoot) return;
       const tabsRect = documentTabs.getBoundingClientRect();
       const rootRect = scrollRoot.getBoundingClientRect();
-      stickyHeader.hidden = tabsRect.bottom > rootRect.top + 1;
+      const stickyVisible = tabsRect.bottom <= rootRect.top + 1;
+      stickyHeader.hidden = !stickyVisible;
+      const mobileClose = panelBody.querySelector('.mobile-document-close');
+      const stickyReturn = stickyHeader.querySelector('.gm-current-document-sticky-return');
+      mobileClose?.classList.toggle('is-sticky-replaced', mobileReader && stickyVisible);
+      if (stickyReturn) stickyReturn.hidden = !(mobileReader && stickyVisible);
     };
     const onScroll = () => window.requestAnimationFrame(update);
     const roots = new Set([dom.sidebarPanelsEl, panelBody].filter(Boolean));
     roots.forEach((root) => root.addEventListener('scroll', onScroll, { passive: true }));
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    const app = document.querySelector('.app');
+    const appObserver = app && typeof MutationObserver === 'function'
+      ? new MutationObserver(onScroll)
+      : null;
+    appObserver?.observe(app, { attributes: true, attributeFilter: ['class'] });
     currentDocumentStickyCleanup = () => {
       roots.forEach((root) => root.removeEventListener('scroll', onScroll));
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      appObserver?.disconnect();
       currentDocumentStickyCleanup = null;
     };
     update();
@@ -716,6 +728,17 @@
 
     const actions = document.createElement('div');
     actions.className = 'gm-current-document-sticky-actions';
+    const returnToReader = document.createElement('button');
+    returnToReader.type = 'button';
+    returnToReader.className = 'gm-current-document-sticky-action gm-current-document-sticky-return';
+    returnToReader.textContent = '↩';
+    returnToReader.title = 'Return to reading view';
+    returnToReader.setAttribute('aria-label', 'Return to reading view');
+    returnToReader.hidden = true;
+    returnToReader.addEventListener('click', (event) => {
+      event.preventDefault();
+      setMobileSidebarOpen(false);
+    });
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'gm-current-document-sticky-action gm-workspace-tab-edit';
@@ -752,7 +775,7 @@
       catch (error) { window.alert(`Could not close document: ${error?.message || error}`); }
     });
 
-    actions.append(edit, rename, close);
+    actions.append(returnToReader, edit, rename, close);
     header.append(identity, actions);
     return header;
   }
