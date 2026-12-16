@@ -23,6 +23,7 @@
     sidebarIndex: [],
     referenceTypeFilter: '',
     referenceBookFilter: '',
+    referenceEditStatusBound: false,
     resultOrder: (() => {
       try { return localStorage.getItem('gmSearchResultOrder') === 'relevance' ? 'relevance' : 'source'; }
       catch { return 'source'; }
@@ -48,6 +49,27 @@
 
   function getBookOrder(tab) {
     return getBookOrderMap().get(tab) ?? 9999;
+  }
+
+  function syncReferenceEditButton(button) {
+    if (!button) return;
+    const dataStatus = window.GM.data?.getStatus?.() || {};
+    const readOnly = Boolean(dataStatus.readOnly);
+    const editorAvailable = typeof window.GM.referenceIndex?.openEntryEditor === 'function';
+    button.disabled = readOnly || !editorAvailable;
+    button.title = readOnly
+      ? 'Index editing is disabled for read-only server data.'
+      : (editorAvailable ? `Edit ${button.dataset.referenceEntryLabel || 'reference entry'}` : 'Reference index editor is unavailable.');
+  }
+
+  function configureReferenceEditButton(button, entry) {
+    if (!button) return;
+    button.dataset.referenceEntryLabel = String(entry?.label || '');
+    syncReferenceEditButton(button);
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      window.GM.referenceIndex?.openEntryEditor?.(entry);
+    });
   }
 
   function getSearchIncludeHiddenBooks() {
@@ -770,7 +792,7 @@
             <div class="search-result-actions"><button type="button" class="btn" data-reference-action="edit">Edit</button></div>
           `;
           item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
-          item.querySelector('[data-reference-action="edit"]')?.addEventListener('click', () => window.GM.referenceIndex?.openEntryEditor?.(hit.entry));
+          configureReferenceEditButton(item.querySelector('[data-reference-action="edit"]'), hit.entry);
           body.appendChild(item);
           return;
         }
@@ -835,7 +857,7 @@
           </div>
         `;
         item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
-        item.querySelector('[data-reference-action="edit"]')?.addEventListener('click', () => window.GM.referenceIndex?.openEntryEditor?.(hit.entry));
+        configureReferenceEditButton(item.querySelector('[data-reference-action="edit"]'), hit.entry);
         item.querySelector('[data-reference-action="pdf"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
         body.appendChild(item);
       });
@@ -1069,6 +1091,13 @@
 
   function init() {
     buildSidebarIndex();
+    if (!searchState.referenceEditStatusBound) {
+      window.addEventListener('gm-data-connection-changed', () => {
+        document.querySelectorAll('.search-reference-result [data-reference-action="edit"]')
+          .forEach(syncReferenceEditButton);
+      });
+      searchState.referenceEditStatusBound = true;
+    }
   }
 
   window.GM.search = {

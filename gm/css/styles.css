@@ -499,6 +499,11 @@ details[open] > summary::before {
 .search-reference-result .search-result-main { flex: 1; text-align: left; border: 0; background: transparent; padding: 10px; }
 .search-reference-result .search-result-actions { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 0; }
 .search-reference-result .search-result-actions .btn { white-space: nowrap; }
+.search-reference-result .search-result-actions .btn:disabled {
+  opacity: .42;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
 .reference-index-row-main small { display: block; margin-top: 4px; font-size: 10px; color: var(--muted); font-weight: 400; }
 
 .search-empty { color: var(--muted); font-size: 12px; padding: 8px 2px; }
