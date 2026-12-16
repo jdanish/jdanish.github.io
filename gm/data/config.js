@@ -344,7 +344,7 @@ window.BOOKS = {
     order: 22,
     title: "Deadlands: Rascals, Varmints, and Relics",
     folder: "Deadlands",
-    file: "pdfs/Deadlands_Rascals_Varmints_Relics.pdf",
+    file: "pdfs/DLWW_Rascals_Varmints_Relics.pdf",
     pageOffset: -2,
     defaultPage: 3,
     defaultScale: 1.25,
