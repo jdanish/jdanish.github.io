@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261214-initiative-task-scroll-preserve-v13';
+const CACHE_NAME = 'gm-reference-shell-v20261214-mobile-workspace-icons-v14';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

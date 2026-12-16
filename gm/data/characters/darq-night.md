@@ -33,7 +33,7 @@ portrait: images/darqnight.png
 | Weapon | Range | AP | Damage | ROF | Shots | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 |  [[swade/75?highlight=SMG|Laser SMG]]  | 15/30/60 | 2 | 2d6 | 4 | 100 | |
-| [[swade/71?highlight=Survival+Knife|Survival Knife]]| melee |  Str+d4  |  |  |  | Basic tools in handle add +1 to Survival rolls |
+| [[swade/71?highlight=Survival+Knife|Survival Knife]]| melee |  | Str+d4   |  |  | Basic tools in handle add +1 to Survival rolls |
 
 ### Armor
 - [[starbreaker_core/86?highlight=Arachnosynth+Bodysuit+%28torso%2C+arms%2C+legs%29|Arachnosynth Bodysuit (torso, arms, legs)]]: Armor + 2.

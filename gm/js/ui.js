@@ -687,9 +687,7 @@
       const stickyVisible = tabsRect.bottom <= rootRect.top + 1;
       stickyHeader.hidden = !stickyVisible;
       const mobileClose = panelBody.querySelector('.mobile-document-close');
-      const stickyReturn = stickyHeader.querySelector('.gm-current-document-sticky-return');
       mobileClose?.classList.toggle('is-sticky-replaced', mobileReader && stickyVisible);
-      if (stickyReturn) stickyReturn.hidden = !(mobileReader && stickyVisible);
     };
     const onScroll = () => window.requestAnimationFrame(update);
     const roots = new Set([dom.sidebarPanelsEl, panelBody].filter(Boolean));
@@ -728,17 +726,6 @@
 
     const actions = document.createElement('div');
     actions.className = 'gm-current-document-sticky-actions';
-    const returnToReader = document.createElement('button');
-    returnToReader.type = 'button';
-    returnToReader.className = 'gm-current-document-sticky-action gm-current-document-sticky-return';
-    returnToReader.textContent = '↩';
-    returnToReader.title = 'Return to reading view';
-    returnToReader.setAttribute('aria-label', 'Return to reading view');
-    returnToReader.hidden = true;
-    returnToReader.addEventListener('click', (event) => {
-      event.preventDefault();
-      setMobileSidebarOpen(false);
-    });
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'gm-current-document-sticky-action gm-workspace-tab-edit';
@@ -775,7 +762,7 @@
       catch (error) { window.alert(`Could not close document: ${error?.message || error}`); }
     });
 
-    actions.append(returnToReader, edit, rename, close);
+    actions.append(edit, rename, close);
     header.append(identity, actions);
     return header;
   }
