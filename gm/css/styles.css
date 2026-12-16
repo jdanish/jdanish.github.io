@@ -6060,3 +6060,28 @@ html[data-theme="light"] .gm-current-document-sticky {
   }
   .workspace-header-actions { gap: 4px; padding-inline: 4px; }
 }
+
+@media (max-width: 760px) {
+  #sidebarTabs.sidebar-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+    box-sizing: border-box;
+  }
+  #sidebarTabs > .sidebar-tab-button:not(.sidebar-data-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  #sidebarTabs > .sidebar-tab-button.sidebar-data-button {
+    flex: 0 0 36px;
+    width: 36px;
+    min-width: 36px;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+  .sidebar-tools input[type="search"] { font-size: 16px; }
+}

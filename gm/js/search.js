@@ -834,7 +834,7 @@
             <button type="button" class="btn" data-reference-action="pdf">Open in Book</button>
           </div>
         `;
-        item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.openEntryEditor?.(hit.entry));
+        item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
         item.querySelector('[data-reference-action="edit"]')?.addEventListener('click', () => window.GM.referenceIndex?.openEntryEditor?.(hit.entry));
         item.querySelector('[data-reference-action="pdf"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
         body.appendChild(item);
