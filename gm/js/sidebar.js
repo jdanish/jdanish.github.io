@@ -139,6 +139,14 @@ window.SIDEBAR_SECTIONS = [];
       return `<a class="sidebar-session-link" href="#" data-session-id="${sessionId}" data-session-view="${view}"><span aria-hidden="true">${view === 'map' ? '🗺️' : '🃏'}</span>${safeLabel}</a>`;
     }
 
+    const mapMatch = String(target || '').trim().match(/^map:(.+)$/i);
+    if (mapMatch) {
+      const mapPath = mapMatch[1].trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/^data\//i, '');
+      if (/^maps\/[a-z0-9._/-]+\.json$/i.test(mapPath) && !mapPath.split('/').includes('..')) {
+        return `<a class="sidebar-map-link" href="#" data-map-path="${escapeHtml(mapPath)}"><span aria-hidden="true">🗺️</span>${escapeHtml(label || mapPath.split('/').pop().replace(/\.json$/i, ''))}</a>`;
+      }
+    }
+
     const normalizedTarget = normalizeWikiTarget(target);
     const safeLabel = renderLabel(label || target || raw);
     return `<a href="${String(normalizedTarget || target || '').replace(/"/g, '&quot;')}">${safeLabel}</a>`;
@@ -1307,6 +1315,15 @@ window.SIDEBAR_SECTIONS = [];
     }
   }, true);
   document.addEventListener('click', (event) => {
+    const mapLink = event.target?.closest?.('.sidebar-map-link[data-map-path]');
+    if (mapLink) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.GM.maps?.openSavedMap?.(mapLink.dataset.mapPath).catch?.((error) => {
+        window.GM.ui?.showToast?.(`Could not open map: ${error?.message || error}`);
+      });
+      return;
+    }
     const sessionLink = event.target?.closest?.('.sidebar-session-link[data-session-id]');
     if (sessionLink) {
       event.preventDefault();
@@ -1706,6 +1723,21 @@ window.SIDEBAR_SECTIONS = [];
     getDocumentDisplayName,
     loadActiveFromFolder,
     saveActiveDocument,
+    async addMapLinkToActiveNote(mapPath, label = '') {
+      const normalized = String(mapPath || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/^data\//i, '');
+      const isNote = activeDocumentMeta.type === 'note' || /^notes\//i.test(activeDocumentPath);
+      if (!isNote || !/^maps\/[a-z0-9._/-]+\.json$/i.test(normalized) || normalized.split('/').includes('..')) {
+        return { ok: false, message: 'Open a note and select a saved map first.' };
+      }
+      const safeLabel = String(label || normalized.split('/').pop().replace(/\.json$/i, '')).replace(/[|\[\]\r\n]/g, ' ').trim();
+      const link = `[[map:${normalized}|${safeLabel}]]`;
+      const markdown = String(currentMarkdown || '').trimEnd();
+      importMarkdownFromText('current', `${markdown}${markdown ? '\n\n' : ''}${link}\n`);
+      const connection = window.GM.data?.getStatus?.() || {};
+      if (connection.connected && !connection.readOnly) await saveActiveDocument();
+      await saveWorkspaceState();
+      return { ok: true, path: activeDocumentPath, browserOnly: Boolean(connection.readOnly || !connection.connected) };
+    },
     renameActiveDocument,
     moveDocumentPath,
     resolveSidebarImages,

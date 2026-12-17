@@ -190,7 +190,6 @@
       if (activeDocument?.path && /\.md$/i.test(activeDocument.path)
         && (activeDocument.type === 'note' || /^notes\//i.test(activeDocument.path))) {
         actions.append(makeButton('Add initiative link to current note', () => insertLink(session, 'initiative')));
-        actions.append(makeButton('Add map link to current note', () => insertLink(session, 'map')));
       }
       actions.append(makeButton('Delete', async () => {
         if (!window.confirm(`Delete saved session “${session.name}”?`)) return;
@@ -229,7 +228,6 @@
     localStorage.setItem('gm-map-control-tab-v1', snapshot.mapControlTab || 'map');
     await writeMapScene(snapshot.map || {});
     try { window.GM?.tools?.getWindow?.()?.postMessage({ type: 'gm-session-restore-tools', state: snapshot.tools }, '*'); } catch {}
-    try { window.GM?.map?.getWindow?.()?.postMessage({ type: 'gm-session-restore-map', scene: snapshot.map }, '*'); } catch {}
     window.location.reload();
   }
   window.GM = window.GM || {};

@@ -3170,6 +3170,15 @@
     linkNoteBtn.textContent = 'Link note';
     linkNoteBtn.title = 'Choose a note and insert a link that opens it';
 
+    const isNoteDocument = kind === 'current'
+      && (activeDoc?.type === 'note' || /^notes\//i.test(String(activeDoc?.path || '')));
+    const insertMapBtn = isNoteDocument ? document.createElement('button') : null;
+    if (insertMapBtn) {
+      insertMapBtn.type = 'button';
+      insertMapBtn.textContent = 'Insert map';
+      insertMapBtn.title = 'Choose a saved map and insert a link at the cursor';
+    }
+
     const importImageBtn = document.createElement('button');
     importImageBtn.type = 'button';
     importImageBtn.textContent = 'Insert image';
@@ -3185,6 +3194,7 @@
 
     actions.appendChild(saveBtn);
     actions.appendChild(linkNoteBtn);
+    if (insertMapBtn) actions.appendChild(insertMapBtn);
     actions.appendChild(importImageBtn);
     actions.appendChild(cancelBtn);
     actions.appendChild(imageFileInput);
@@ -3250,8 +3260,23 @@
     notePickerLabel.appendChild(notePickerSelect);
     notePicker.append(notePickerLabel, notePickerInsert);
 
+    const mapPicker = document.createElement('div');
+    mapPicker.className = 'sidebar-note-picker sidebar-map-picker';
+    mapPicker.hidden = true;
+    const mapPickerLabel = document.createElement('label');
+    mapPickerLabel.textContent = 'Choose a saved map';
+    const mapPickerSelect = document.createElement('select');
+    mapPickerSelect.setAttribute('aria-label', 'Choose a saved map to link');
+    const mapPickerInsert = document.createElement('button');
+    mapPickerInsert.type = 'button';
+    mapPickerInsert.className = 'primary';
+    mapPickerInsert.textContent = 'Insert link';
+    mapPickerLabel.appendChild(mapPickerSelect);
+    mapPicker.append(mapPickerLabel, mapPickerInsert);
+
     wrap.appendChild(actions);
     wrap.appendChild(notePicker);
+    if (insertMapBtn) wrap.appendChild(mapPicker);
     wrap.appendChild(hint);
     if (portraitInput) wrap.appendChild(portraitInput.parentElement);
     wrap.appendChild(frame);
@@ -3727,6 +3752,51 @@
       if (!path) return;
       const labelText = String(option.dataset.noteName || path).replace(/[\[\]\r\n]/g, ' ').replace(/\|/g, '—').trim();
       if (insertEditorText(`[[note:${path}|${labelText}]]`)) notePicker.hidden = true;
+    });
+    insertMapBtn?.addEventListener('click', async () => {
+      mapPicker.hidden = !mapPicker.hidden;
+      notePicker.hidden = true;
+      if (mapPicker.hidden) return;
+      mapPickerSelect.replaceChildren(new Option('Loading saved maps…', ''));
+      mapPickerInsert.disabled = true;
+      try {
+        const paths = (await window.GM.data.listFiles()).map((path) => String(path).replace(/^data\//i, ''))
+          .filter((path) => /^maps\/.+\.json$/i.test(path));
+        const maps = [];
+        for (const path of paths) {
+          try {
+            const raw = await window.GM.data.readFile(path);
+            if (raw === null) continue;
+            const saved = JSON.parse(raw);
+            if (saved?.format !== 'gm-map-scene' || !saved.scene) continue;
+            maps.push({ path, name: String(saved.name || path.split('/').pop().replace(/\.json$/i, '')) });
+          } catch { /* Ignore files that are not valid saved map scenes. */ }
+        }
+        maps.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+        mapPickerSelect.replaceChildren();
+        if (!maps.length) {
+          mapPickerSelect.appendChild(new Option('No saved maps found in maps/', ''));
+        } else {
+          mapPickerSelect.appendChild(new Option('Select a saved map…', ''));
+          maps.forEach((map) => {
+            const option = new Option(`${map.name} (${map.path})`, map.path);
+            option.dataset.mapName = map.name;
+            mapPickerSelect.appendChild(option);
+          });
+        }
+        mapPickerInsert.disabled = !maps.length;
+      } catch (error) {
+        mapPickerSelect.replaceChildren(new Option(`Could not load saved maps: ${error?.message || error}`, ''));
+        mapPickerInsert.disabled = true;
+      }
+    });
+    mapPickerInsert.addEventListener('click', () => {
+      const option = mapPickerSelect.selectedOptions?.[0];
+      const path = String(option?.value || '');
+      if (!/^maps\/.+\.json$/i.test(path)) return;
+      const mapName = String(option.dataset.mapName || path.split('/').pop().replace(/\.json$/i, ''))
+        .replace(/[\[\]|\r\n]/g, ' ').trim();
+      if (insertEditorText(`[[map:${path}|${mapName}]]`)) mapPicker.hidden = true;
     });
     importImageBtn.addEventListener('click', () => imageFileInput.click());
     imageFileInput.addEventListener('change', async () => {
@@ -5695,6 +5765,24 @@
   window.GM.map = {
     getWindow: () => isMapPopoutOpen() ? mapPopoutWindow : document.getElementById('mapFrame')?.contentWindow || null,
     isPopoutOpen: isMapPopoutOpen,
+    openSavedMap(path) {
+      const normalized = String(path || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/^data\//i, '');
+      if (!/^maps\/[a-z0-9._/-]+\.json$/i.test(normalized) || normalized.split('/').includes('..')) {
+        return Promise.reject(new Error('This map link is invalid.'));
+      }
+      try { localStorage.setItem('gm-map-pending-link-v1', normalized); }
+      catch { return Promise.reject(new Error('Could not prepare the linked map.')); }
+      setWorkspaceMode('map');
+      const target = window.GM.map.getWindow();
+      if (target?.GMMap?.openSavedScene) {
+        localStorage.removeItem('gm-map-pending-link-v1');
+        return Promise.resolve(target.GMMap.openSavedScene(normalized)).then((opened) => {
+          if (!opened) throw new Error('Connect the data folder that contains this saved map.');
+          return true;
+        });
+      }
+      return Promise.resolve(true);
+    },
   };
   window.GM.ui = {
     init,
