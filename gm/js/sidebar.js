@@ -1319,7 +1319,7 @@ window.SIDEBAR_SECTIONS = [];
     if (mapLink) {
       event.preventDefault();
       event.stopPropagation();
-      window.GM.maps?.openSavedMap?.(mapLink.dataset.mapPath).catch?.((error) => {
+      window.GM.map?.openSavedMap?.(mapLink.dataset.mapPath).catch?.((error) => {
         window.GM.ui?.showToast?.(`Could not open map: ${error?.message || error}`);
       });
       return;
@@ -1723,21 +1723,6 @@ window.SIDEBAR_SECTIONS = [];
     getDocumentDisplayName,
     loadActiveFromFolder,
     saveActiveDocument,
-    async addMapLinkToActiveNote(mapPath, label = '') {
-      const normalized = String(mapPath || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/^data\//i, '');
-      const isNote = activeDocumentMeta.type === 'note' || /^notes\//i.test(activeDocumentPath);
-      if (!isNote || !/^maps\/[a-z0-9._/-]+\.json$/i.test(normalized) || normalized.split('/').includes('..')) {
-        return { ok: false, message: 'Open a note and select a saved map first.' };
-      }
-      const safeLabel = String(label || normalized.split('/').pop().replace(/\.json$/i, '')).replace(/[|\[\]\r\n]/g, ' ').trim();
-      const link = `[[map:${normalized}|${safeLabel}]]`;
-      const markdown = String(currentMarkdown || '').trimEnd();
-      importMarkdownFromText('current', `${markdown}${markdown ? '\n\n' : ''}${link}\n`);
-      const connection = window.GM.data?.getStatus?.() || {};
-      if (connection.connected && !connection.readOnly) await saveActiveDocument();
-      await saveWorkspaceState();
-      return { ok: true, path: activeDocumentPath, browserOnly: Boolean(connection.readOnly || !connection.connected) };
-    },
     renameActiveDocument,
     moveDocumentPath,
     resolveSidebarImages,

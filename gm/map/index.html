@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-note-links-cachefix-20261217">
+  <link rel="stylesheet" href="map.css?v=map-image-preserve-20261217">
 </head>
 <body>
   <main class="map-app">
     <header class="map-toolbar">
       <div class="map-toolbar-heading">
-        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1></div>
+        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status" id="mapSaveStatus" role="status" aria-live="polite" title="Current map save status">Not saved</span></div>
         <button class="tool-button" id="returnToMain" type="button" hidden>↙ Return to main window</button>
       </div>
       <div class="map-subtabs" role="tablist" aria-label="Map controls">
@@ -96,7 +96,7 @@
           <button class="tool-button active" data-mode="fog-paint" type="button" aria-pressed="true" title="Paint opaque darkness over the map">◼ <span>Paint fog</span></button>
           <button class="tool-button" data-mode="fog-erase" type="button" aria-pressed="false" title="Erase painted fog to reveal the map">⌫ <span>Erase fog</span></button>
           <label class="map-width fog-brush-control"><span>Brush</span><input id="fogWidth" type="range" min="12" max="240" step="4" value="84" aria-label="Fog brush size"><output id="fogWidthValue">84 px</output></label>
-          <label class="map-width fog-brush-control"><span>Darkness</span><input id="fogOpacity" type="range" min="20" max="100" step="5" value="90" aria-label="Fog darkness"><output id="fogOpacityValue">90%</output></label>
+          <label class="map-width fog-brush-control"><span>Darkness</span><input id="fogOpacity" type="range" min="20" max="100" step="5" value="100" aria-label="Fog darkness"><output id="fogOpacityValue">100%</output></label>
           <button class="tool-button" id="clearFog" type="button" title="Remove all fog from this scene">Clear fog</button>
         </section>
       </div>
@@ -145,6 +145,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=hide-map-save-status-20261217"></script>
+  <script src="map.js?v=map-link-reload-cleared-20261217"></script>
 </body>
 </html>

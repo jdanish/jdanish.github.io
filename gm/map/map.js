@@ -11,7 +11,7 @@
     { icon: '🔥', name: 'Fire' }, { icon: '⚔️', name: 'Swords' }, { icon: '☠️', name: 'Hazard' },
   ];
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
-  const initial = { background: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
+  const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null;
@@ -22,6 +22,13 @@
   const loadedImages = new Map();
 
   function status(message) { $('mapStatus').textContent = message; }
+  function setMapSaveStatus(label, title = '') {
+    const indicator = $('mapSaveStatus');
+    if (!indicator) return;
+    indicator.textContent = label;
+    indicator.title = title || label;
+    indicator.dataset.state = label === 'Save failed' ? 'error' : label === 'Saving…' ? 'pending' : label === 'Not saved' ? 'empty' : 'saved';
+  }
   function hostGM() {
     try {
       const host = window.parent !== window ? window.parent : window.opener;
@@ -42,6 +49,7 @@
     });
   }
   async function loadScene() {
+    let hasStoredState = false;
     try {
       const databaseHandle = await database();
       const stored = await new Promise((resolve, reject) => {
@@ -49,9 +57,16 @@
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
-      if (stored && typeof stored === 'object') scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+      if (stored && typeof stored === 'object') {
+        hasStoredState = true;
+        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+      }
     } catch (error) {
-      try { const saved = JSON.parse(localStorage.getItem('gm-local-map-fallback-v1') || '{}'); scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons() }; } catch {}
+      try {
+        const saved = JSON.parse(localStorage.getItem('gm-local-map-fallback-v1') || '{}');
+        if (saved && Object.keys(saved).length) hasStoredState = true;
+        scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons() };
+      } catch {}
       status('Map storage is using a browser fallback.');
     }
     scene.grid = { ...initial.grid, ...(scene.grid || {}), angle: 0 };
@@ -59,6 +74,7 @@
     resetHistory();
     setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint();
     syncSceneDataControls(); refreshSavedScenes();
+    setMapSaveStatus(hasStoredState ? 'Saved' : 'Not saved', hasStoredState ? 'Current map saved in this browser' : 'The current map has not been saved yet');
   }
   function serializeScene() { return JSON.stringify(scene); }
   function cloneSceneForHistory() {
@@ -88,6 +104,7 @@
   }
   function saveSoon() {
     clearTimeout(saveTimer);
+    setMapSaveStatus('Saving…', 'Saving the current map in this browser');
     saveTimer = setTimeout(async () => {
       captureHistoryState();
       const snapshot = JSON.parse(JSON.stringify(scene));
@@ -98,14 +115,14 @@
           tx.objectStore(STORE).put(snapshot, 'active');
           tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
         });
-        status('');
+        setMapSaveStatus('Saved', 'Current map saved in this browser');
       } catch (error) {
         try {
           const backup = { ...snapshot };
           if (backup.background && backup.background.length > 1800000) backup.background = '';
           localStorage.setItem('gm-local-map-fallback-v1', JSON.stringify(backup));
-          status('Saved in browser storage. A large background may need to be selected again if storage is cleared.');
-        } catch { status('Could not save. Try a smaller background image.'); }
+          setMapSaveStatus('Saved', backup.background ? 'Current map saved in browser storage' : 'Current map saved in browser storage; large background omitted');
+        } catch { setMapSaveStatus('Save failed', 'Could not save the current map'); status('Could not save. Try a smaller background image.'); }
       }
     }, 240);
   }
@@ -394,7 +411,7 @@
     if (mode === 'draw') { currentStroke = { color: $('inkColor').value, width: Number($('inkWidth').value), points: [point] }; updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); return; }
     if (mode === 'erase') { eraseAt(point); pointer = { kind: 'erase' }; return; }
     if (mode === 'fog-paint' || mode === 'fog-erase') {
-      currentFogStroke = { tool: mode === 'fog-erase' ? 'erase' : 'paint', width: Number($('fogWidth').value) || 84, opacity: (Number($('fogOpacity').value) || 90) / 100, points: [point] };
+      currentFogStroke = { tool: mode === 'fog-erase' ? 'erase' : 'paint', width: Number($('fogWidth').value) || 84, opacity: (Number($('fogOpacity').value) || 100) / 100, points: [point] };
       updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); event.preventDefault(); return;
     }
     const selected = scene.markers.find((item) => item.id === selectedId);
@@ -518,11 +535,11 @@
   }
   $('backgroundInput').addEventListener('change', async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
-    try { scene.background = await compressedImage(file, 2400); updateEmptyHint(); render(); saveSoon(); status(`Map image loaded: ${file.name}`); }
+    try { scene.background = await compressedImage(file, 2400); scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status(`Map image loaded: ${file.name}`); }
     catch { status('That image could not be loaded. Choose a different image file.'); }
     event.target.value = '';
   });
-  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
+  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
   $('undoButton').addEventListener('click', undoScene);
   $('redoButton').addEventListener('click', redoScene);
   $('clearDrawing').addEventListener('click', () => { if (!scene.strokes.length || !confirm('Clear all sketch strokes from this map?')) return; scene.strokes = []; updateEmptyHint(); render(); saveSoon(); });
@@ -531,7 +548,7 @@
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; updateEmptyHint(); render(); saveSoon(); });
   $('clearAll').addEventListener('click', () => {
     if (!confirm('Clear the map image, sketch, fog, markers, and scale alignment? Your saved object icon set will remain.')) return;
-    scene.background = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     selectedId = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; updateEmptyHint(); updateDeleteButton(); render(); updateScale(); saveSoon(); status('Map cleared. The white one-inch grid is ready.');
   });
 
@@ -792,7 +809,15 @@
       if (!copied.has(source)) copied.set(source, await copySceneImageToDataFolder(source, data, key, `${sceneSlug}-${fallback}`));
       return copied.get(source);
     };
-    if (sceneCopy.background) sceneCopy.background = await copy(sceneCopy.background, 'the map background', 'background');
+    if (sceneCopy.background) {
+      const existingDataImage = String(sceneCopy.backgroundAssetPath || '');
+      sceneCopy.background = /^images\//i.test(existingDataImage)
+        ? existingDataImage
+        : await copy(sceneCopy.background, 'the map background', 'background');
+      sceneCopy.backgroundAssetPath = /^images\//i.test(existingDataImage) ? existingDataImage : sceneCopy.background;
+    } else {
+      sceneCopy.backgroundAssetPath = '';
+    }
     for (const marker of sceneCopy.markers || []) {
       if (marker.image) marker.image = await copy(marker.image, `the portrait for ${marker.name || 'a token'}`, `token-${marker.name || marker.id || 'portrait'}`);
     }
@@ -880,14 +905,14 @@
   }
   async function loadSceneFromDataFolder(pathOverride = '') {
     const { data, connected } = syncSceneDataControls();
-    const path = String(pathOverride || $('savedSceneSelect').value || '').replace(/^data\//i, '');
+    const path = String((typeof pathOverride === 'string' ? pathOverride : '') || $('savedSceneSelect').value || '').replace(/^data\//i, '');
     if (!connected || !path || typeof data?.readFile !== 'function') return false;
-    if (path === loadedScenePath) { syncSceneDataControls('This saved map is already loaded.'); return true; }
     try {
       const raw = await data.readFile(path);
       if (raw === null) throw new Error('That saved scene could not be found. Refresh the list and try again.');
       const document = JSON.parse(raw), saved = document?.format === 'gm-map-scene' ? document.scene : null;
       if (!saved || !Array.isArray(saved.markers) || !Array.isArray(saved.strokes)) throw new Error('This file is not a valid map scene.');
+      if (/^images\//i.test(String(saved.background || ''))) saved.backgroundAssetPath = saved.background;
       await makeSceneUsableInBrowser(saved, data);
       scene = {
         ...initial, ...saved,
@@ -952,7 +977,7 @@
   $('deleteSceneButton').addEventListener('click', deleteSavedScene);
   $('refreshScenes').addEventListener('click', refreshSavedScenes);
   $('savedSceneSelect').addEventListener('change', () => syncSceneDataControls());
-  $('loadSceneButton').addEventListener('click', loadSceneFromDataFolder);
+  $('loadSceneButton').addEventListener('click', () => loadSceneFromDataFolder());
 
   $('calibrateScale').addEventListener('click', () => { calibration = { points: [] }; setMode('select'); status('Click the left and right ends of a one-inch square. The grid stays horizontal and unrotated.'); render(); });
   function finishCalibration() {
@@ -1016,7 +1041,11 @@
   });
   const mapReady = loadScene();
   window.GMMap = {
-    openSavedScene: async (path) => { await mapReady; return loadSceneFromDataFolder(path); },
+    openSavedScene: async (path) => {
+      await mapReady;
+      const normalizedPath = String(path || '').replace(/^data\//i, '');
+      return loadSceneFromDataFolder(normalizedPath);
+    },
     getLoadedScenePath: () => loadedScenePath,
   };
   try {
