@@ -131,6 +131,14 @@ window.SIDEBAR_SECTIONS = [];
       }
     }
 
+    const sessionMatch = String(target || '').trim().match(/^session:([a-z0-9-]+)(?:\?(initiative|map))?$/i);
+    if (sessionMatch) {
+      const sessionId = escapeHtml(sessionMatch[1]);
+      const view = sessionMatch[2] === 'map' ? 'map' : 'initiative';
+      const safeLabel = escapeHtml(label || (view === 'map' ? 'Open session map' : 'Load session initiative'));
+      return `<a class="sidebar-session-link" href="#" data-session-id="${sessionId}" data-session-view="${view}"><span aria-hidden="true">${view === 'map' ? '🗺️' : '🃏'}</span>${safeLabel}</a>`;
+    }
+
     const normalizedTarget = normalizeWikiTarget(target);
     const safeLabel = renderLabel(label || target || raw);
     return `<a href="${String(normalizedTarget || target || '').replace(/"/g, '&quot;')}">${safeLabel}</a>`;
@@ -1299,6 +1307,15 @@ window.SIDEBAR_SECTIONS = [];
     }
   }, true);
   document.addEventListener('click', (event) => {
+    const sessionLink = event.target?.closest?.('.sidebar-session-link[data-session-id]');
+    if (sessionLink) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.GM.sessions?.open?.(sessionLink.dataset.sessionId, sessionLink.dataset.sessionView).catch?.((error) => {
+        window.GM.ui?.showToast?.(`Could not open session: ${error?.message || error}`);
+      });
+      return;
+    }
     const noteLink = event.target?.closest?.('.sidebar-note-link[data-note-path]');
     if (noteLink) {
       event.preventDefault();

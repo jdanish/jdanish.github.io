@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=mobile-sidebar-gap-fix-v18-20261217">
+  <link rel="stylesheet" href="css/styles.css?v=sessions-card-layout-fix-20261217">
   <link rel="stylesheet" href="css/nav-icons.css?v=workspace-help-icons-logo-size-fix-20261201">
 </head>
 <body>
@@ -77,6 +77,7 @@
               <button type="button" class="btn" id="mapWorkspaceTab" aria-label="Map" title="Map" role="tab" aria-selected="false" aria-controls="mapFrame"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20 8.5 17.5 3 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 4v13.5M15.5 6.5V20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m11 9 1.5 2 2-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Map</span></button>
               <button id="mapPopoutButton" class="workspace-popout-button" type="button" aria-label="Open map in a separate window" title="Open map in a separate window">↗</button>
             </div>
+            <button type="button" class="btn" id="sessionsWorkspaceTab" aria-label="Sessions" title="Sessions" role="tab" aria-selected="false" aria-controls="sessionsPanel"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17M7.5 14h3M7.5 17h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Sessions</span></button>
           </div>
         </div>
         <div class="workspace-header-actions">
@@ -100,9 +101,19 @@
           <div class="pages" id="pageLinks"></div>
         </div>
         <div class="frame" id="viewerFrame">
-          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=chase-comma-participants-20261211" title="Savage Worlds table tools" loading="lazy"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=map-undo-fog-scenes-20261213" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=sessions-initiative-restore-20261217" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=sessions-map-restore-20261217" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
+      </section>
+      <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
+        <header class="sessions-header"><div><h1 id="sessionsTitle">Sessions</h1><p>Save the current app state with a name and summary. Loading a session restores open documents, the active book and page, initiative setup, and map.</p></div></header>
+        <form id="sessionCreateForm" class="session-create-form">
+          <label>Session name<input id="sessionName" maxlength="100" required placeholder="Friday night at the old mill"></label>
+          <label>Summary<textarea id="sessionSummary" maxlength="600" rows="2" placeholder="Where the group left off, key choices, or next steps"></textarea></label>
+          <button class="btn primary" type="submit">Save current state</button>
+          <p id="sessionStatus" class="session-status" role="status"></p>
+        </form>
+        <div id="sessionList" class="session-list" aria-live="polite"></div>
       </section>
     </main>
   </div>
@@ -129,7 +140,7 @@
         <main class="gm-help-content">
           <section id="help-start" class="gm-help-section">
             <h2>Getting started</h2>
-            <p>The app has three workspaces: <strong>Rulebooks</strong> for PDFs and your sidebar, <strong>Tools</strong> for initiative and table aids, and <strong>Map</strong> for a local map whiteboard. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong>. Open the Reference Index with the list button beside Search. Your view, theme, open documents, table tool state, and map are saved in this browser.</p>
+            <p>The app has four workspaces: <strong>Rulebooks</strong> for PDFs and your sidebar, <strong>Tools</strong> for initiative and table aids, <strong>Map</strong> for a local whiteboard, and <strong>Sessions</strong> for saving and restoring a named snapshot of your open documents, book position, initiative setup, and map. A writable data folder receives a backup of each saved session. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong>. Open the Reference Index with the list button beside Search. Your view and tool state are also saved in this browser.</p>
             <div class="gm-help-actions"><button type="button" data-help-action="search">Try Search</button><button type="button" data-help-action="data">Open data management</button></div>
           </section>
 
@@ -237,8 +248,8 @@
   <script src="libs/codemirror/lib/codemirror.js"></script>
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
-  <script src="js/sidebar.js?v=mobile-sidebar-gap-fix-v18-20261217"></script>
-  <script src="js/storage.js?v=local-map-workspace-20261211"></script>
+  <script src="js/sidebar.js?v=sessions-note-links-20261217"></script>
+  <script src="js/storage.js?v=sessions-workspace-20261217"></script>
   <script src="js/popup.js?v=data-documents-top-20261125"></script>
   <script src="js/bookmarks.js?v=index-copy-link-help-20261125"></script>
   <script src="js/notes.js"></script>
@@ -246,7 +257,8 @@
   <script src="js/search.js?v=mobile-sidebar-gap-fix-v18-20261217"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=pdf-csp-inline-style-20261201"></script>
-  <script src="js/ui.js?v=mobile-sidebar-gap-fix-v18-20261217"></script>
-  <script src="js/app.js?v=connected-folder-save-20261214"></script> 
+  <script src="js/ui.js?v=sessions-workspace-20261217"></script>
+  <script src="js/app.js?v=connected-folder-save-20261214"></script>
+  <script src="js/sessions.js?v=whole-state-session-links-20261217"></script>
 </body>
 </html>

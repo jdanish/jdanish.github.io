@@ -214,7 +214,10 @@
     });
   }
 
+  let previousNonSessionWorkspaceMode = getState().workspaceMode === 'sessions'
+    ? getState().previousWorkspaceMode : getState().workspaceMode;
   function setWorkspaceMode(mode, options = {}) {
+    const sessionsActive = mode === 'sessions';
     const toolsActive = mode === 'tools';
     const mapActive = mode === 'map';
     if (toolsActive && isToolsPopoutOpen()) {
@@ -229,25 +232,35 @@
     const rulebooksTab = document.getElementById('rulebooksWorkspaceTab');
     const toolsTab = document.getElementById('toolsWorkspaceTab');
     const mapTab = document.getElementById('mapWorkspaceTab');
+    const sessionsTab = document.getElementById('sessionsWorkspaceTab');
+    const sessionsPanel = document.getElementById('sessionsPanel');
     const toolsTabGroup = document.getElementById('toolsTabGroup');
     const mapTabGroup = document.getElementById('mapTabGroup');
     if (!main || !rulebooksTab || !toolsTab || !mapTab) return;
 
     main.classList.toggle('tools-mode', toolsActive);
     main.classList.toggle('map-mode', mapActive);
-    const workspaceMode = toolsActive ? 'tools' : mapActive ? 'map' : 'rulebooks';
+    main.classList.toggle('sessions-mode', sessionsActive);
+    if (sessionsPanel) sessionsPanel.hidden = !sessionsActive;
+    const workspaceMode = sessionsActive ? 'sessions' : toolsActive ? 'tools' : mapActive ? 'map' : 'rulebooks';
+    if (!sessionsActive) {
+      previousNonSessionWorkspaceMode = workspaceMode;
+      getState().previousWorkspaceMode = workspaceMode;
+    }
     if (getState().workspaceMode !== workspaceMode) {
       getState().workspaceMode = workspaceMode;
       window.GM.storage?.saveState?.();
     }
-    rulebooksTab.classList.toggle('active', !toolsActive && !mapActive);
+    rulebooksTab.classList.toggle('active', !toolsActive && !mapActive && !sessionsActive);
     toolsTab.classList.toggle('active', toolsActive);
     mapTab.classList.toggle('active', mapActive);
+    sessionsTab?.classList.toggle('active', sessionsActive);
     toolsTabGroup?.classList.toggle('active', toolsActive);
     mapTabGroup?.classList.toggle('active', mapActive || isMapPopoutOpen());
-    rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive));
+    rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive && !sessionsActive));
     toolsTab.setAttribute('aria-selected', String(toolsActive));
     mapTab.setAttribute('aria-selected', String(mapActive));
+    sessionsTab?.setAttribute('aria-selected', String(sessionsActive));
 
     if (toolsActive) {
       sendToolsMessage({ type: 'gm-theme-change', theme: document.documentElement.dataset.theme || 'dark' });
@@ -5670,7 +5683,7 @@
       setViewerTitle(initialTab, getDisplayPage(initialTab));
     }
     syncPopoutControls();
-    setWorkspaceMode(getState().workspaceMode === 'tools' ? 'tools' : getState().workspaceMode === 'map' ? 'map' : 'rulebooks');
+    setWorkspaceMode(['tools', 'map', 'sessions'].includes(getState().workspaceMode) ? getState().workspaceMode : 'rulebooks');
   }
 
   window.GM.tools = {
@@ -5679,9 +5692,14 @@
     isPopoutOpen: isToolsPopoutOpen,
     openPopout: openToolsPopout,
   };
+  window.GM.map = {
+    getWindow: () => isMapPopoutOpen() ? mapPopoutWindow : document.getElementById('mapFrame')?.contentWindow || null,
+    isPopoutOpen: isMapPopoutOpen,
+  };
   window.GM.ui = {
     init,
     setWorkspaceMode,
+    getPreviousWorkspaceMode: () => previousNonSessionWorkspaceMode,
     renderSidebar,
     buildTabs,
     buildPageButtons,

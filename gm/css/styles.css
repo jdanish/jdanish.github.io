@@ -5528,6 +5528,26 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 .main.map-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
 .main.map-mode .map-frame { display: block; }
 .main.map-mode #pageLinks > :not(.books-inside-navigation) { display: none !important; }
+.main.sessions-mode .rulebooks-controls,
+.main.sessions-mode .tabs,
+.main.sessions-mode .viewer-shell { display: none !important; }
+.main.sessions-mode #sessionsPanel { display: flex; }
+.sessions-panel { min-height: 0; min-width: 0; flex: 1 1 auto; overflow: auto; padding: clamp(16px, 3vw, 32px); flex-direction: column; gap: 18px; }
+.sessions-header h1 { margin: 0 0 6px; font-size: 1.5rem; }
+.sessions-header p { margin: 0; max-width: 72ch; color: var(--muted); }
+.session-create-form { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(240px, 1.6fr) auto; align-items: end; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.session-create-form label { display: grid; gap: 6px; font-weight: 650; }
+.session-create-form input, .session-create-form textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--bg); font: inherit; }
+.session-create-form textarea { resize: vertical; }
+.session-status { grid-column: 1 / -1; min-height: 1.2em; margin: 0; color: var(--muted); }
+.session-list { display: grid; gap: 10px; }
+.session-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.session-card > div:first-child { min-width: 0; }
+.session-card h2 { margin: 0; font-size: 1.05rem; }
+.session-card p { margin: 6px 0; color: var(--muted); white-space: pre-wrap; }
+.session-card time { font-size: .82rem; color: var(--muted); }
+.session-actions { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: flex-start; gap: 6px; min-width: 0; }
+.session-empty { padding: 22px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; }
 .main.map-mode #viewerFrame.map-popout-open .map-frame { display: none !important; }
 .main.map-mode #viewerFrame.map-popout-open::after {
   content: "Map is open in a separate window. Use ↙ beside the Map tab to return it here.";
@@ -6051,11 +6071,13 @@ html[data-theme="light"] .gm-current-document-sticky {
     gap: 0;
     padding: 7px;
   }
+  .workspace-tab-list #sessionsWorkspaceTab { width: 40px; min-width: 40px; justify-content: center; gap: 0; padding: 7px; }
   .workspace-tab-list #rulebooksWorkspaceTab > span,
   .workspace-tab-list #toolsWorkspaceTab > span,
   .workspace-tab-list #mapWorkspaceTab > span {
     display: none;
   }
+  .workspace-tab-list #sessionsWorkspaceTab > span { display: none; }
   .workspace-tab-list #rulebooksWorkspaceTab .nav-icon,
   .workspace-tab-list #toolsWorkspaceTab .nav-icon,
   .workspace-tab-list #mapWorkspaceTab .nav-icon {
@@ -6063,6 +6085,11 @@ html[data-theme="light"] .gm-current-document-sticky {
     height: 20px;
     flex-basis: 20px;
   }
+  .workspace-tab-list #sessionsWorkspaceTab .nav-icon { width: 20px; height: 20px; flex-basis: 20px; }
+  .session-create-form { grid-template-columns: 1fr; }
+  .session-status { grid-column: auto; }
+  .session-card { grid-template-columns: 1fr; }
+  .session-actions { justify-content: flex-start; }
   .workspace-header-actions { gap: 4px; padding-inline: 4px; }
 }
 

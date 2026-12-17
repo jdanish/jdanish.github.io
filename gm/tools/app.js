@@ -1642,6 +1642,10 @@
   }
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
+    if(event.data?.type==='gm-session-restore-tools' && event.data.state){
+      window.WildCardTools.restoreSessionState(event.data.state);
+      return;
+    }
     if(event.data?.type==='gm-initiative-task-changed'){
       const task=String(event.data.task||'').toLowerCase();
       if(task==='shaken')applyNoteShaken(event.data.path,event.data.name,event.data.checked);
@@ -1652,6 +1656,15 @@
     syncOpenDocuments().then(refreshPortraitSources).catch(()=>{});
   });
   window.WildCardTools = window.WildCardTools || {};
+  window.WildCardTools.captureSessionState = () => JSON.parse(JSON.stringify(state));
+  window.WildCardTools.restoreSessionState = (saved) => {
+    if (!saved || !Array.isArray(saved.combatants)) return false;
+    try { state = JSON.parse(JSON.stringify(saved)); } catch { return false; }
+    save();
+    setToolPanel(state.activeToolPanel || 'initiative', false);
+    render();
+    return true;
+  };
   window.WildCardTools.applyInitiativeNoteTask = (path,name,task,checked)=>{
     const normalizedTask=String(task||'').toLowerCase();
     if(normalizedTask==='shaken')return applyNoteShaken(path,name,checked);

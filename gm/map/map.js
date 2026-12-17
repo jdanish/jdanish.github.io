@@ -1007,6 +1007,7 @@
   window.addEventListener('message', (event) => {
     if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
     if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); }
+    if (event.data?.type === 'gm-session-restore-map' && event.data.scene) restoreHistorySnapshot(event.data.scene);
   });
   loadScene();
 })();
