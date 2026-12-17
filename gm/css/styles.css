@@ -4665,7 +4665,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 
   .app.mobile-entity-document-open .sidebar-content {
-    padding-top: 46px !important;
+    padding-top: 4px !important;
   }
 
   .app.mobile-entity-document-open details > summary {
@@ -6067,6 +6067,11 @@ html[data-theme="light"] .gm-current-document-sticky {
 }
 
 @media (max-width: 760px) {
+  .sidebar-content {
+    padding-top: 4px;
+    gap: 5px;
+  }
+  #sidebarTabs.sidebar-tabs { margin-top: 0; }
   #sidebarTabs.sidebar-tabs {
     display: flex;
     flex-wrap: nowrap;
