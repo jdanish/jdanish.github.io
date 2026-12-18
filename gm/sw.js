@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261217-map-link-reload-cleared';
+const CACHE_NAME = 'gm-reference-shell-v20261217-session-open-path-restore';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

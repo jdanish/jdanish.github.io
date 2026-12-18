@@ -1473,6 +1473,8 @@ window.SIDEBAR_SECTIONS = [];
 
   async function loadActiveFromFolder(folder) {
     if (!folder) return false;
+    let preferBrowserWorkspace = false;
+    try { preferBrowserWorkspace = localStorage.getItem('gm-session-workspace-override-v1') === '1'; } catch {}
     loadWorkspaceState();
 
     (Array.isArray(folder.files) ? folder.files : []).forEach((file) => {
@@ -1491,7 +1493,7 @@ window.SIDEBAR_SECTIONS = [];
       .filter((path, index, paths) => availablePaths.has(path) && paths.indexOf(path) === index);
 
     const folderActivePath = normalizeWorkspaceDocumentPath(folder.activePath);
-    if (folderActivePath && availablePaths.has(folderActivePath)) activeDocumentPath = folderActivePath;
+    if (!preferBrowserWorkspace && folderActivePath && availablePaths.has(folderActivePath)) activeDocumentPath = folderActivePath;
     else if (!availablePaths.has(activeDocumentPath)) activeDocumentPath = openDocumentPaths[0] || '';
     if (activeDocumentPath && !openDocumentPaths.includes(activeDocumentPath)) openDocumentPaths.unshift(activeDocumentPath);
 
@@ -1506,6 +1508,7 @@ window.SIDEBAR_SECTIONS = [];
       openDocumentPaths = [];
       applySections(true);
       await saveWorkspaceState();
+      if (preferBrowserWorkspace) localStorage.removeItem('gm-session-workspace-override-v1');
       return true;
     }
     const meta = parseDocumentMeta(path, raw);
@@ -1513,6 +1516,7 @@ window.SIDEBAR_SECTIONS = [];
     if (raw) importMarkdownFromText('current', stripFrontMatter(raw), getWorkspaceSectionKind(meta, path));
     notifyInitiativeDocumentRefresh();
     await saveWorkspaceState();
+    if (preferBrowserWorkspace) localStorage.removeItem('gm-session-workspace-override-v1');
     return true;
   }
 

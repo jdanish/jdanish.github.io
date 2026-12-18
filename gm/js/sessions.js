@@ -223,7 +223,10 @@
     if (focusView === 'initiative') screen.workspaceMode = 'tools';
     else if (focusView === 'map') screen.workspaceMode = 'map';
     localStorage.setItem(SCREEN_KEY, JSON.stringify(screen));
-    if (typeof snapshot.sidebar === 'string') localStorage.setItem(SIDEBAR_KEY, snapshot.sidebar);
+    localStorage.setItem(SIDEBAR_KEY, typeof snapshot.sidebar === 'string'
+      ? snapshot.sidebar
+      : JSON.stringify({ activePath: '', openPaths: [] }));
+    localStorage.setItem('gm-session-workspace-override-v1', '1');
     if (snapshot.tools) localStorage.setItem(TOOLS_KEY, JSON.stringify(snapshot.tools));
     localStorage.setItem('gm-map-control-tab-v1', snapshot.mapControlTab || 'map');
     await writeMapScene(snapshot.map || {});
