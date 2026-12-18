@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=map-image-preserve-20261217">
+  <link rel="stylesheet" href="map.css?v=shapes-label-group-20261217">
 </head>
 <body>
   <main class="map-app">
@@ -69,15 +69,21 @@
         <section class="map-control-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
           <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
           <button class="tool-button" id="addPinButton" type="button" title="Add a labeled pin linked to a note, character, or monster">＋ Map pin</button>
-          <span class="palette-caption">SHAPES</span>
-          <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
-          <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
-          <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
-          <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+          <div class="map-shapes-group">
+            <span class="palette-caption">SHAPES</span>
+            <div class="map-shapes-buttons">
+              <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
+              <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
+              <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
+              <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+            </div>
+          </div>
           <label class="map-color selected-marker-color" title="Change the selected shape or object color"><span>Selected color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Selected shape or object color" disabled></label>
           <span class="control-divider" aria-hidden="true"></span>
-          <span class="palette-caption">OBJECTS</span>
-          <div id="objectPaletteButtons" class="object-palette-buttons"></div>
+          <div class="map-object-group">
+            <span class="palette-caption">OBJECTS</span>
+            <div id="objectPaletteButtons" class="object-palette-buttons"></div>
+          </div>
           <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
           <button class="tool-button delete-marker" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
         </section>

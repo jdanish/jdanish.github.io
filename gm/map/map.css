@@ -108,3 +108,10 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 .tool-button[hidden]{display:none!important}
 #returnToMain[hidden]{display:none!important}
 .pin-dialog #pinDocumentStatus{display:block;color:var(--muted);font-size:11px;line-height:1.4}
+
+.map-object-group{display:flex;flex:1 1 220px;flex-direction:column;align-items:flex-start;gap:4px;min-width:180px}
+.map-object-group .object-palette-buttons{width:100%;min-width:0}
+@media(max-width:520px){.map-object-group{flex-basis:100%;min-width:0}}
+
+.map-shapes-group{display:flex;flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:4px;min-width:max-content}
+.map-shapes-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
