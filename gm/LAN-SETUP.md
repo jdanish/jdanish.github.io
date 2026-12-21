@@ -12,6 +12,8 @@ network. No Python packages are required.
   a one-time setup code. Enter that code in the browser and set a GM password.
 - Share the LAN address shown by the server with players. Add each player and
   set their password from the **LAN session** button in the app.
+Use the player controls in that panel to rename a login, change its password,
+or remove the player; renaming keeps its visibility settings.
 
 If the computer firewall asks whether Python can accept local connections,
 allow it on the private/home network. The server listens on port 8765 by
@@ -49,8 +51,9 @@ campaign data lives in a different folder, start the server with
 
 The GM can set default visibility for characters, notes, and monsters, then
 switch individual players to an override. Rulebook files remain available to
-all logged-in users. Players can edit visible character files; a character is
-locked while someone edits it. The map is shared through `data/maps/lan-active.json`.
+all logged-in users. Players can edit visible character and note files. A
+character or note is locked while another user edits it. The map is shared
+through `data/maps/lan-active.json`.
 Players can draw and erase map sketches and move existing tokens, while the
 server rejects changes to fog and the rest of the map. Table tools are shared
 through `data/tools/lan-active.json`: the GM controls all tools other than

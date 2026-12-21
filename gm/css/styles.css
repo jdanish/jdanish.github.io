@@ -4249,6 +4249,12 @@ html:not([data-theme="light"]) .gm-workspace-tab-edit {
 html[data-theme="light"] .gm-workspace-tab-edit {
   color: #1f2937 !important;
 }
+.gm-workspace-tab-edit:disabled,
+.gm-current-document-sticky-action.gm-workspace-tab-edit:disabled {
+  color: var(--muted) !important;
+  opacity: .38 !important;
+  cursor: not-allowed !important;
+}
 
 
 /* Sidebar Data popup: consistent three-section layout. */

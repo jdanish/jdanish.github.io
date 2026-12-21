@@ -29,7 +29,7 @@
       const inputs = {};
       for (const field of fields) {
         const label = document.createElement('label'); label.textContent = field.label; card.appendChild(label);
-        const input = document.createElement('input'); input.type = field.type || 'text'; input.autocomplete = field.autocomplete || 'off'; input.required = field.required !== false; input.placeholder = field.placeholder || ''; card.appendChild(input); inputs[field.key] = input;
+        const input = document.createElement('input'); input.type = field.type || 'text'; input.autocomplete = field.autocomplete || 'off'; input.required = field.required !== false; input.placeholder = field.placeholder || ''; if (field.value != null) input.value = field.value; card.appendChild(input); inputs[field.key] = input;
       }
       const error = document.createElement('div'); error.className = 'gm-lan-error'; card.appendChild(error);
       const button = document.createElement('button'); button.type = 'submit'; button.textContent = submitLabel; card.appendChild(button);
@@ -80,7 +80,8 @@
     grid.style.gridTemplateColumns = `minmax(220px,2fr) minmax(150px,1fr) repeat(${Math.max(1, players.length)}, minmax(185px,1fr))`;
     const cell = (html) => { const element = document.createElement('div'); element.innerHTML = html; grid.appendChild(element); return element; };
     cell('<strong>Document</strong>'); cell('<strong>Default visibility</strong>');
-    players.forEach((player, pi) => cell(`<strong>${player.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</strong><br><button type="button" data-pass-index="${pi}">Set password</button> <button type="button" data-remove-index="${pi}">Remove</button>`));
+    const playerHeaderHtml = (player, pi) => `<strong>${player.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</strong><br><button type="button" data-pass-index="${pi}">Set password</button> <button type="button" data-rename-index="${pi}">Rename</button> <button type="button" data-remove-index="${pi}">Remove</button>`;
+    players.forEach((player, pi) => { const header = cell(playerHeaderHtml(player, pi)); header.dataset.playerHeader = String(pi); });
     (data.documents || []).forEach((doc, di) => {
       const safePath = doc.path.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
       cell(`<strong>${safePath.split('/').pop()}</strong><br><small>${safePath}</small>`);
@@ -114,7 +115,30 @@
         card.querySelector('[data-status]').textContent = `Password updated for ${player.name}.`;
       } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
     }; };
+    const bindRenameButton = (button, player, playerIndex) => { button.onclick = async () => {
+      let renamed = player.name;
+      try {
+        await showForm({ title: `Rename ${player.name}`, intro: 'Choose the name this player will use to log in.', fields: [{ key: 'newName', label: 'Player name', value: player.name }], submitLabel: 'Rename player', onSubmit: async (value) => {
+          const result = await api('/api/admin/rename-player', { method: 'POST', body: JSON.stringify({ name: player.name, newName: value.newName }) });
+          renamed = result.name;
+        } });
+        const previousName = player.name;
+        if (previousName !== renamed) {
+          if (overrides[previousName]) { overrides[renamed] = overrides[previousName]; delete overrides[previousName]; }
+          player.name = renamed;
+          const header = grid.querySelector(`[data-player-header="${playerIndex}"]`);
+          if (header) {
+            header.innerHTML = playerHeaderHtml(player, playerIndex);
+            bindPasswordButton(header.querySelector('[data-pass-index]'), player);
+            bindRenameButton(header.querySelector('[data-rename-index]'), player, playerIndex);
+            header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); overlay.remove(); adminPanel(); };
+          }
+          card.querySelector('[data-status]').textContent = `${previousName} is now named ${renamed}.`;
+        }
+      } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
+    }; };
     card.querySelectorAll('[data-pass-index]').forEach((button) => bindPasswordButton(button, players[Number(button.dataset.passIndex)]));
+    card.querySelectorAll('[data-rename-index]').forEach((button) => bindRenameButton(button, players[Number(button.dataset.renameIndex)], Number(button.dataset.renameIndex)));
     card.querySelector('[data-apply-defaults]').onclick = () => {
       for (const [di, doc] of (data.documents || []).entries()) {
         const visible = bulk.querySelector(`[data-default="${doc.category}"]`).checked;
@@ -138,9 +162,9 @@
           grid.replaceChildren();
           grid.style.gridTemplateColumns = `minmax(220px,2fr) minmax(150px,1fr) repeat(${players.length + 1}, minmax(185px,1fr))`;
           appendExistingRow(0);
-          const safeName = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
           const header = document.createElement('div');
-          header.innerHTML = `<strong>${safeName}</strong><br><button type="button" data-pass-index="${players.length}">Set password</button> <button type="button" data-remove-index="${players.length}">Remove</button>`;
+          header.dataset.playerHeader = String(players.length);
+          header.innerHTML = playerHeaderHtml(player, players.length);
           grid.appendChild(header);
           (data.documents || []).forEach((doc, di) => {
             appendExistingRow((di + 1) * oldColumns);
@@ -153,6 +177,7 @@
           });
           players.push(player);
           bindPasswordButton(header.querySelector('[data-pass-index]'), player);
+          bindRenameButton(header.querySelector('[data-rename-index]'), player, players.length - 1);
           header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); overlay.remove(); adminPanel(); };
         }
         card.querySelector('[data-status]').textContent = existingIndex < 0 ? `Added ${name}; the visibility grid is updated.` : `Password updated for ${players[existingIndex].name}.`;

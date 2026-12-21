@@ -367,6 +367,30 @@ class Handler(SimpleHTTPRequestHandler):
             save_config(CONFIG)
             with STATE_LOCK: REVISION += 1
             self.send_json(200, {"players": public_players()}); return
+        if path == "/api/admin/rename-player":
+            old_name = str(body.get("name", "")).strip()
+            new_name = str(body.get("newName", "")).strip()
+            current_key = next((key for key in CONFIG["players"] if key.casefold() == old_name.casefold()), None)
+            if not current_key: self.send_json(404, {"error": "Player not found."}); return
+            if not new_name or new_name.casefold() == "gm" or len(new_name) > 50:
+                self.send_json(400, {"error": "Enter a player name (not GM) with at most 50 characters."}); return
+            duplicate = next((key for key in CONFIG["players"] if key.casefold() == new_name.casefold() and key != current_key), None)
+            if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
+            if new_name != current_key:
+                account = CONFIG["players"].pop(current_key)
+                account["name"] = new_name
+                CONFIG["players"][new_name] = account
+                if current_key in CONFIG["visibilityOverrides"]:
+                    CONFIG["visibilityOverrides"][new_name] = CONFIG["visibilityOverrides"].pop(current_key)
+                for session in SESSIONS.values():
+                    if session["role"] == "player" and session["name"] == current_key:
+                        session["name"] = new_name
+                for lock in EDIT_LOCKS.values():
+                    if lock["name"] == current_key:
+                        lock["name"] = new_name
+                save_config(CONFIG)
+                with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"name": new_name, "players": public_players()}); return
         if path == "/api/admin/remove-player":
             name = str(body.get("name", ""))
             CONFIG["players"].pop(name, None); CONFIG["visibilityOverrides"].pop(name, None); save_config(CONFIG)
@@ -401,9 +425,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/lock":
             try: name = clean_path(body.get("path", ""))
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
-            if not name.startswith("characters/") or not name.lower().endswith(".md"):
-                self.send_json(400, {"error": "Only character documents can be locked."}); return
-            if not visible_to(user, name): self.send_json(403, {"error": "This character is hidden by the GM."}); return
+            if not name.lower().startswith(("characters/", "notes/")) or not name.lower().endswith(".md"):
+                self.send_json(400, {"error": "Only character and note documents can be locked."}); return
+            if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
             if not data_path(name).is_file(): self.send_json(404, {"error": "Character file not found."}); return
             self.cleanup_locks()
             lock = EDIT_LOCKS.get(name)
@@ -418,8 +442,8 @@ class Handler(SimpleHTTPRequestHandler):
             if user["role"] != "gm":
                 if name != "external-links.json":
                     lock = EDIT_LOCKS.get(name)
-                    if not name.startswith("characters/") or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
-                        self.send_json(423, {"error": "Lock this character before saving."}); return
+                    if not name.lower().startswith(("characters/", "notes/")) or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
+                        self.send_json(423, {"error": "Lock this character or note before saving."}); return
             else:
                 lock = EDIT_LOCKS.get(name)
                 if lock and lock["name"] != user["name"] and lock["expires"] >= time.time():

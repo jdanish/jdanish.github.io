@@ -2138,12 +2138,19 @@
     diceHistory.forEach(entry => {
       const row = document.createElement('article');
       row.className = 'dice-history-entry';
-      if (diceHistoryMode === 'lan' && entry.name) {
-        const name = document.createElement('strong');
-        name.className = 'dice-history-name';
-        name.textContent = entry.name;
-        row.appendChild(name);
-      }
+      const meta = document.createElement('div');
+      meta.className = 'dice-history-meta';
+      const name = document.createElement('strong');
+      name.className = 'dice-history-name';
+      name.textContent = diceHistoryMode === 'lan' ? (entry.name || 'GM') : 'GM';
+      meta.appendChild(name);
+      const date = new Date(Number(entry.timestamp));
+      const time = document.createElement('time');
+      time.className = 'dice-history-time';
+      time.textContent = Number.isNaN(date.getTime()) ? '--:--' : `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+      if (!Number.isNaN(date.getTime())) time.dateTime = date.toISOString();
+      meta.appendChild(time);
+      row.appendChild(meta);
       const result = document.createElement('div');
       result.className = 'roll-result dice-history-result';
       if (entry.markup) result.innerHTML = sanitizeRollMarkup(entry.markup);

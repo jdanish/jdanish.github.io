@@ -746,7 +746,7 @@
     edit.title = `Edit ${name.textContent}`;
     edit.setAttribute('aria-label', `Edit ${name.textContent}`);
     edit.addEventListener('click', () => openSidebarMarkdownEditor('current'));
-    markReadOnlySensitive(edit);
+    markDocumentEditSensitive(edit, activeDocument.path, `Edit ${name.textContent}`);
 
     const rename = document.createElement('button');
     rename.type = 'button';
@@ -792,10 +792,19 @@
         : '';
     }
     document.querySelectorAll('[data-readonly-sensitive="true"]').forEach((button) => {
-      button.disabled = readOnly;
-      const title = readOnly ? button.dataset.readOnlyTitle : button.dataset.enabledTitle;
+      const playerRestricted = status.mode === 'lan' && window.GM.lan?.me?.role === 'player'
+        && button.dataset.editDocumentPath
+        && !/^(characters|notes)\//i.test(button.dataset.editDocumentPath);
+      button.disabled = readOnly || Boolean(playerRestricted);
+      button.setAttribute('aria-disabled', String(readOnly || Boolean(playerRestricted)));
+      const title = readOnly ? button.dataset.readOnlyTitle
+        : playerRestricted ? button.dataset.playerReadOnlyTitle
+          : button.dataset.enabledTitle;
       if (title) button.title = title;
       else button.removeAttribute('title');
+      if (button.dataset.editDocumentLabel) {
+        button.setAttribute('aria-label', playerRestricted ? `${button.dataset.editDocumentLabel} (not available to players)` : button.dataset.editDocumentLabel);
+      }
     });
     return readOnly;
   }
@@ -806,6 +815,16 @@
     button.dataset.readOnlyTitle = message;
     button.dataset.enabledTitle = button.title || '';
     updateReadOnlyInterface();
+  }
+
+  function markDocumentEditSensitive(button, path, label) {
+    if (!button) return;
+    button.dataset.editDocumentPath = String(path || '');
+    button.dataset.editDocumentLabel = label;
+    button.dataset.playerReadOnlyTitle = /^monsters\//i.test(String(path || ''))
+      ? 'Players cannot edit monster documents. Ask the GM to make changes.'
+      : 'Players can edit visible character and note documents only.';
+    markReadOnlySensitive(button);
   }
 
   function setWorkspaceDocumentDirty(path, dirty) {
@@ -2221,7 +2240,7 @@
       edit.textContent = '';
       edit.title = `Edit ${label.textContent}`;
       edit.setAttribute('aria-label', `Edit ${label.textContent}`);
-      markReadOnlySensitive(edit);
+      markDocumentEditSensitive(edit, path, `Edit ${label.textContent}`);
       edit.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -3135,17 +3154,17 @@
       return;
     }
     if (window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan.me?.role === 'player'
-      && (kind !== 'current' || !/^characters\//i.test(String(activeDoc?.path || '')))) {
-      window.GM.ui?.showToast?.('Players can edit characters only. Ask the GM to update this document.');
+      && (kind !== 'current' || !/^(characters|notes)\//i.test(String(activeDoc?.path || '')))) {
+      window.GM.ui?.showToast?.('Players can edit visible characters and notes only.');
       return;
     }
-    const lanCharacterPath = window.GM.data?.getStatus?.().mode === 'lan'
-      && /^characters\//i.test(String(activeDoc?.path || '')) ? String(activeDoc.path) : '';
-    if (lanCharacterPath) {
-      try { await window.GM.lan.acquireLock(lanCharacterPath); }
-      catch (error) { window.GM.ui?.showToast?.(error.message || 'This character is being edited by another player.'); return; }
+    const lanEditablePath = window.GM.data?.getStatus?.().mode === 'lan'
+      && /^(characters|notes)\//i.test(String(activeDoc?.path || '')) ? String(activeDoc.path) : '';
+    if (lanEditablePath) {
+      try { await window.GM.lan.acquireLock(lanEditablePath); }
+      catch (error) { window.GM.ui?.showToast?.(error.message || 'This document is being edited by another user.'); return; }
     }
-    const lockHeartbeat = lanCharacterPath ? window.setInterval(() => window.GM.lan.acquireLock(lanCharacterPath).catch(() => {}), 30000) : 0;
+    const lockHeartbeat = lanEditablePath ? window.setInterval(() => window.GM.lan.acquireLock(lanEditablePath).catch(() => {}), 30000) : 0;
     sidebarMarkdownEditorState.kind = kind;
     sidebarMarkdownEditorState.documentPath = String(activeDoc?.path || '');
     sidebarMarkdownEditorState.dirty = false;
@@ -3362,7 +3381,7 @@
 
         setDirty(false);
         statusEl.textContent = 'Saved';
-        if (lanCharacterPath) { await window.GM.lan.releaseLock(lanCharacterPath); }
+        if (lanEditablePath) { await window.GM.lan.releaseLock(lanEditablePath); }
         window.GM.ui?.showToast?.(`Saved ${window.GM.sidebarData?.getActiveDocument?.()?.name || label}`);
         window.GM.popup?.hide?.();
       } catch (err) {
@@ -3407,7 +3426,7 @@
       },
       onClose: () => {
         if (lockHeartbeat) window.clearInterval(lockHeartbeat);
-        if (lanCharacterPath) window.GM.lan.releaseLock(lanCharacterPath).catch(() => {});
+        if (lanEditablePath) window.GM.lan.releaseLock(lanEditablePath).catch(() => {});
         closeSidebarMarkdownEditor();
       },
     });
@@ -3727,7 +3746,7 @@
 
     saveBtn.addEventListener('click', saveMarkdown);
     cancelBtn.addEventListener('click', () => {
-      if (lanCharacterPath) window.GM.lan.releaseLock(lanCharacterPath).catch(() => {});
+      if (lanEditablePath) window.GM.lan.releaseLock(lanEditablePath).catch(() => {});
       window.GM.popup?.hide?.();
     });
     linkNoteBtn.addEventListener('click', async () => {
