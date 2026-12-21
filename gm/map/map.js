@@ -15,7 +15,7 @@
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null;
-  let openTokenCandidates = [], pendingPin = null, rulerMeasure = null, loadedScenePath = '';
+  let openTokenCandidates = [], pendingPin = null, rulerMeasure = null, loadedScenePath = '', loadedSceneName = '';
   const undoStack = [], redoStack = [];
   let lastHistorySnapshot = null;
   let loadingMap = false;
@@ -49,8 +49,25 @@
       request.onerror = () => reject(request.error || new Error('Could not open local map storage'));
     });
   }
+  async function waitForLanUser() {
+    if (hostGM()?.lan?.me) return true;
+    try {
+      const response = await fetch('/api/status', { cache: 'no-store' });
+      if (!response.ok) return false;
+      const status = await response.json();
+      if (!Object.prototype.hasOwnProperty.call(status, 'configured')) return false;
+    } catch { return false; }
+    return new Promise((resolve) => {
+      const timer = window.setInterval(() => {
+        if (!hostGM()?.lan?.me) return;
+        window.clearInterval(timer);
+        resolve(true);
+      }, 250);
+    });
+  }
   async function loadScene() {
-    const lan = hostGM()?.lan;
+    let lan = hostGM()?.lan;
+    if (!lan?.me && await waitForLanUser()) lan = hostGM()?.lan;
     if (lan?.me) {
       let seedSharedMap = false;
       try {
@@ -77,10 +94,12 @@
         const savedScenesRow = document.querySelector('.map-scene-storage-row');
         if (savedScenesRow) { savedScenesRow.hidden = true; savedScenesRow.style.display = 'none'; }
         document.querySelectorAll('.map-control-panel button, .map-control-panel input, .map-control-panel select, .map-subtabs button').forEach((control) => { control.disabled = true; });
-        document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn')) panel.hidden = true; });
+        document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn') && panel.id !== 'drawControlsPanel') panel.hidden = true; });
         $('zoomIn').disabled = false; $('zoomOut').disabled = false; $('zoomRange').disabled = false; $('fitMap').disabled = false;
         $('mapControlsTab').disabled = false;
-        status('Players can view the map and move tokens. The GM controls fog and other map changes.');
+        $('drawControlsTab').disabled = false;
+        document.querySelectorAll('#drawControlsPanel [data-mode="draw"], #drawControlsPanel [data-mode="erase"], #drawControlsPanel #inkColor, #drawControlsPanel #inkWidth, #drawControlsPanel #clearDrawing').forEach((control) => { control.disabled = false; });
+        status('Players can draw and erase sketches, and move existing tokens. The GM controls fog and other map changes.');
       }
       if (seedSharedMap) {
         try {
@@ -952,9 +971,10 @@
     const name = $('sceneName').value.trim();
     const slug = safeSceneSlug(name);
     if (!slug) { $('sceneDataStatus').textContent = 'Enter a name for this scene first.'; $('sceneName').focus(); return; }
-    const path = `maps/${slug}.json`;
+    const reuseLoadedPath = loadedScenePath && name === loadedSceneName;
+    const path = reuseLoadedPath ? loadedScenePath : `maps/${slug}.json`;
     try {
-      await data.createDirectory?.('maps');
+      if (!reuseLoadedPath) await data.createDirectory?.('maps');
       if (await data.readFile(path) !== null && !confirm(`A scene named “${name}” already exists. Replace it?`)) return;
       const sceneCopy = JSON.parse(JSON.stringify(scene));
       $('sceneDataStatus').textContent = 'Copying scene images to images/…';
@@ -962,6 +982,7 @@
       const document = { format: 'gm-map-scene', version: 1, name, savedAt: new Date().toISOString(), scene: sceneCopy };
       await data.writeFile(path, `${JSON.stringify(document, null, 2)}\n`);
       loadedScenePath = path;
+      loadedSceneName = name;
       $('sceneName').value = name;
       await refreshSavedScenes(); $('savedSceneSelect').value = path; $('loadSceneButton').disabled = false;
       syncSceneDataControls(`Saved “${name}” in the data folder.`);
@@ -990,10 +1011,11 @@
       };
       scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
       loadedScenePath = path;
+      loadedSceneName = document.name || path.split('/').pop().replace(/\.json$/i, '');
       scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
       fitMarkersToGrid();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
-      $('gridVisible').checked = scene.gridVisible; $('sceneName').value = document.name || path.split('/').pop().replace(/\.json$/i, '');
+      $('gridVisible').checked = scene.gridVisible; $('sceneName').value = loadedSceneName;
       setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton();
       const lan = hostGM()?.lan;
       if (lan?.me?.role === 'gm') {
@@ -1026,6 +1048,7 @@
       if (destination !== path) await data.renameFile(path, destination);
       document.name = name;
       await data.writeFile(destination, `${JSON.stringify(document, null, 2)}\n`);
+      if (loadedScenePath === path) { loadedScenePath = destination; loadedSceneName = name; }
       await refreshSavedScenes(); $('savedSceneSelect').value = destination;
       if ($('sceneName').value.trim().toLowerCase() === currentName.toLowerCase()) $('sceneName').value = name;
       syncSceneDataControls(`Renamed saved map to “${name}”.`);
@@ -1039,6 +1062,7 @@
     if (!window.confirm(`Delete map “${name}”? The current map and image files will remain.`)) return;
     try {
       await data.removeFile(path);
+      if (loadedScenePath === path) { loadedScenePath = ''; loadedSceneName = ''; }
       await refreshSavedScenes();
       syncSceneDataControls(`Deleted saved map “${name}”.`);
     } catch (error) { syncSceneDataControls(`Could not delete saved map: ${error?.message || error}`); }

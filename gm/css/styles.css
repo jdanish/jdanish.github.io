@@ -6122,3 +6122,16 @@ html[data-theme="light"] .gm-current-document-sticky {
   }
   .sidebar-tools input[type="search"] { font-size: 16px; }
 }
+.lan-player #initiativePanel,
+.lan-player #deckPanel,
+.lan-player #chasePanel,
+.lan-player #dramaticPanel { pointer-events: none; }
+.lan-player #initiativePanel :is(button, input, select, textarea):disabled,
+.lan-player #deckPanel :is(button, input, select, textarea):disabled,
+.lan-player #chasePanel :is(button, input, select, textarea):disabled,
+.lan-player #dramaticPanel :is(button, input, select, textarea):disabled,
+.lan-player #resetToolsTabButton:disabled {
+  opacity: .38 !important;
+  filter: grayscale(.85);
+  cursor: not-allowed !important;
+}

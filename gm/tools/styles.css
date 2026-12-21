@@ -531,3 +531,12 @@ html.popout .sound-toggle span{display:none}
   .external-link-edit-form{grid-template-columns:1fr}
   .external-link-edit-form label:nth-child(3),.external-link-edit-actions{grid-column:auto}
 }
+body.lan-player #initiativePanel :is(button, input, select, textarea):disabled,
+body.lan-player #deckPanel :is(button, input, select, textarea):disabled,
+body.lan-player #chasePanel :is(button, input, select, textarea):disabled,
+body.lan-player #dramaticPanel :is(button, input, select, textarea):disabled,
+body.lan-player #resetToolsTabButton:disabled {
+  opacity: .38 !important;
+  filter: grayscale(.85);
+  cursor: not-allowed !important;
+}

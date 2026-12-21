@@ -17,6 +17,7 @@ import os
 import re
 import secrets
 import socket
+import sys
 import threading
 import time
 import urllib.parse
@@ -88,7 +89,8 @@ def load_config() -> dict:
                         value["bootstrapCode"] = code
                         value["bootstrapHash"] = hashlib.sha256(code.encode()).hexdigest()
                         save_config(value)
-                    print("\nFirst run setup code (enter this on the setup page): " + code + "\n")
+                    if "--reset" not in sys.argv:
+                        print("\nFirst run setup code (enter this on the setup page): " + code + "\n")
                 return value
         except (OSError, ValueError):
             pass
@@ -103,7 +105,8 @@ def load_config() -> dict:
         "visibilityOverrides": {},
     }
     save_config(value)
-    print("\nFirst run setup code (enter this on the setup page): " + bootstrap + "\n")
+    if "--reset" not in sys.argv:
+        print("\nFirst run setup code (enter this on the setup page): " + bootstrap + "\n")
     return value
 
 
@@ -254,6 +257,11 @@ class Handler(SimpleHTTPRequestHandler):
                     except ValueError: scene = {}
                 else: scene = {}
                 self.send_json(200, {"scene": scene, "revision": REVISION}); return
+            if path == "/api/tools":
+                target = data_path("tools/lan-active.json")
+                try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+                except (OSError, ValueError): shared = {}
+                self.send_json(200, {"state": shared, "revision": REVISION}); return
             if path == "/api/changes":
                 try: since = int(query.get("since", ["0"])[0])
                 except ValueError: since = 0
@@ -301,7 +309,7 @@ class Handler(SimpleHTTPRequestHandler):
                 account = {"name": "GM", "role": "gm"}
             else:
                 player = next((v for k, v in CONFIG["players"].items() if k.casefold() == name.casefold()), None)
-                if not player or not password_matches(password, player["password"]):
+                if not player or not password_matches(password, player.get("password", {})):
                     self.send_json(401, {"error": "Name or password is incorrect."}); return
                 account = {"name": player["name"], "role": "player"}
             token = secrets.token_urlsafe(32)
@@ -380,9 +388,10 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
             if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
             if user["role"] != "gm":
-                lock = EDIT_LOCKS.get(name)
-                if not name.startswith("characters/") or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
-                    self.send_json(423, {"error": "Lock this character before saving."}); return
+                if name != "external-links.json":
+                    lock = EDIT_LOCKS.get(name)
+                    if not name.startswith("characters/") or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
+                        self.send_json(423, {"error": "Lock this character before saving."}); return
             else:
                 lock = EDIT_LOCKS.get(name)
                 if lock and lock["name"] != user["name"] and lock["expires"] >= time.time():
@@ -412,12 +421,13 @@ class Handler(SimpleHTTPRequestHandler):
                         return marker_without_position(old) == marker_without_position(new)
                     return old == new
                 allowed = (set(scene) == set(previous)
-                    and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "zoom"})
+                    and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "strokes", "zoom"})
+                    and isinstance(scene.get("strokes"), list)
                     and isinstance(old_markers, list) and isinstance(new_markers, list)
                     and len(old_markers) == len(new_markers)
                     and all(player_marker_update(old, new) for old, new in zip(old_markers, new_markers)))
                 if not allowed:
-                    self.send_json(403, {"error": "Players can move existing tokens only. Fog and other map changes are GM-only."}); return
+                    self.send_json(403, {"error": "Players can draw and move existing tokens. Fog and other map changes are GM-only."}); return
                 merged_markers = []
                 for old_marker, new_marker in zip(old_markers, new_markers):
                     merged = dict(old_marker)
@@ -425,10 +435,26 @@ class Handler(SimpleHTTPRequestHandler):
                         merged["x"] = new_marker.get("x")
                         merged["y"] = new_marker.get("y")
                     merged_markers.append(merged)
-                scene = {**previous, "markers": merged_markers}
+                scene = {**previous, "markers": merged_markers, "strokes": scene["strokes"]}
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".lan-tmp")
             temp.write_text(json.dumps(scene, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
+            write_manifest()
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"ok": True, "revision": REVISION}); return
+        if path == "/api/tools":
+            target = data_path("tools/lan-active.json")
+            if method == "GET":
+                try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+                except (OSError, ValueError): shared = {}
+                self.send_json(200, {"state": shared}); return
+            if user["role"] != "gm":
+                self.send_json(403, {"error": "Only the GM can update shared table tools."}); return
+            state = body.get("state")
+            if not isinstance(state, dict): self.send_json(400, {"error": "Invalid tools state."}); return
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temp = target.with_name(target.name + ".lan-tmp")
+            temp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
             write_manifest()
             with STATE_LOCK: REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
@@ -476,7 +502,18 @@ def main():
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", help="Use an existing campaign data folder instead of ./data")
+    parser.add_argument("--reset", action="store_true", help="Reset GM and player passwords and print a new one-time setup code")
     args = parser.parse_args()
+    if args.reset:
+        bootstrap = secrets.token_urlsafe(18)
+        CONFIG["gm"] = {}
+        for player in CONFIG["players"].values():
+            player.pop("password", None)
+        CONFIG["bootstrapCode"] = bootstrap
+        CONFIG["bootstrapHash"] = hashlib.sha256(bootstrap.encode()).hexdigest()
+        save_config(CONFIG)
+        print("\nPasswords reset. Enter this setup code in the browser to set a new GM password:")
+        print(bootstrap + "\n")
     if args.data_dir:
         selected_data_root = Path(args.data_dir).expanduser().resolve()
         if not selected_data_root.is_dir():

@@ -15,8 +15,25 @@ network. No Python packages are required.
 
 If the computer firewall asks whether Python can accept local connections,
 allow it on the private/home network. The server listens on port 8765 by
-default; use `python3 lan_server.py --port 9000` (Mac) or `py -3 lan_server.py
---port 9000` (Windows) to choose another port.
+default. These command-line flags are available:
+
+| Flag | What it does |
+| --- | --- |
+| `--host ADDRESS` | Choose the network interface to bind to. The default is `0.0.0.0`, which allows other devices on the LAN to connect. |
+| `--port NUMBER` | Choose the listening port. The default is `8765`. |
+| `--data-dir PATH` | Use an existing campaign `data/` folder instead of the `data/` folder beside `lan_server.py`. |
+| `--reset` | Reset the GM and all player passwords, then print a new one-time setup code. Player names and visibility settings are kept. |
+
+For example, use `python3 lan_server.py --port 9000` on Mac or
+`py -3 lan_server.py --port 9000` on Windows to choose another port.
+
+To reset passwords after moving the folder to a new computer, stop the server,
+open Terminal or Command Prompt in the folder containing `lan_server.py`, and
+run `python3 lan_server.py --reset` (Mac) or `py -3 lan_server.py --reset`
+(Windows). Copy the new setup code printed in the terminal into the browser to
+set the GM password again. Then use the LAN
+session panel to set a new password for each existing player. This reset does
+not change the campaign `data/` folder.
 
 ## Shared data and permissions
 
@@ -34,8 +51,11 @@ The GM can set default visibility for characters, notes, and monsters, then
 switch individual players to an override. Rulebook files remain available to
 all logged-in users. Players can edit visible character files; a character is
 locked while someone edits it. The map is shared through `data/maps/lan-active.json`.
-Players can move existing tokens, while the server rejects changes to fog and
-the rest of the map. To start from a saved scene, the GM opens the Map workspace
+Players can draw and erase map sketches and move existing tokens, while the
+server rejects changes to fog and the rest of the map. Table tools are shared
+through `data/tools/lan-active.json`: the GM controls all tools other than
+Dice, which each player can use themselves. Players see the GM's selected tool
+and live table updates but cannot change those tools. To start from a saved scene, the GM opens the Map workspace
 and uses **Load selected** to load one from `data/maps/`; it then becomes the
 shared LAN map.
 

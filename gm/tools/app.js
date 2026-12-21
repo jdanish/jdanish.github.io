@@ -192,10 +192,107 @@
   }
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* app remains usable if storage is unavailable */ }
+    const lan = parentGM()?.lan;
+    if (lan?.me?.role === 'gm') {
+      clearTimeout(lanToolsSaveTimer);
+      lanToolsSaveTimer = setTimeout(() => lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {}), 180);
+    }
+  }
+  let lanToolsSaveTimer = 0;
+  let lanToolsInitRetry = 0;
+  let playerViewingPanel = '';
+  let lastRemoteToolPanel = '';
+  function applyRemoteToolsState(remote, keepPlayerPanel = false) {
+    if (!remote || !Array.isArray(remote.combatants)) return false;
+    try { state = JSON.parse(JSON.stringify(remote)); } catch { return false; }
+    setToolPanel(state.activeToolPanel || 'initiative', false);
+    if (keepPlayerPanel && parentGM()?.lan?.me?.role === 'player') setToolPanel(playerViewingPanel, false);
+    render();
+    updateDiceControls();
+    return true;
+  }
+  function setLanPlayerControls() {
+    document.body.classList.add('lan-player');
+    const readOnlyPanels = ['initiativePanel', 'deckPanel', 'chasePanel', 'dramaticPanel'];
+    const disablePanelControls = panel => panel.querySelectorAll('button, input, select, textarea').forEach(control => {
+      control.disabled = true;
+      control.tabIndex = -1;
+    });
+    readOnlyPanels.forEach(id => {
+      const panel = document.getElementById(id);
+      if (!panel) return;
+      panel.inert = true;
+      panel.setAttribute('aria-disabled', 'true');
+      disablePanelControls(panel);
+      new MutationObserver(() => disablePanelControls(panel)).observe(panel, { childList: true, subtree: true });
+    });
+    document.querySelectorAll('.tool-tabs [data-tool-panel]').forEach(button => {
+      button.disabled = false;
+    });
+    const resetButton = document.getElementById('resetToolsTabButton');
+    if (resetButton) { resetButton.disabled = true; resetButton.tabIndex = -1; }
+  }
+  async function initializeLanToolsSync() {
+    const lan = parentGM()?.lan;
+    if (!lan?.me) {
+      if (!lanToolsInitRetry) {
+        try {
+          const response = await fetch('/api/status', { cache: 'no-store' });
+          const status = response.ok ? await response.json() : {};
+          if (Object.prototype.hasOwnProperty.call(status, 'configured')) {
+            lanToolsInitRetry = window.setInterval(() => {
+              const current = parentGM()?.lan;
+              if (!current?.me) return;
+              window.clearInterval(lanToolsInitRetry);
+              lanToolsInitRetry = 0;
+              initializeLanToolsSync();
+            }, 200);
+          }
+        } catch {}
+      }
+      return;
+    }
+    if (lan.me.role === 'player') {
+      setLanPlayerControls();
+      initializeExternalLinks();
+    }
+    try {
+      const result = await lan.api('/api/tools');
+      if (result.state && Array.isArray(result.state.combatants)) {
+        applyRemoteToolsState(result.state);
+        lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
+      } else if (lan.me.role === 'gm') {
+        await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
+      } else {
+        state = { round: 0, combatants: [], activeId: null, initiativeDeck: null, extraDeck: shuffledDeck(), extraDiscard: [], cardDraws: [], activeToolPanel: 'initiative', chase: normalizeChase(null), dramaticTask: normalizeDramaticTask(null) };
+        render(); setToolPanel('initiative', false);
+      }
+    } catch {}
+    window.setInterval(async () => {
+      try {
+        const result = await lan.api('/api/tools');
+        const remote = result.state;
+        if (!remote || !Array.isArray(remote.combatants)) return;
+        const remotePanel = remote.activeToolPanel || 'initiative';
+        const keepPlayerPanel = Boolean(playerViewingPanel) && lan.me.role === 'player' && remotePanel === lastRemoteToolPanel;
+        const localComparable = keepPlayerPanel ? { ...state, activeToolPanel: remotePanel } : state;
+        if (remotePanel !== lastRemoteToolPanel) playerViewingPanel = '';
+        if (JSON.stringify(remote) !== JSON.stringify(localComparable)) applyRemoteToolsState(remote, keepPlayerPanel);
+        lastRemoteToolPanel = remotePanel;
+      } catch {}
+    }, 1200);
   }
   function parentGM() {
     try { return hostWindow()?.GM || null; } catch (_) { return null; }
   }
+  const playerToolActionGuard = event => {
+    if (parentGM()?.lan?.me?.role !== 'player') return;
+    if (!event.target?.closest?.('#initiativePanel, #deckPanel, #chasePanel, #dramaticPanel')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  document.addEventListener('click', playerToolActionGuard, true);
+  document.addEventListener('submit', playerToolActionGuard, true);
   function normalizeExternalLink(value) {
     if (!value || typeof value !== 'object') return null;
     const name = String(value.name || '').trim().slice(0, 80);
@@ -1672,7 +1769,14 @@
     return false;
   };
   document.querySelectorAll('[data-tool-panel]').forEach(button => {
-    button.addEventListener('click', () => setToolPanel(button.dataset.toolPanel));
+    button.addEventListener('click', () => {
+      if (parentGM()?.lan?.me?.role === 'player') {
+        playerViewingPanel = button.dataset.toolPanel;
+        setToolPanel(button.dataset.toolPanel, false);
+        return;
+      }
+      setToolPanel(button.dataset.toolPanel);
+    });
   });
   $('#externalLinkForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1703,7 +1807,8 @@
   $('#resetToolsTabButton').addEventListener('click',()=>$('#resetAll').click());
   renderExternalLinks();
   initializeExternalLinks();
-  setToolPanel(state.activeToolPanel);
+  setToolPanel(state.activeToolPanel, false);
+  initializeLanToolsSync();
   $('#dramaticAddForm').addEventListener('submit', event => {
     event.preventDefault();
     const input = $('#dramaticParticipantName');
