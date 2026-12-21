@@ -23,6 +23,7 @@
     "templates/character.md",
     "templates/monster.md",
     "tools/lan-active.json",
+    "tools/lan-dice-history.json",
     "workspace.json"
   ]
 }

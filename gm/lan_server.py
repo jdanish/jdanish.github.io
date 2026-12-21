@@ -34,6 +34,7 @@ PBKDF_ROUNDS = 310_000
 MAX_BODY = 32 * 1024 * 1024
 SESSION_TTL = 12 * 60 * 60
 LOCK_TTL = 90
+PRESENCE_TTL = 20
 STATE_LOCK = threading.RLock()
 SESSIONS = {}
 EDIT_LOCKS = {}
@@ -211,6 +212,20 @@ class Handler(SimpleHTTPRequestHandler):
             if not user: return
             if path == "/api/me":
                 self.send_json(200, {"name": user["name"], "role": user["role"], "players": public_players(), "revision": REVISION})
+                return
+            if path == "/api/presence":
+                now = time.time()
+                token = self.headers.get("Authorization", "")[7:]
+                with STATE_LOCK:
+                    session = SESSIONS.get(token)
+                    if session:
+                        session["presenceAt"] = now
+                    online = {}
+                    for active in SESSIONS.values():
+                        if active.get("presenceAt", 0) >= now - PRESENCE_TTL:
+                            online[(active["role"], active["name"])] = {"name": active["name"], "role": active["role"], "lastSeen": int(active["presenceAt"] * 1000)}
+                users = sorted(online.values(), key=lambda item: (item["role"] != "gm", item["name"].casefold()))
+                self.send_json(200, {"users": users, "ttl": PRESENCE_TTL})
                 return
             if path == "/api/admin":
                 if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
