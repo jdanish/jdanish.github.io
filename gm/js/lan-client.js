@@ -206,13 +206,12 @@
     const who = document.createElement('button'); who.textContent = me.name; who.title = 'Log out'; who.onclick = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {} token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); }; bar.appendChild(who); document.body.appendChild(bar);
   }
   window.addEventListener('gm-lan-changed', () => {
-    const refresh = () => {
-      if (document.querySelector('.sidebar-md-editor')) { window.setTimeout(refresh, 900); return; }
-      const active = window.GM.sidebarData?.getActiveDocument?.();
-      if (active?.path) window.GM.sidebarData.openDocument?.(active.path).catch?.(() => window.location.reload());
-      else window.GM.data?.readFile?.('rules.md').then?.((text) => { if (text !== null) window.GM.sidebarData?.setMarkdown?.('rules', text); }).catch?.(() => {});
-    };
-    refresh();
+    const active = window.GM.sidebarData?.getActiveDocument?.();
+    if (active?.path) {
+      window.GM.ui?.refreshActiveDocumentFromLan?.().catch?.(() => window.location.reload());
+    } else {
+      window.GM.data?.readFile?.('rules.md').then?.((text) => { if (text !== null) window.GM.sidebarData?.setMarkdown?.('rules', text); }).catch?.(() => {});
+    }
   });
   window.GM = window.GM || {};
   window.GM.lan = {

@@ -2127,6 +2127,9 @@
   function renderDiceHistory() {
     const list = $('#diceHistoryList');
     if (!list) return;
+    const clearButton = $('#clearDiceHistory');
+    const lanUser = parentGM()?.lan?.me;
+    if (clearButton) clearButton.hidden = Boolean(lanUser && lanUser.role !== 'gm');
     list.replaceChildren();
     if (!diceHistory.length) {
       const empty = document.createElement('p');
@@ -2230,6 +2233,7 @@
   }
   async function clearDiceHistory() {
     const lan = parentGM()?.lan;
+    if (lan?.me && lan.me.role !== 'gm') return;
     if (diceHistoryMode === 'lan' && lan?.me) {
       try {
         const result = await lan.api('/api/dice-history', { method: 'DELETE' });

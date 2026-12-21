@@ -5842,6 +5842,17 @@
     toggleSidebarDataPopup,
     syncBookVisibilityPopup,
     refreshSidebarFromData,
+    refreshActiveDocumentFromLan: async () => {
+      const active = window.GM.sidebarData?.getActiveDocument?.();
+      if (!active?.path) return false;
+      // Keep local text if the GM is actively editing this document. Otherwise
+      // reload it from the shared LAN data folder after another user saves.
+      if (sidebarMarkdownEditorState.kind === 'current'
+        && sidebarMarkdownEditorState.documentPath === active.path
+        && sidebarMarkdownEditorState.dirty) return false;
+      await window.GM.sidebarData?.openDocument?.(active.path);
+      return true;
+    },
     renderWorkspaceTabs,
     setCurrentSubTabBySectionKey,
     getSidebarTab,

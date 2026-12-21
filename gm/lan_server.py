@@ -518,6 +518,8 @@ class Handler(SimpleHTTPRequestHandler):
         user = self.require_user()
         if not user: return
         if path == "/api/dice-history":
+            if user["role"] != "gm":
+                self.send_json(403, {"error": "Only the GM can clear dice history."}); return
             target = data_path("tools/lan-dice-history.json")
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
