@@ -25,6 +25,10 @@ updates `data/manifest.json` after document or map changes. Those files are
 therefore ready to include when you upload the folder for the static version.
 Login records and session access settings are stored in the operating system
 user's `~/.savage-worlds-gm-lan/` folder, outside the site and campaign data.
+The LAN session panel shows the exact folder being used. If your uploadable
+campaign data lives in a different folder, start the server with
+`python3 lan_server.py --data-dir "/full/path/to/data"` (Mac) or
+`py -3 lan_server.py --data-dir "C:\\path\\to\\data"` (Windows).
 
 The GM can set default visibility for characters, notes, and monsters, then
 switch individual players to an override. Rulebook files remain available to

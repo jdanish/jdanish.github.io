@@ -533,7 +533,12 @@
   }
 
   async function createDirectory(path) {
-    if (state.lanMode) throw new Error('Create folders in the GM LAN data manager in a later session update.');
+    if (state.lanMode) {
+      const normalized = normalizePath(path);
+      if (!normalized) throw new Error('Enter a valid folder name.');
+      await window.GM.lan.api('/api/directory', { method: 'POST', body: JSON.stringify({ path: normalized }) });
+      return normalized;
+    }
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     const normalized = normalizePath(path);

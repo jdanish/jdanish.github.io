@@ -198,7 +198,7 @@
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'lan-player-workspace-20261220');
+      moduleUrl.searchParams.set('v', 'lan-create-directory-20261220');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {

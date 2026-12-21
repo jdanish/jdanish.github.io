@@ -2,9 +2,10 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon test",
-  "savedAt": "2026-12-17T22:53:34.914Z",
+  "savedAt": "2026-12-21T03:12:51.780Z",
   "scene": {
     "background": "images/dungeon-test-background.webp",
+    "backgroundAssetPath": "images/dungeon-test-background.webp",
     "markers": [
       {
         "id": "c3e45758-7510-4999-a57d-345072882dd3",
@@ -15,6 +16,28 @@
         "name": "Dragon",
         "linkPath": "monsters/fantasy/dragon.md",
         "color": "#d85b52"
+      },
+      {
+        "id": "m-1797822741994-0.6248121783929769",
+        "x": 947.7749755899101,
+        "y": 184.77131116504353,
+        "size": 39.98669350255096,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "JD",
+        "color": "#497fb9",
+        "image": ""
+      },
+      {
+        "id": "m-1797822755028-0.3567261483022295",
+        "x": 1006.397035050784,
+        "y": 468.87223639455783,
+        "size": 39.98669350255096,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "KC",
+        "color": "#497fb9",
+        "image": ""
       }
     ],
     "strokes": [],

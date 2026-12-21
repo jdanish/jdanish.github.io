@@ -212,7 +212,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/admin":
                 if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
                 documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md")]
-                self.send_json(200, {"players": public_players(), "documents": documents, "defaults": CONFIG["visibilityDefaults"], "documentDefaults": CONFIG["documentVisibilityDefaults"], "overrides": CONFIG["visibilityOverrides"]})
+                self.send_json(200, {"players": public_players(), "documents": documents, "dataFolder": str(DATA_ROOT), "defaults": CONFIG["visibilityDefaults"], "documentDefaults": CONFIG["documentVisibilityDefaults"], "overrides": CONFIG["visibilityOverrides"]})
                 return
             if path == "/api/files":
                 files = [name for name in list_data_files() if visible_to(user, name) and (user["role"] == "gm" or name != "manifest.json")]
@@ -313,6 +313,13 @@ class Handler(SimpleHTTPRequestHandler):
             token = self.headers.get("Authorization", "")[7:]
             SESSIONS.pop(token, None); self.send_json(200, {"ok": True}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
+        if path == "/api/directory":
+            try: name = clean_path(body.get("path", "")); target = data_path(name)
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            if not name: self.send_json(400, {"error": "Enter a valid folder path."}); return
+            target.mkdir(parents=True, exist_ok=True)
+            write_manifest()
+            self.send_json(200, {"ok": True, "path": name}); return
         if path == "/api/admin/player":
             name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
             if not name or name.casefold() == "gm" or len(name) > 50: self.send_json(400, {"error": "Enter a player name (not GM)."}); return
@@ -464,13 +471,21 @@ def local_ip() -> str:
 
 
 def main():
+    global DATA_ROOT
     parser = argparse.ArgumentParser(description="Run Savage Worlds GM on your local network")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--data-dir", help="Use an existing campaign data folder instead of ./data")
     args = parser.parse_args()
+    if args.data_dir:
+        selected_data_root = Path(args.data_dir).expanduser().resolve()
+        if not selected_data_root.is_dir():
+            parser.error("--data-dir must point to an existing data folder")
+        DATA_ROOT = selected_data_root
     server = Server((args.host, args.port), Handler)
     address = f"http://{local_ip()}:{args.port}/"
     print(f"Savage Worlds GM LAN server running at {address}")
+    print(f"Campaign data folder: {DATA_ROOT}")
     print("Keep this window open during the session. Press Ctrl+C to stop.")
     try:
         webbrowser.open(address)

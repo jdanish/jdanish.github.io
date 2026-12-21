@@ -52,20 +52,41 @@
   async function loadScene() {
     const lan = hostGM()?.lan;
     if (lan?.me) {
+      let seedSharedMap = false;
       try {
         const result = await lan.api('/api/map');
         const stored = result.scene;
         if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        else if (lan.me.role === 'gm') {
+          const databaseHandle = await database();
+          const localScene = await new Promise((resolve, reject) => {
+            const request = databaseHandle.transaction(STORE, 'readonly').objectStore(STORE).get('active');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          if (localScene && typeof localScene === 'object') {
+            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: Array.isArray(localScene.objectIcons) ? localScene.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
+            seedSharedMap = true;
+          }
+        }
       } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
       loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes();
       setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
       if (lan.me.role === 'player') {
         setMode('select');
+        const savedScenesRow = document.querySelector('.map-scene-storage-row');
+        if (savedScenesRow) { savedScenesRow.hidden = true; savedScenesRow.style.display = 'none'; }
         document.querySelectorAll('.map-control-panel button, .map-control-panel input, .map-control-panel select, .map-subtabs button').forEach((control) => { control.disabled = true; });
         document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn')) panel.hidden = true; });
         $('zoomIn').disabled = false; $('zoomOut').disabled = false; $('zoomRange').disabled = false; $('fitMap').disabled = false;
         $('mapControlsTab').disabled = false;
         status('Players can view the map and move tokens. The GM controls fog and other map changes.');
+      }
+      if (seedSharedMap) {
+        try {
+          await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
+          setMapSaveStatus('Saved', 'Your existing map has been published to the shared LAN data folder');
+        } catch (error) { setMapSaveStatus('Save failed', error.message || String(error)); status(`Could not publish the existing map: ${error.message || error}`); }
       }
       if (lan?.me) window.setInterval(async () => {
         if (pointer || currentStroke || currentFogStroke) return;
@@ -973,7 +994,13 @@
       fitMarkersToGrid();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
       $('gridVisible').checked = scene.gridVisible; $('sceneName').value = document.name || path.split('/').pop().replace(/\.json$/i, '');
-      setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); saveSoon();
+      setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton();
+      const lan = hostGM()?.lan;
+      if (lan?.me?.role === 'gm') {
+        clearTimeout(saveTimer);
+        await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
+        setMapSaveStatus('Saved', 'Loaded map is now shared with players and saved in the campaign data folder');
+      } else saveSoon();
       syncSceneDataControls(`Loaded “${document.name || 'map scene'}”.`);
       return true;
     } catch (error) { syncSceneDataControls(`Could not load scene: ${error?.message || error}`); }
