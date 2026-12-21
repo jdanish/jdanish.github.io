@@ -5870,8 +5870,7 @@
       if (sidebarMarkdownEditorState.kind === 'current'
         && sidebarMarkdownEditorState.documentPath === active.path
         && sidebarMarkdownEditorState.dirty) return false;
-      await window.GM.sidebarData?.openDocument?.(active.path);
-      return true;
+      return await window.GM.sidebarData?.refreshActiveDocumentIfChanged?.() || false;
     },
     renderWorkspaceTabs,
     setCurrentSubTabBySectionKey,

@@ -1206,6 +1206,16 @@ window.SIDEBAR_SECTIONS = [];
     return { ...activeDocumentMeta, path: activeDocumentPath, markdown: currentMarkdown };
   }
 
+  async function refreshActiveDocumentIfChanged() {
+    if (!activeDocumentPath || !window.GM.data?.getStatus?.().connected) return false;
+    const latest = await window.GM.data.readFile(activeDocumentPath);
+    if (latest === null) return false;
+    const latestMarkdown = stripFrontMatter(latest);
+    if (String(latestMarkdown).trim() === String(currentMarkdown).trim()) return false;
+    await openDocument(activeDocumentPath);
+    return true;
+  }
+
   function notifyInitiativeDocumentRefresh() {
     window.GM.tools?.sendMessage?.({ type: 'gm-refresh-initiative-documents' });
   }
@@ -1740,6 +1750,7 @@ window.SIDEBAR_SECTIONS = [];
     openDocument,
     closeDocument,
     getActiveDocument,
+    refreshActiveDocumentIfChanged,
     getActiveSections,
     getWorkspaceDocuments,
     getWorkspaceDocumentName,
