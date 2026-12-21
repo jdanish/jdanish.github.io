@@ -2,9 +2,10 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon test",
-  "savedAt": "2026-12-17T22:53:34.914Z",
+  "savedAt": "2026-12-21T23:38:31.304Z",
   "scene": {
     "background": "images/dungeon-test-background.webp",
+    "backgroundAssetPath": "images/dungeon-test-background.webp",
     "markers": [
       {
         "id": "c3e45758-7510-4999-a57d-345072882dd3",
@@ -15,6 +16,28 @@
         "name": "Dragon",
         "linkPath": "monsters/fantasy/dragon.md",
         "color": "#d85b52"
+      },
+      {
+        "id": "m-1797894446602-0.9886210726537302",
+        "x": 882.9689033403018,
+        "y": 189.46278794717938,
+        "size": 39.98669350255096,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "JD",
+        "color": "#497fb9",
+        "image": ""
+      },
+      {
+        "id": "m-1797894457912-0.05590591138821932",
+        "x": 997.9941129380333,
+        "y": 164.66487993836873,
+        "size": 39.98669350255096,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "KC",
+        "color": "#d51a9a",
+        "image": ""
       }
     ],
     "strokes": [],
@@ -2712,6 +2735,6 @@
         "name": "Hazard"
       }
     ],
-    "zoom": 1.1994889141802805
+    "zoom": 0.857153468387789
   }
 }

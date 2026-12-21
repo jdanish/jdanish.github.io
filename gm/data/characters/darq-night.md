@@ -42,6 +42,7 @@ portrait: images/darqnight.png
 
 - **CREDITS**: 450
 - [[starbreaker_star_marines/41?highlight=Explosive%20Brick|Explosive Brick]] ×3
+	- When a brick explodes, it deals 3d6 damage in a Large Blast Template, plus an additional d6 for each additional brick that detonates.
 - [[starbreaker_star_marines/41?highlight=Explosives%20Kit|Explosives Kit]]
 - Tool Kit
 
