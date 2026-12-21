@@ -223,9 +223,12 @@
   let lastRemoteToolPanel = '';
   function applyRemoteToolsState(remote, keepPlayerPanel = false) {
     if (!remote || !Array.isArray(remote.combatants)) return false;
+    const isPlayer = parentGM()?.lan?.me?.role === 'player';
+    const localPanel = isPlayer
+      ? (CHAT_ONLY ? 'chat' : (playerViewingPanel || document.body.dataset.activeToolPanel || 'initiative'))
+      : (remote.activeToolPanel || 'initiative');
     try { state = JSON.parse(JSON.stringify(remote)); } catch { return false; }
-    setToolPanel(CHAT_ONLY ? 'chat' : (state.activeToolPanel || 'initiative'), false);
-    if (keepPlayerPanel && parentGM()?.lan?.me?.role === 'player') setToolPanel(playerViewingPanel, false);
+    setToolPanel(isPlayer ? localPanel : (CHAT_ONLY ? 'chat' : (state.activeToolPanel || 'initiative')), false);
     render();
     updateDiceControls();
     return true;
@@ -284,7 +287,7 @@
         if (lan.me.role === 'gm' && hasSavedToolsState) {
           await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
         } else {
-          applyRemoteToolsState(result.state);
+          applyRemoteToolsState(result.state, lan.me.role === 'player');
           lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
         }
       } else if (lan.me.role === 'gm') {
@@ -315,10 +318,15 @@
           return;
         }
         const remotePanel = remote.activeToolPanel || 'initiative';
-        const keepPlayerPanel = Boolean(playerViewingPanel) && lan.me.role === 'player' && remotePanel === lastRemoteToolPanel;
-        const localComparable = keepPlayerPanel ? { ...state, activeToolPanel: remotePanel } : state;
-        if (remotePanel !== lastRemoteToolPanel) playerViewingPanel = '';
-        if (JSON.stringify(remote) !== JSON.stringify(localComparable)) applyRemoteToolsState(remote, keepPlayerPanel);
+        // The GM's active tab is presentation state for the GM only. Keep it
+        // out of player comparisons so shared content updates never switch a
+        // player's locally selected tab.
+        const localComparable = lan.me.role === 'player'
+          ? { ...state, activeToolPanel: remotePanel }
+          : state;
+        if (JSON.stringify(remote) !== JSON.stringify(localComparable)) {
+          applyRemoteToolsState(remote, lan.me.role === 'player');
+        }
         lastRemoteToolPanel = remotePanel;
       } catch {}
     }, 1200);
