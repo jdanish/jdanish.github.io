@@ -4,20 +4,61 @@
   let token = sessionStorage.getItem(TOKEN_KEY) || '';
   let currentMe = null;
   let revision = 0;
+  let connectionMessage = 'Connecting…';
+  let connectionOnline = false;
+  let saveMessage = 'No save yet';
+  let saveState = 'idle';
+  function renderStatus() {
+    const status = document.querySelector('.gm-lan-status');
+    if (!status) return;
+    status.textContent = `${connectionOnline ? 'Connected' : connectionMessage} · ${saveMessage}`;
+    status.classList.toggle('is-offline', !connectionOnline);
+    status.classList.toggle('is-saving', saveState === 'saving');
+    status.classList.toggle('is-save-error', saveState === 'error');
+    status.title = connectionOnline ? 'LAN connection is active' : 'LAN server connection is unavailable';
+  }
+  function setConnection(online, message = '') {
+    connectionOnline = Boolean(online);
+    connectionMessage = message || (connectionOnline ? 'Connected' : 'Connection lost');
+    renderStatus();
+  }
+  function setSave(state, message) {
+    saveState = state;
+    saveMessage = message;
+    renderStatus();
+  }
+  const isDataWrite = (path, method) => method !== 'GET' && /^\/api\/(file|map|tools|dice-history)(?:\?|$)/.test(path);
   const api = async (path, options = {}) => {
-    const response = await fetch(path, {
-      ...options,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) },
-      cache: 'no-store',
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `Server request failed (${response.status}).`);
-    return data;
+    const method = String(options.method || 'GET').toUpperCase();
+    const dataWrite = isDataWrite(path, method);
+    if (dataWrite) setSave('saving', 'Saving…');
+    try {
+      const response = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) },
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setConnection(true);
+        if (dataWrite) setSave('error', 'Save failed');
+        const error = new Error(data.error || `Server request failed (${response.status}).`);
+        if (data.code) error.code = data.code;
+        throw error;
+      }
+      setConnection(true);
+      if (dataWrite) setSave('saved', 'Changes saved');
+      return data;
+    } catch (error) {
+      if (error instanceof TypeError) setConnection(false, 'Connection lost');
+      if (dataWrite && saveState === 'saving') setSave('error', 'Save failed');
+      throw error;
+    }
   };
   function addStyles() {
     if (document.getElementById('gm-lan-style')) return;
     const style = document.createElement('style'); style.id = 'gm-lan-style';
-    style.textContent = `.gm-lan-screen{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;background:#11151bee;color:#f4f5f7;font:15px system-ui}.gm-lan-card{width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid #404650;border-radius:16px;background:#20242b;box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:#bec4ce;line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:#dbe1ea}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #505967;border-radius:8px;background:#15191f;color:#fff}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid #667085;border-radius:8px;background:#394354;color:white;cursor:pointer}.gm-lan-error{min-height:20px;color:#ffaaa6}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;gap:8px}.gm-lan-top button{padding:7px 10px;border:1px solid #777;border-radius:8px;background:#222d;color:#fff;cursor:pointer}.gm-lan-admin{position:fixed;inset:0;z-index:999998;display:grid;place-items:center;background:#0009;font:14px system-ui;color:#f5f6f8}.gm-lan-admin-card{box-sizing:border-box;width:min(720px,calc(100vw - 28px));height:min(640px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(300px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;resize:both;padding:20px;border:1px solid #48505c;border-radius:14px;background:#20242b}.gm-lan-admin h2{margin-top:0}.gm-lan-grid{display:grid;overflow:auto;max-width:100%;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:7px;align-items:center}.gm-lan-grid>div{padding:6px;border-bottom:1px solid #ffffff18}.gm-lan-grid label{text-align:center}.gm-lan-grid input{width:auto}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-close{float:right}`;
+    style.textContent = `.gm-lan-screen{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;background:#11151bee;color:#f4f5f7;font:15px system-ui}.gm-lan-card{width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid #404650;border-radius:16px;background:#20242b;box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:#bec4ce;line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:#dbe1ea}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #505967;border-radius:8px;background:#15191f;color:#fff}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid #667085;border-radius:8px;background:#394354;color:white;cursor:pointer}.gm-lan-error{min-height:20px;color:#ffaaa6}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;align-items:center;gap:8px}.gm-lan-top button{padding:7px 10px;border:1px solid #777;border-radius:8px;background:#222d;color:#fff;cursor:pointer}.gm-lan-status{max-width:min(55vw,360px);padding:7px 10px;border:1px solid #427550;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui}.gm-lan-status.is-offline{border-color:#a84747;background:#351b1bdc;color:#ffd8d5}.gm-lan-status.is-saving{border-color:#8b7736;color:#fff0b0}.gm-lan-status.is-save-error{border-color:#b74747;color:#ffd0cc}.gm-lan-admin{position:fixed;inset:0;z-index:999998;display:grid;place-items:center;background:#0009;font:14px system-ui;color:#f5f6f8}.gm-lan-admin-card{box-sizing:border-box;width:min(720px,calc(100vw - 28px));height:min(640px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(300px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;resize:both;padding:20px;border:1px solid #48505c;border-radius:14px;background:#20242b}.gm-lan-admin h2{margin-top:0}.gm-lan-grid{display:grid;overflow:auto;max-width:100%;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:7px;align-items:center}.gm-lan-grid>div{padding:6px;border-bottom:1px solid #ffffff18}.gm-lan-grid label{text-align:center}.gm-lan-grid input{width:auto}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-close{float:right}`;
     document.head.appendChild(style);
   }
   function showForm({ title, intro, fields, submitLabel, onSubmit }) {
@@ -215,8 +256,12 @@
   function addControls(me) {
     addStyles();
     const bar = document.createElement('div'); bar.className = 'gm-lan-top';
+    const status = document.createElement('span'); status.className = 'gm-lan-status';
+    bar.appendChild(status);
     if (me.role === 'gm') { const admin = document.createElement('button'); admin.textContent = 'LAN session'; admin.onclick = () => adminPanel().catch((e) => alert(e.message)); bar.appendChild(admin); }
     const who = document.createElement('button'); who.textContent = me.name; who.title = 'Log out'; who.onclick = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {} token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); }; bar.appendChild(who); document.body.appendChild(bar);
+    setConnection(true);
+    setSave('idle', 'No recent saves');
   }
   window.addEventListener('gm-lan-changed', () => {
     const active = window.GM.sidebarData?.getActiveDocument?.();

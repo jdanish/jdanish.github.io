@@ -5008,6 +5008,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   opacity: 0.55;
   cursor: not-allowed;
 }
+.sidebar-md-editor-status.conflict { color: #ffb6aa; font-weight: 700; }
 .sidebar-md-save-hint {
   font-size: 0.78rem;
   opacity: 0.72;

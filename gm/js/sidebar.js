@@ -1059,6 +1059,7 @@ window.SIDEBAR_SECTIONS = [];
   let currentMarkdown = loadStoredMarkdown('current') || getDefaultMarkdown('current');
   let activeDocumentPath = '';
   let activeDocumentMeta = { path: '', type: 'note', name: '' };
+  let activeDocumentBaseline = null;
   let openDocumentPaths = [];
   const documentMetaByPath = new Map();
   const WORKSPACE_STORAGE_KEY = 'gm_workspace_v1';
@@ -1480,6 +1481,7 @@ window.SIDEBAR_SECTIONS = [];
     const meta = parseDocumentMeta(path, text);
     activeDocumentPath = path;
     activeDocumentMeta = meta;
+    activeDocumentBaseline = text;
     notifyInitiativeDocumentRefresh();
     if (!openDocumentPaths.includes(path)) openDocumentPaths.push(path);
     importMarkdownFromText('current', stripFrontMatter(text), getWorkspaceSectionKind(meta, path));
@@ -1535,6 +1537,7 @@ window.SIDEBAR_SECTIONS = [];
     if (!path) {
       activeDocumentPath = '';
       activeDocumentMeta = { path: '', type: 'note', name: '' };
+      activeDocumentBaseline = null;
       currentMarkdown = '';
       currentSections = [];
       openDocumentPaths = [];
@@ -1545,6 +1548,7 @@ window.SIDEBAR_SECTIONS = [];
     }
     const meta = parseDocumentMeta(path, raw);
     activeDocumentMeta = meta;
+    activeDocumentBaseline = raw;
     if (raw) importMarkdownFromText('current', stripFrontMatter(raw), getWorkspaceSectionKind(meta, path));
     notifyInitiativeDocumentRefresh();
     await saveWorkspaceState();
@@ -1556,6 +1560,11 @@ window.SIDEBAR_SECTIONS = [];
     if (!window.GM.data?.getStatus?.().connected) return false;
     if (!activeDocumentPath) return false;
     const raw = await window.GM.data.readFile(activeDocumentPath);
+    if (activeDocumentBaseline !== null && raw !== activeDocumentBaseline) {
+      const conflict = new Error('This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.');
+      conflict.code = 'DOCUMENT_CONFLICT';
+      throw conflict;
+    }
     const match = String(raw || '').match(/^(---\s*\n[\s\S]*?\n---\s*\n?)/);
     let prefix = match ? match[1] : '';
     if (Object.prototype.hasOwnProperty.call(options, 'portrait')) {
@@ -1572,7 +1581,8 @@ window.SIDEBAR_SECTIONS = [];
       }
     }
     const body = `${prefix}${currentMarkdown.trim()}\n`;
-    await window.GM.data.writeFile(activeDocumentPath, body);
+    await window.GM.data.writeFile(activeDocumentPath, body, false, raw);
+    activeDocumentBaseline = body;
     await saveWorkspaceState();
     return true;
   }
@@ -1633,6 +1643,11 @@ window.SIDEBAR_SECTIONS = [];
       : currentMarkdown;
     const raw = await window.GM.data.readFile(oldPath);
     if (raw === null) throw new Error(`Document not found: ${oldPath}`);
+    if (activeDocumentBaseline !== null && raw !== activeDocumentBaseline) {
+      const conflict = new Error('This document changed in the shared data folder after you opened it. Your rename was canceled so it cannot overwrite the latest version. Reopen the document and try again.');
+      conflict.code = 'DOCUMENT_CONFLICT';
+      throw conflict;
+    }
     const frontMatterMatch = String(raw).match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
     let frontMatterLines = frontMatterMatch
       ? frontMatterMatch[1].split(/\r?\n/)
@@ -1649,6 +1664,7 @@ window.SIDEBAR_SECTIONS = [];
 
     activeDocumentPath = newPath;
     activeDocumentMeta = { ...activeDocumentMeta, path: newPath, name: cleaned, type: activeDocumentMeta.type || 'note' };
+    activeDocumentBaseline = updatedRaw;
     openDocumentPaths = openDocumentPaths.map((path) => path === oldPath ? newPath : path);
     if (!openDocumentPaths.includes(newPath)) openDocumentPaths.push(newPath);
     const cachedMeta = documentMetaByPath.get(oldPath);

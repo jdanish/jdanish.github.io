@@ -238,9 +238,11 @@
     return true;
   }
 
-  async function writeFile(path, text, _retried = false) {
+  async function writeFile(path, text, _retried = false, expectedText = undefined) {
     if (state.lanMode) {
-      const result = await window.GM.lan.api('/api/file', { method: 'PUT', body: JSON.stringify({ path: normalizePath(path), text: String(text || '') }) });
+      const payload = { path: normalizePath(path), text: String(text || '') };
+      if (expectedText !== undefined) payload.expectedText = String(expectedText ?? '');
+      const result = await window.GM.lan.api('/api/file', { method: 'PUT', body: JSON.stringify(payload) });
       return result.path || normalizePath(path);
     }
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
@@ -265,7 +267,7 @@
       return normalized;
     } catch (err) {
       if (!_retried && isStaleHandleError(err) && await refreshStoredFolderHandle()) {
-        return writeFile(path, text, true);
+        return writeFile(path, text, true, expectedText);
       }
       state.lastError = err?.message || String(err);
       throw err;

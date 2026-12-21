@@ -3338,6 +3338,7 @@
       }
       statusEl.textContent = sidebarMarkdownEditorState.dirty ? 'Unsaved' : 'Saved';
       statusEl.classList.toggle('unsaved', sidebarMarkdownEditorState.dirty);
+      statusEl.classList.remove('conflict');
     };
 
     const readMarkdown = () => {
@@ -3400,13 +3401,17 @@
 
         setDirty(false);
         statusEl.textContent = 'Saved';
+        statusEl.classList.remove('conflict');
         if (lanEditablePath) { await window.GM.lan.releaseLock(lanEditablePath); }
         window.GM.ui?.showToast?.(`Saved ${window.GM.sidebarData?.getActiveDocument?.()?.name || label}`);
         window.GM.popup?.hide?.();
       } catch (err) {
         console.error('Sidebar document save failed', err);
-        statusEl.textContent = `Save failed: ${err?.message || err}`;
+        const isConflict = err?.code === 'DOCUMENT_CONFLICT';
+        statusEl.textContent = isConflict ? `Conflict: ${err.message}` : `Save failed: ${err?.message || err}`;
+        statusEl.classList.toggle('conflict', isConflict);
         statusEl.classList.add('unsaved');
+        if (isConflict) window.GM.ui?.showToast?.('Save blocked: this document changed elsewhere. Your editor text is still open.');
       }
     };
 

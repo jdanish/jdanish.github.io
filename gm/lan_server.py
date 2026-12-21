@@ -451,10 +451,17 @@ class Handler(SimpleHTTPRequestHandler):
             text = str(body.get("text", ""))
             if len(text.encode("utf-8")) > MAX_BODY: self.send_json(413, {"error": "Document is too large."}); return
             target.parent.mkdir(parents=True, exist_ok=True)
-            temp = target.with_name(target.name + ".lan-tmp")
-            temp.write_text(text, encoding="utf-8"); temp.replace(target)
-            write_manifest()
-            with STATE_LOCK: REVISION += 1
+            with STATE_LOCK:
+                if "expectedText" in body:
+                    try: current_text = target.read_text(encoding="utf-8") if target.is_file() else None
+                    except OSError as error:
+                        self.send_json(500, {"error": f"Could not verify document before saving: {error}"}); return
+                    if current_text != str(body.get("expectedText", "")):
+                        self.send_json(409, {"error": "This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.", "code": "DOCUMENT_CONFLICT"}); return
+                temp = target.with_name(target.name + ".lan-tmp")
+                temp.write_text(text, encoding="utf-8"); temp.replace(target)
+                write_manifest()
+                REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
         if path == "/api/map":
             scene = body.get("scene")
