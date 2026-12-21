@@ -8,6 +8,7 @@
   const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
   const CHASE_TOKEN_COLORS = ['#2563eb','#dc2626','#15803d','#7e22ce','#c2410c','#0f766e','#be185d','#4338ca','#a16207','#0369a1','#4d7c0f','#9333ea'];
   const STORAGE_KEY = 'wildcard-table-v1';
+  const DICE_HISTORY_KEY = 'wildcard-dice-history-v1';
   const EXTERNAL_LINKS_KEY = 'wildcard-external-links-v1';
   const EXTERNAL_LINKS_FILE = 'external-links.json';
   const DEFAULT_EXTERNAL_LINKS = [{
@@ -33,6 +34,9 @@
   };
   let hasSavedToolsState = false;
   let state = loadState();
+  let diceHistory = [];
+  let diceHistoryMode = '';
+  let diceHistoryPollTimer = 0;
   let externalLinks = DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
   let externalLinksUpdatedAt = 0;
   let diceStyle = loadDiceStyle();
@@ -261,6 +265,7 @@
       setLanPlayerControls();
       initializeExternalLinks();
     }
+    initializeDiceHistorySync();
     try {
       const result = await lan.api('/api/tools');
       if (result.state && Array.isArray(result.state.combatants)) {
@@ -2119,11 +2124,123 @@
   }
   function makeDieId(){return crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;}
   function formatDie(die){return die.rolls.join(' + ');}
+  function renderDiceHistory() {
+    const list = $('#diceHistoryList');
+    if (!list) return;
+    list.replaceChildren();
+    if (!diceHistory.length) {
+      const empty = document.createElement('p');
+      empty.className = 'dice-history-empty';
+      empty.textContent = 'No rolls recorded yet.';
+      list.appendChild(empty);
+      return;
+    }
+    diceHistory.forEach(entry => {
+      const row = document.createElement('article');
+      row.className = 'dice-history-entry';
+      if (diceHistoryMode === 'lan' && entry.name) {
+        const name = document.createElement('strong');
+        name.className = 'dice-history-name';
+        name.textContent = entry.name;
+        row.appendChild(name);
+      }
+      const result = document.createElement('div');
+      result.className = 'roll-result dice-history-result';
+      if (entry.markup) result.innerHTML = sanitizeRollMarkup(entry.markup);
+      else result.textContent = entry.summary || 'Roll';
+      row.appendChild(result);
+      list.appendChild(row);
+    });
+  }
+  function sanitizeRollMarkup(markup) {
+    const source = new DOMParser().parseFromString(String(markup || '').slice(0, 12000), 'text/html').body;
+    const allowedTags = new Set(['DIV', 'SPAN', 'STRONG', 'SMALL']);
+    const allowedClasses = /^[a-zA-Z0-9 _-]{0,160}$/;
+    const copyNode = node => {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+      if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+      const copy = allowedTags.has(node.tagName) ? document.createElement(node.tagName.toLowerCase()) : document.createDocumentFragment();
+      if (copy.nodeType === Node.ELEMENT_NODE) {
+        const className = node.getAttribute('class') || '';
+        if (allowedClasses.test(className)) copy.className = className;
+        const label = node.getAttribute('aria-label');
+        if (label) copy.setAttribute('aria-label', label.slice(0, 200));
+        if (node.getAttribute('role') === 'img') copy.setAttribute('role', 'img');
+        for (const declaration of (node.getAttribute('style') || '').split(';')) {
+          const match = declaration.trim().match(/^(--die-color|--die-ink)\s*:\s*(#[0-9a-f]{6})$/i);
+          if (match) copy.style.setProperty(match[1], match[2]);
+        }
+      }
+      node.childNodes.forEach(child => copy.appendChild(copyNode(child)));
+      return copy;
+    };
+    const container = document.createElement('div');
+    source.childNodes.forEach(child => container.appendChild(copyNode(child)));
+    return container.innerHTML;
+  }
+  function loadLocalDiceHistory() {
+    try {
+      const value = JSON.parse(localStorage.getItem(DICE_HISTORY_KEY) || '[]');
+      diceHistory = Array.isArray(value) ? value.filter(item => item && (typeof item.markup === 'string' || typeof item.summary === 'string')) : [];
+    } catch { diceHistory = []; }
+    renderDiceHistory();
+  }
+  async function initializeDiceHistorySync() {
+    const lan = parentGM()?.lan;
+    if (!lan?.me) {
+      if (diceHistoryMode !== 'local') return;
+      loadLocalDiceHistory();
+      diceHistoryMode = 'local';
+      return;
+    }
+    diceHistoryMode = 'lan';
+    try {
+      const result = await lan.api('/api/dice-history');
+      diceHistory = Array.isArray(result.history) ? result.history : [];
+      renderDiceHistory();
+    } catch {}
+    if (!diceHistoryPollTimer) diceHistoryPollTimer = window.setInterval(async () => {
+      try {
+        const currentLan = parentGM()?.lan;
+        if (currentLan?.me) {
+          const result = await currentLan.api('/api/dice-history');
+          if (Array.isArray(result.history)) { diceHistory = result.history; diceHistoryMode = 'lan'; renderDiceHistory(); }
+        }
+      } catch {}
+    }, 1500);
+  }
+  function addDiceHistoryEntry(resultHtml) {
+    const lan = parentGM()?.lan;
+    if (diceHistoryMode === 'lan' && lan?.me) {
+      lan.api('/api/dice-history', { method: 'POST', body: JSON.stringify({ markup: resultHtml }) }).then(result => {
+        if (Array.isArray(result.history)) { diceHistory = result.history; renderDiceHistory(); }
+      }).catch(() => {});
+      return;
+    }
+    diceHistory.unshift({ id: makeDieId(), timestamp: Date.now(), markup: resultHtml });
+    try { localStorage.setItem(DICE_HISTORY_KEY, JSON.stringify(diceHistory)); } catch {}
+    renderDiceHistory();
+  }
+  async function clearDiceHistory() {
+    const lan = parentGM()?.lan;
+    if (diceHistoryMode === 'lan' && lan?.me) {
+      try {
+        const result = await lan.api('/api/dice-history', { method: 'DELETE' });
+        diceHistory = Array.isArray(result.history) ? result.history : [];
+      } catch { return; }
+    } else {
+      diceHistory = [];
+      try { localStorage.removeItem(DICE_HISTORY_KEY); } catch {}
+    }
+    clearDiceResults();
+    renderDiceHistory();
+  }
   function clearDiceResults(){
     rollAnimationSequence++;
     dicePhysicsBox?.clear();
     ui.result.classList.remove('is-rolling');
     ui.result.innerHTML='<span class="result-hint">Your roll will appear here.</span>';
+    ui.result.hidden=true;
     const status=$('#dicePhysicsStatus');
     if(dicePhysicsBox){status.hidden=true;}else if(!dicePhysicsReady){status.textContent='Local physics dice are ready to load.';status.hidden=false;}
     updateDiceControls();
@@ -2184,6 +2301,7 @@
     button.disabled=true;
     renderDicePool(true);
     ui.result.classList.add('is-rolling');
+    ui.result.hidden=false;
     $('#diceMode').disabled=true;$('#keepCount').disabled=true;$('#wildDie').disabled=true;$('#acesEnabled').disabled=true;document.querySelectorAll('.wild-toggle').forEach(toggle=>toggle.classList.add('is-disabled'));
     document.querySelectorAll('[data-dice-color]').forEach(input=>{input.disabled=true;});
     updatePaletteButtons(true);
@@ -2197,6 +2315,8 @@
     updateDiceControls();
     ui.result.innerHTML=resultHtml;
     $('#dicePhysicsStatus').hidden=true;
+    addDiceHistoryEntry(resultHtml);
+    ui.result.hidden=true;
   }
   function renderOutcomeMarks(score,target){
     if(score<target)return '<span class="roll-outcome-marks" role="img" aria-label="Failure"><span class="roll-outcome-mark failure" aria-hidden="true">×</span></span>';
@@ -2258,6 +2378,7 @@
     if(!$('#quickRoll').checked&&document.body.dataset.activeToolPanel==='dice')ensureDicePhysics().catch(showDicePhysicsError);
   });
   $('#resetDiceTray').addEventListener('click',resetDicePool);
+  $('#clearDiceHistory').addEventListener('click',clearDiceHistory);
   setupDiceColorControls();
   setupDiceThemeControl();
   syncSoundToggle();
@@ -2281,7 +2402,13 @@
     $('#targetNumber').value=target;
     const mode=$('#diceMode').value;
     const keepCount=Math.max(1,Math.min(traitCount,Number($('#keepCount').value)||1));
-    const traits=traitDice.map((die,index)=>({name:`Trait ${index+1} d${die.sides}`,sides:die.sides,baseColor:diceStyle.trait}));
+    const traitNameCounts=new Map();
+    const traits=traitDice.map(die=>{
+      const baseName=`Trait d${die.sides}`;
+      const count=(traitNameCounts.get(baseName)||0)+1;
+      traitNameCounts.set(baseName,count);
+      return {name:count===1?baseName:`${baseName} (${count})`,sides:die.sides,baseColor:diceStyle.trait};
+    });
     const displayOnly=mode==='display';
     const useWild=$('#wildDie').checked&&(traitCount===1||mode==='keep'||displayOnly);
     const rollInputs=[...traits,...(useWild?[{name:'Wild',sides:6,baseColor:diceStyle.wild}]:[])];
@@ -2348,6 +2475,7 @@
   });
   updateDiceControls();
   render();
+  initializeDiceHistorySync();
   if(hostWindow()){
     window.WildCardToolsReady=true;
     postToHost({type:'gm-tools-ready'});

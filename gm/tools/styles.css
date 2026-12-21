@@ -540,3 +540,16 @@ body.lan-player #resetToolsTabButton:disabled {
   filter: grayscale(.85);
   cursor: not-allowed !important;
 }
+.dice-results-section { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 13px; }
+.dice-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.dice-results-heading h3 { margin: 0; color: var(--muted); font: 10px var(--mono); letter-spacing: 1.3px; }
+.dice-results-heading .text-button { margin: 0; padding: 5px 0; }
+.dice-results-section .roll-result { margin-top: 0; }
+.dice-results-section > .roll-result[hidden] { display: none !important; }
+.dice-history-list { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; margin-top: 8px; }
+.dice-history-entry { display: grid; grid-template-columns: minmax(70px, 115px) minmax(0, 1fr); align-items: start; gap: 10px; }
+.dice-history-name { overflow-wrap: anywhere; color: var(--acid); font: 600 10px var(--sans); }
+.dice-history-result { min-width: 0; margin: 0; justify-content: flex-start; }
+.dice-history-result .dice-visual-results { margin-top: 0; }
+.dice-history-empty { margin: 0; padding: 8px 2px; color: #777b83; font-size: 10px; }
+@media(max-width:520px) { .dice-history-entry { grid-template-columns: minmax(64px, 85px) minmax(0, 1fr); gap: 7px; } }

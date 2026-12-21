@@ -262,6 +262,13 @@ class Handler(SimpleHTTPRequestHandler):
                 try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
                 except (OSError, ValueError): shared = {}
                 self.send_json(200, {"state": shared, "revision": REVISION}); return
+            if path == "/api/dice-history":
+                target = data_path("tools/lan-dice-history.json")
+                try:
+                    stored = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+                    history = stored.get("history", []) if isinstance(stored, dict) else []
+                except (OSError, ValueError): history = []
+                self.send_json(200, {"history": history if isinstance(history, list) else []}); return
             if path == "/api/changes":
                 try: since = int(query.get("since", ["0"])[0])
                 except ValueError: since = 0
@@ -320,6 +327,27 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/logout":
             token = self.headers.get("Authorization", "")[7:]
             SESSIONS.pop(token, None); self.send_json(200, {"ok": True}); return
+        if path == "/api/dice-history":
+            markup = str(body.get("markup", "")).strip()[:12000]
+            if not markup: self.send_json(400, {"error": "Enter a roll result."}); return
+            target = data_path("tools/lan-dice-history.json")
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with STATE_LOCK:
+                    try:
+                        stored = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+                        history = stored.get("history", []) if isinstance(stored, dict) else []
+                    except (OSError, ValueError): history = []
+                    if not isinstance(history, list): history = []
+                    history.insert(0, {"id": secrets.token_urlsafe(9), "timestamp": int(time.time() * 1000), "name": user["name"], "markup": markup})
+                    temp = target.with_name(target.name + ".lan-tmp")
+                    temp.write_text(json.dumps({"version": 1, "history": history}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    temp.replace(target)
+                    write_manifest()
+                    REVISION += 1
+            except (OSError, TypeError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not save dice history: {error}"}); return
+            self.send_json(200, {"history": history}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
         if path == "/api/directory":
             try: name = clean_path(body.get("path", "")); target = data_path(name)
@@ -465,6 +493,19 @@ class Handler(SimpleHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         user = self.require_user()
         if not user: return
+        if path == "/api/dice-history":
+            target = data_path("tools/lan-dice-history.json")
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with STATE_LOCK:
+                    temp = target.with_name(target.name + ".lan-tmp")
+                    temp.write_text('{"version": 1, "history": []}\n', encoding="utf-8")
+                    temp.replace(target)
+                    write_manifest()
+                    REVISION += 1
+            except OSError as error:
+                self.send_json(500, {"error": f"Could not clear dice history: {error}"}); return
+            self.send_json(200, {"history": []}); return
         if path == "/api/lock":
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: name = clean_path(query.get("path", [""])[0])
