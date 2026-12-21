@@ -14,6 +14,7 @@
   const SITE_SOUND_KEY = 'wildcard-sound-enabled-v1';
   let toolsPopoutWindow = null;
   let mapPopoutWindow = null;
+  let chatPopoutWindow = null;
   let mapPopoutWasOpen = false;
   let popoutMonitorTimer = null;
   let toolsDocumentsRefreshPending = false;
@@ -32,6 +33,7 @@
 
   function isToolsPopoutOpen() { return isOpenWindow(toolsPopoutWindow); }
   function isMapPopoutOpen() { return isOpenWindow(mapPopoutWindow); }
+  function isChatPopoutOpen() { return isOpenWindow(chatPopoutWindow); }
 
   function sendToolsMessage(payload) {
     const target = getToolsTarget();
@@ -49,12 +51,16 @@
   function syncPopoutControls() {
     const toolsButton = document.getElementById('toolsPopoutButton');
     const mapButton = document.getElementById('mapPopoutButton');
+    const chatButton = document.getElementById('chatPopoutButton');
     const toolsOpen = isToolsPopoutOpen();
     const mapOpen = isMapPopoutOpen();
+    const chatOpen = isChatPopoutOpen();
     const viewer = document.getElementById('viewerFrame');
     viewer?.classList.toggle('tools-popout-open', toolsOpen);
     viewer?.classList.toggle('map-popout-open', mapOpen);
+    viewer?.classList.toggle('chat-popout-open', chatOpen);
     document.getElementById('mapTabGroup')?.classList.toggle('active', mapOpen || document.getElementById('mapWorkspaceTab')?.getAttribute('aria-selected') === 'true');
+    document.getElementById('chatTabGroup')?.classList.toggle('active', chatOpen || document.getElementById('chatWorkspaceTab')?.getAttribute('aria-selected') === 'true');
     if (toolsButton) {
       toolsButton.textContent = toolsOpen ? '↙' : '↗';
       toolsButton.title = toolsOpen ? 'Return tools to this tab' : 'Open tools in a separate window';
@@ -67,6 +73,12 @@
       mapButton.setAttribute('aria-label', mapButton.title);
       mapButton.setAttribute('aria-pressed', String(mapOpen));
     }
+    if (chatButton) {
+      chatButton.textContent = chatOpen ? '↙' : '↗';
+      chatButton.title = chatOpen ? 'Return chat to this tab' : 'Open chat in a separate window';
+      chatButton.setAttribute('aria-label', chatButton.title);
+      chatButton.setAttribute('aria-pressed', String(chatOpen));
+    }
     if (mapPopoutWasOpen && !mapOpen) {
       try { document.getElementById('mapFrame')?.contentWindow?.location.reload(); } catch {}
     }
@@ -78,8 +90,9 @@
     popoutMonitorTimer = window.setInterval(() => {
       if (!isOpenWindow(toolsPopoutWindow)) toolsPopoutWindow = null;
       if (!isOpenWindow(mapPopoutWindow)) mapPopoutWindow = null;
+      if (!isOpenWindow(chatPopoutWindow)) chatPopoutWindow = null;
       syncPopoutControls();
-      if (!toolsPopoutWindow && !mapPopoutWindow) {
+      if (!toolsPopoutWindow && !mapPopoutWindow && !chatPopoutWindow) {
         window.clearInterval(popoutMonitorTimer);
         popoutMonitorTimer = null;
       }
@@ -108,6 +121,18 @@
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
+      return;
+    }
+    startPopoutMonitor();
+    syncPopoutControls();
+  }
+
+  function openChatPopout() {
+    if (isChatPopoutOpen()) { chatPopoutWindow.focus(); return; }
+    const target = new URL('tools/index.html?popout=1&chatOnly=1&v=lan-chat-popout-20261221', document.baseURI);
+    chatPopoutWindow = window.open(target.href, 'gm-chat-window', 'popup=yes,width=980,height=760');
+    if (!chatPopoutWindow) {
+      window.GM.ui?.showToast?.('Allow pop-up windows to open Chat separately.');
       return;
     }
     startPopoutMonitor();
@@ -229,6 +254,10 @@
       mapPopoutWindow.focus();
       return;
     }
+    if (chatActive && isChatPopoutOpen()) {
+      chatPopoutWindow.focus();
+      return;
+    }
     const main = document.querySelector('.main');
     const rulebooksTab = document.getElementById('rulebooksWorkspaceTab');
     const toolsTab = document.getElementById('toolsWorkspaceTab');
@@ -238,6 +267,7 @@
     const sessionsPanel = document.getElementById('sessionsPanel');
     const toolsTabGroup = document.getElementById('toolsTabGroup');
     const mapTabGroup = document.getElementById('mapTabGroup');
+    const chatTabGroup = document.getElementById('chatTabGroup');
     if (!main || !rulebooksTab || !toolsTab || !mapTab) return;
 
     main.classList.toggle('tools-mode', toolsActive);
@@ -261,6 +291,7 @@
     chatTab?.classList.toggle('active', chatActive);
     toolsTabGroup?.classList.toggle('active', toolsActive);
     mapTabGroup?.classList.toggle('active', mapActive || isMapPopoutOpen());
+    chatTabGroup?.classList.toggle('active', chatActive || isChatPopoutOpen());
     rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive && !sessionsActive && !chatActive));
     toolsTab.setAttribute('aria-selected', String(toolsActive));
     mapTab.setAttribute('aria-selected', String(mapActive));
@@ -5758,6 +5789,14 @@
       chatWorkspaceTab.addEventListener('click', () => setWorkspaceMode('chat'));
       chatWorkspaceTab.dataset.bound = 'true';
     }
+    const chatPopoutButton = document.getElementById('chatPopoutButton');
+    if (chatPopoutButton && chatPopoutButton.dataset.bound !== 'true') {
+      chatPopoutButton.addEventListener('click', () => {
+        if (isChatPopoutOpen()) closePopout(chatPopoutWindow);
+        else openChatPopout();
+      });
+      chatPopoutButton.dataset.bound = 'true';
+    }
     const mapPopoutButton = document.getElementById('mapPopoutButton');
     if (mapPopoutButton && mapPopoutButton.dataset.bound !== 'true') {
       mapPopoutButton.addEventListener('click', () => {
@@ -5781,7 +5820,8 @@
       window.addEventListener('message', (event) => {
         const isFrame = event.source === toolsFrame?.contentWindow || event.source === chatFrame?.contentWindow;
         const isPopout = event.source === toolsPopoutWindow;
-        if (!isFrame && !isPopout) return;
+        const isChatPopout = event.source === chatPopoutWindow;
+        if (!isFrame && !isPopout && !isChatPopout) return;
         if (event.source === toolsFrame?.contentWindow && isToolsPopoutOpen()) return;
         if (event.data?.type === 'gm-tracker-updated') {
           updateTrackerInputs(event.data.key, event.data.value);
@@ -5820,6 +5860,9 @@
     window.addEventListener('message', (event) => {
       if (event.source === toolsPopoutWindow && event.data?.type === 'gm-popout-return') {
         closePopout(toolsPopoutWindow);
+      }
+      if (event.source === chatPopoutWindow && event.data?.type === 'gm-popout-return') {
+        closePopout(chatPopoutWindow);
       }
     });
     if (!trackerStorageListenerBound) {

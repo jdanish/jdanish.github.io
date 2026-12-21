@@ -5491,7 +5491,8 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   background: var(--panel-2);
   overflow: hidden;
 }
-.tools-tab-group #toolsWorkspaceTab { border: 0; border-radius: 0; background: transparent !important; color: var(--text); }
+.tools-tab-group #toolsWorkspaceTab,
+.tools-tab-group #chatWorkspaceTab { border: 0; border-radius: 0; background: transparent !important; color: var(--text); }
 .map-tab-group #mapWorkspaceTab { border: 0; border-radius: 0; background: transparent !important; color: var(--text); }
 .tools-tab-group .workspace-popout-button {
   width: 34px;
@@ -5502,7 +5503,8 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   border-radius: 0;
 }
 .tools-tab-group.active { background: var(--accent); border-color: var(--accent-strong); }
-.tools-tab-group.active #toolsWorkspaceTab { background: transparent !important; border-color: transparent !important; }
+.tools-tab-group.active #toolsWorkspaceTab,
+.tools-tab-group.active #chatWorkspaceTab { background: transparent !important; border-color: transparent !important; }
 .map-tab-group.active #mapWorkspaceTab { background: transparent !important; border-color: transparent !important; }
 .tools-tab-group.active .workspace-popout-button { border-left-color: var(--accent-strong); color: var(--text); }
 .rulebooks-controls {
@@ -5554,8 +5556,8 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 .main.chat-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
 .lan-only-chat-workspace-tab { display: none !important; }
 body.lan-session .lan-only-chat-workspace-tab { display: inline-flex !important; }
-.lan-only-chat-workspace-tab.has-unread { position: relative; }
-.lan-only-chat-workspace-tab.has-unread::after { content: attr(data-unread-count); position: absolute; top: 1px; right: 2px; min-width: 16px; height: 16px; display: grid; place-items: center; padding: 0 3px; border-radius: 999px; background: #d94645; color: #fff; font: 700 9px var(--sans); line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
+.lan-only-chat-workspace-tab #chatWorkspaceTab.has-unread { position: relative; }
+.lan-only-chat-workspace-tab #chatWorkspaceTab.has-unread::after { content: attr(data-unread-count); position: absolute; top: 1px; right: 2px; min-width: 16px; height: 16px; display: grid; place-items: center; padding: 0 3px; border-radius: 999px; background: #d94645; color: #fff; font: 700 9px var(--sans); line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
 .main.map-mode .rulebooks-controls,
 .main.map-mode .viewer-shell > .topbar { display: none !important; }
 .main.map-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
@@ -5628,6 +5630,18 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
 .main.tools-mode #viewerFrame.tools-popout-open .tools-frame { display: none !important; }
 .main.tools-mode #viewerFrame.tools-popout-open::after {
   content: "Tools are open in a separate window. Use ↙ beside the Tools tab to return them here.";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 14px;
+}
+.main.chat-mode #viewerFrame.chat-popout-open .chat-frame { display: none !important; }
+.main.chat-mode #viewerFrame.chat-popout-open::after {
+  content: "Chat is open in a separate window. Use ↙ beside the Chat tab to return it here.";
   position: absolute;
   inset: 0;
   display: grid;
