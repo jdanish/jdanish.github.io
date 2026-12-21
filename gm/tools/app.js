@@ -37,6 +37,11 @@
   let diceHistory = [];
   let diceHistoryMode = '';
   let diceHistoryPollTimer = 0;
+  let chatMessages = [];
+  let chatPollTimer = 0;
+  let chatInitialized = false;
+  let chatKnownMessageIds = new Set();
+  let chatUnreadCount = 0;
   let externalLinks = DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
   let externalLinksUpdatedAt = 0;
   let diceStyle = loadDiceStyle();
@@ -261,6 +266,8 @@
       }
       return;
     }
+    document.body.classList.add('lan-session');
+    initializeLanChatSync();
     if (lan.me.role === 'player') {
       setLanPlayerControls();
       initializeExternalLinks();
@@ -1030,18 +1037,25 @@
     }
   }
   function setToolPanel(panel, persist = true) {
-    const activePanel = ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].includes(panel) ? panel : 'initiative';
+    const lanActive = Boolean(parentGM()?.lan?.me);
+    const activePanel = panel === 'chat' && lanActive ? 'chat'
+      : ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].includes(panel) ? panel : 'initiative';
     document.body.dataset.activeToolPanel = activePanel;
-    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].forEach(name => {
+    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links', 'chat'].forEach(name => {
       document.body.classList.toggle(`tool-tab-${name}`, activePanel === name);
     });
-    state.activeToolPanel = activePanel;
+    if (activePanel !== 'chat') state.activeToolPanel = activePanel;
     document.querySelectorAll('[data-tool-panel]').forEach(button => {
       const selected = button.dataset.toolPanel === activePanel;
       button.classList.toggle('active', selected);
       button.setAttribute('aria-selected', String(selected));
     });
-    if (persist) save();
+    if (persist && activePanel !== 'chat') save();
+    if (activePanel === 'chat') {
+      chatUnreadCount = 0;
+      reportChatUnread();
+      renderChatMessages();
+    }
     if (activePanel === 'dice' && !$('#quickRoll')?.checked) ensureDicePhysics().catch(showDicePhysicsError);
   }
   function shuffledDeck() {
@@ -2194,6 +2208,144 @@
       diceHistory = Array.isArray(value) ? value.filter(item => item && (typeof item.markup === 'string' || typeof item.summary === 'string')) : [];
     } catch { diceHistory = []; }
     renderDiceHistory();
+  }
+  function chatIsOpen() {
+    return document.body.dataset.activeToolPanel === 'chat';
+  }
+  function reportChatUnread() {
+    const tab = $('#chatTab');
+    if (!tab) return;
+    tab.dataset.unreadCount = chatUnreadCount > 99 ? '99+' : String(chatUnreadCount);
+    tab.classList.toggle('has-unread', chatUnreadCount > 0);
+    tab.title = chatUnreadCount ? `${chatUnreadCount} unread chat message${chatUnreadCount === 1 ? '' : 's'}` : 'Chat';
+    tab.setAttribute('aria-label', chatUnreadCount ? `Chat, ${chatUnreadCount} unread message${chatUnreadCount === 1 ? '' : 's'}` : 'Chat');
+  }
+  function updateChatRecipients(players = []) {
+    const select = $('#chatRecipient');
+    const me = parentGM()?.lan?.me;
+    if (!select) return;
+    const previous = select.value;
+    const options = [
+      { value: 'all', label: 'Everyone' },
+      ...(me?.role === 'gm' ? [] : [{ value: 'gm', label: 'GM only' }]),
+      ...players.filter((player) => player?.name && player.name.toLowerCase() !== String(me?.name || '').toLowerCase())
+        .map((player) => ({ value: `person:${player.name}`, label: player.name })),
+    ];
+    select.replaceChildren(...options.map((option) => {
+      const item = document.createElement('option'); item.value = option.value; item.textContent = option.label; return item;
+    }));
+    if (options.some((option) => option.value === previous)) select.value = previous;
+  }
+  function formatChatTime(timestamp) {
+    const date = new Date(Number(timestamp));
+    return Number.isNaN(date.getTime()) ? '--:--' : `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+  function renderChatMessages(force = false) {
+    const list = $('#chatMessages');
+    if (!list) return;
+    const signature = chatMessages.map((message) => `${message.id}:${message.text}`).join('|');
+    if (!force && signature === list.dataset.signature) return;
+    const shouldScroll = chatIsOpen() && (list.scrollHeight - list.scrollTop - list.clientHeight < 80 || !list.dataset.signature);
+    list.dataset.signature = signature;
+    list.replaceChildren();
+    if (!chatMessages.length) {
+      const empty = document.createElement('p'); empty.className = 'chat-empty'; empty.textContent = 'No messages yet.'; list.appendChild(empty); return;
+    }
+    chatMessages.forEach((message) => {
+      const article = document.createElement('article'); article.className = 'chat-message';
+      if (message.from === parentGM()?.lan?.me?.name) article.classList.add('is-own-message');
+      const meta = document.createElement('div'); meta.className = 'chat-message-meta';
+      const sender = document.createElement('strong'); sender.className = 'chat-message-sender'; sender.textContent = message.from || 'Unknown';
+      const recipient = document.createElement('span'); recipient.className = 'chat-message-recipient';
+      recipient.textContent = message.recipientType === 'all' ? 'Everyone' : (message.recipientType === 'gm' ? 'GM only' : `To ${message.recipient || 'player'}`);
+      const time = document.createElement('time'); time.className = 'chat-message-time'; time.textContent = formatChatTime(message.timestamp); time.dateTime = new Date(Number(message.timestamp)).toISOString?.() || '';
+      meta.append(sender, recipient, time);
+      const text = document.createElement('p'); text.className = 'chat-message-text'; text.textContent = message.text || '';
+      article.append(meta, text); list.appendChild(article);
+    });
+    if (shouldScroll) list.scrollTop = list.scrollHeight;
+  }
+  async function refreshLanChat() {
+    const lan = parentGM()?.lan;
+    if (!lan?.me) return;
+    try {
+      const result = await lan.api('/api/chat');
+      const messages = Array.isArray(result.messages) ? result.messages : [];
+      updateChatRecipients(result.players || lan.me.players || []);
+      if (!chatInitialized) {
+        messages.forEach((message) => chatKnownMessageIds.add(message.id));
+        chatInitialized = true;
+      } else {
+        if (messages.length === 0 && chatMessages.length > 0) {
+          chatKnownMessageIds.clear();
+          chatUnreadCount = 0;
+        }
+        messages.forEach((message) => {
+          if (chatKnownMessageIds.has(message.id)) return;
+          chatKnownMessageIds.add(message.id);
+          if (message.from !== lan.me.name && !chatIsOpen()) chatUnreadCount += 1;
+        });
+      }
+      chatMessages = messages;
+      if (chatIsOpen()) chatUnreadCount = 0;
+      renderChatMessages();
+      reportChatUnread();
+    } catch (error) {
+      const status = $('#chatStatus');
+      if (status) status.textContent = `Chat unavailable: ${error.message || error}`;
+    }
+  }
+  function initializeLanChatSync() {
+    const lan = parentGM()?.lan;
+    if (!lan?.me) return;
+    const clearButton = $('#clearChatHistory');
+    if (clearButton) clearButton.hidden = lan.me.role !== 'gm';
+    updateChatRecipients(lan.me.players || []);
+    refreshLanChat();
+    if (chatPollTimer) return;
+    chatPollTimer = window.setInterval(refreshLanChat, 1800);
+    $('#chatForm')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const input = $('#chatText'); const status = $('#chatStatus'); const sendButton = event.currentTarget.querySelector('[type="submit"]');
+      const text = String(input?.value || '').trim();
+      if (!text) return;
+      const selected = $('#chatRecipient')?.value || 'all';
+      const payload = selected === 'all' ? { recipientType: 'all' }
+        : selected === 'gm' ? { recipientType: 'gm' }
+          : { recipientType: 'person', recipient: selected.slice('person:'.length) };
+      sendButton.disabled = true;
+      if (status) status.textContent = 'Sending…';
+      try {
+        const result = await lan.api('/api/chat', { method: 'POST', body: JSON.stringify({ ...payload, text }) });
+        if (result.message) {
+          chatMessages = [...chatMessages.filter((message) => message.id !== result.message.id), result.message];
+          chatKnownMessageIds.add(result.message.id);
+          renderChatMessages(true);
+        }
+        input.value = '';
+        if (status) status.textContent = 'Sent';
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Could not send message.';
+      } finally { sendButton.disabled = false; }
+    });
+    $('#clearChatHistory')?.addEventListener('click', async () => {
+      if (lan.me.role !== 'gm') return;
+      const button = $('#clearChatHistory'); button.disabled = true;
+      try {
+        await lan.api('/api/chat', { method: 'DELETE' });
+        chatMessages = []; chatKnownMessageIds.clear(); chatUnreadCount = 0;
+        renderChatMessages(true); reportChatUnread();
+        const status = $('#chatStatus'); if (status) status.textContent = 'Chat history cleared.';
+      } catch (error) {
+        const status = $('#chatStatus'); if (status) status.textContent = error.message || 'Could not clear chat history.';
+      } finally { button.disabled = false; }
+    });
+    document.querySelectorAll('[data-chat-emoji]').forEach((button) => button.addEventListener('click', () => {
+      const input = $('#chatText');
+      if (!input) return;
+      const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start;
+      input.setRangeText(button.dataset.chatEmoji || '', start, end, 'end'); input.focus();
+    }));
   }
   async function initializeDiceHistorySync() {
     const lan = parentGM()?.lan;

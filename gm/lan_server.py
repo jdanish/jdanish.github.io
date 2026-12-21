@@ -30,6 +30,7 @@ APP_ROOT = Path(__file__).resolve().parent
 DATA_ROOT = (APP_ROOT / "data").resolve()
 HOME_STATE = Path.home() / ".savage-worlds-gm-lan"
 CONFIG_FILE = HOME_STATE / "session.json"
+CHAT_HISTORY_FILE = HOME_STATE / "chat-history.json"
 PBKDF_ROUNDS = 310_000
 MAX_BODY = 32 * 1024 * 1024
 SESSION_TTL = 12 * 60 * 60
@@ -124,6 +125,33 @@ CONFIG = load_config()
 
 def public_players() -> List[dict]:
     return [{"name": name} for name in sorted(CONFIG["players"], key=str.casefold)]
+
+
+def read_chat_history() -> list[dict]:
+    try:
+        value = json.loads(CHAT_HISTORY_FILE.read_text(encoding="utf-8")) if CHAT_HISTORY_FILE.is_file() else []
+    except (OSError, ValueError):
+        return []
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def write_chat_history(history: list[dict]) -> None:
+    HOME_STATE.mkdir(parents=True, exist_ok=True)
+    temp = CHAT_HISTORY_FILE.with_name(CHAT_HISTORY_FILE.name + ".lan-tmp")
+    temp.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temp.replace(CHAT_HISTORY_FILE)
+
+
+def chat_message_visible(message: dict, user: dict) -> bool:
+    if user["role"] == "gm" or message.get("from") == user["name"]:
+        return True
+    recipient_type = message.get("recipientType")
+    if recipient_type == "all":
+        return True
+    if recipient_type == "gm":
+        return False
+    recipient = str(message.get("recipient", ""))
+    return recipient.casefold() == str(user["name"]).casefold()
 
 
 def visible_to(user: dict, path: str) -> bool:
@@ -226,6 +254,12 @@ class Handler(SimpleHTTPRequestHandler):
                             online[(active["role"], active["name"])] = {"name": active["name"], "role": active["role"], "lastSeen": int(active["presenceAt"] * 1000)}
                 users = sorted(online.values(), key=lambda item: (item["role"] != "gm", item["name"].casefold()))
                 self.send_json(200, {"users": users, "ttl": PRESENCE_TTL})
+                return
+            if path == "/api/chat":
+                with STATE_LOCK:
+                    messages = read_chat_history()
+                visible = [message for message in messages if chat_message_visible(message, user)]
+                self.send_json(200, {"messages": visible, "players": public_players()})
                 return
             if path == "/api/admin":
                 if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
@@ -363,6 +397,39 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save dice history: {error}"}); return
             self.send_json(200, {"history": history}); return
+        if path == "/api/chat":
+            text = str(body.get("text", "")).strip()
+            if not text:
+                self.send_json(400, {"error": "Enter a message first."}); return
+            if len(text) > 2000:
+                self.send_json(400, {"error": "Messages can be up to 2,000 characters."}); return
+            recipient_type = str(body.get("recipientType", "all"))
+            recipient = ""
+            if recipient_type == "all":
+                recipient_label = "Everyone"
+            elif recipient_type == "gm":
+                recipient_label = "GM only"
+            else:
+                requested = str(body.get("recipient", "")).strip()
+                target_player = next((name for name in CONFIG["players"] if name.casefold() == requested.casefold()), None)
+                if requested.casefold() == "gm":
+                    recipient_type = "gm"
+                    recipient_label = "GM only"
+                elif target_player:
+                    recipient_type = "person"
+                    recipient = target_player
+                    recipient_label = target_player
+                else:
+                    self.send_json(400, {"error": "Choose a valid chat recipient."}); return
+            message = {"id": secrets.token_urlsafe(10), "timestamp": int(time.time() * 1000), "from": user["name"], "fromRole": user["role"], "recipientType": recipient_type, "recipient": recipient, "recipientLabel": recipient_label, "text": text}
+            try:
+                with STATE_LOCK:
+                    history = read_chat_history()
+                    history.append(message)
+                    write_chat_history(history)
+            except OSError as error:
+                self.send_json(500, {"error": f"Could not save chat message: {error}"}); return
+            self.send_json(200, {"message": message}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
         if path == "/api/directory":
             try: name = clean_path(body.get("path", "")); target = data_path(name)
@@ -554,6 +621,15 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as error:
                 self.send_json(500, {"error": f"Could not clear dice history: {error}"}); return
             self.send_json(200, {"history": []}); return
+        if path == "/api/chat":
+            if user["role"] != "gm":
+                self.send_json(403, {"error": "Only the GM can clear chat history."}); return
+            try:
+                with STATE_LOCK:
+                    write_chat_history([])
+            except OSError as error:
+                self.send_json(500, {"error": f"Could not clear chat history: {error}"}); return
+            self.send_json(200, {"messages": []}); return
         if path == "/api/lock":
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: name = clean_path(query.get("path", [""])[0])

@@ -657,6 +657,12 @@ details[open] > summary::before { transform: rotate(90deg); }
   top: 50%;
   margin-top: -6px;
 }
+.tabs button.missing-local-pdf,
+.tabs button.checking-local-pdf {
+  opacity: .38 !important;
+  filter: grayscale(1);
+  cursor: not-allowed !important;
+}
 
 .viewer-shell {
   display: flex;

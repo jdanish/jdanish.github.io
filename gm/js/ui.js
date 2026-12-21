@@ -449,7 +449,54 @@
       button.textContent = `${book.title} · p. ${getDisplayPage(tab)}`;
       button.classList.toggle('active', !document.querySelector('.main')?.classList.contains('tools-mode') && tab === getCurrentTab());
       button.classList.toggle('loading', Boolean(window.GM.pdfviewer?.isTabLoading?.(tab)));
+      const isLan = window.GM.data?.getStatus?.().mode === 'lan';
+      const exists = lanPdfAvailability.get(tab);
+      const unavailable = isLan && exists === false;
+      const pending = isLan && exists === undefined;
+      button.disabled = unavailable || pending;
+      button.classList.toggle('missing-local-pdf', unavailable);
+      button.classList.toggle('checking-local-pdf', pending);
+      if (unavailable) {
+        button.title = `Unavailable in LAN mode: ${book.file || 'PDF path not set'} is not present on the GM computer.`;
+        button.setAttribute('aria-label', `${book.title}, PDF unavailable locally`);
+      } else if (pending) {
+        button.title = 'Checking that this PDF is available on the GM computer…';
+        button.setAttribute('aria-label', `${book.title}, checking local PDF`);
+      } else {
+        button.removeAttribute('title');
+        button.setAttribute('aria-label', `${book.title} page ${getDisplayPage(tab)}`);
+      }
     });
+  }
+
+  const lanPdfAvailability = new Map();
+  let lanPdfCheckSignature = '';
+  let lanPdfCheckPromise = null;
+  async function refreshLanPdfAvailability() {
+    if (window.GM.data?.getStatus?.().mode !== 'lan') return;
+    const entries = getBookEntries();
+    const signature = entries.map(([key, book]) => `${key}:${book.file || ''}`).join('|');
+    if (signature === lanPdfCheckSignature) return lanPdfCheckPromise;
+    lanPdfCheckSignature = signature;
+    lanPdfAvailability.clear();
+    updateTabButtonLabels();
+    lanPdfCheckPromise = Promise.all(entries.map(async ([key, book]) => {
+      const path = String(book.file || '').trim();
+      if (!path || !/\.pdf(?:$|[?#])/i.test(path)) return [key, false];
+      try {
+        const url = new URL(path, document.baseURI);
+        if (url.origin !== window.location.origin) return [key, false];
+        const response = await fetch(url.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+        return [key, response.ok];
+      } catch { return [key, false]; }
+    })).then((results) => {
+      results.forEach(([key, exists]) => lanPdfAvailability.set(key, exists));
+      updateTabButtonLabels();
+    }).catch(() => {
+      entries.forEach(([key]) => lanPdfAvailability.set(key, false));
+      updateTabButtonLabels();
+    });
+    return lanPdfCheckPromise;
   }
 
 
@@ -5416,6 +5463,7 @@
     });
 
     updateTabButtonLabels();
+    refreshLanPdfAvailability();
   }
 
   function buildPageButtons(tab) {

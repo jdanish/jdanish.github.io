@@ -16,6 +16,7 @@
     status.classList.toggle('is-offline', !connectionOnline);
     status.classList.toggle('is-saving', saveState === 'saving');
     status.classList.toggle('is-save-error', saveState === 'error');
+    status.setAttribute('aria-live', 'polite');
     status.title = connectionOnline ? 'LAN connection is active' : 'LAN server connection is unavailable';
   }
   function setConnection(online, message = '') {
