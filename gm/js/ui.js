@@ -827,6 +827,25 @@
     markReadOnlySensitive(button);
   }
 
+  function updateDocumentEditLocks(locks = {}) {
+    const me = window.GM.lan?.me;
+    updateReadOnlyInterface();
+    document.querySelectorAll('[data-edit-document-path]').forEach((button) => {
+      const path = button.dataset.editDocumentPath;
+      const lock = locks?.[path];
+      const heldByOther = Boolean(lock && me && lock.name !== me.name);
+      if (heldByOther) {
+        button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
+      }
+      button.classList.toggle('is-lock-disabled', heldByOther);
+      if (heldByOther) {
+        button.title = `Being edited by ${lock.name}`;
+        if (button.dataset.editDocumentLabel) button.setAttribute('aria-label', `${button.dataset.editDocumentLabel} (being edited by ${lock.name})`);
+      }
+    });
+  }
+
   function setWorkspaceDocumentDirty(path, dirty) {
     const documentPath = String(path || '');
     if (!documentPath) return;
@@ -5842,6 +5861,7 @@
     toggleSidebarDataPopup,
     syncBookVisibilityPopup,
     refreshSidebarFromData,
+    updateDocumentEditLocks,
     refreshActiveDocumentFromLan: async () => {
       const active = window.GM.sidebarData?.getActiveDocument?.();
       if (!active?.path) return false;

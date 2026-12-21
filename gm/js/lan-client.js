@@ -50,6 +50,7 @@
     startPolling(); addControls(me); return me;
   }
   function startPolling() {
+    startLockPolling();
     if (window.GM.lan.polling) return;
     window.GM.lan.polling = true;
     window.setInterval(async () => {
@@ -60,6 +61,18 @@
         window.dispatchEvent(new CustomEvent('gm-lan-changed', { detail: { revision } }));
       } catch (error) { if (/log in/i.test(error.message)) { token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); } }
     }, 1800);
+  }
+  async function refreshEditLocks() {
+    try {
+      const result = await api('/api/locks');
+      window.GM.ui?.updateDocumentEditLocks?.(result.locks || {});
+    } catch {}
+  }
+  function startLockPolling() {
+    refreshEditLocks();
+    if (window.GM.lan.lockPolling) return;
+    window.GM.lan.lockPolling = true;
+    window.setInterval(refreshEditLocks, 1800);
   }
   async function adminPanel() {
     const data = await api('/api/admin'); addStyles();

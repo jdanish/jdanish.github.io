@@ -3125,6 +3125,8 @@ html[data-theme="light"] .sidebar-tracker-input {
   line-height: 1;
 }
 .gm-workspace-tab-edit { opacity: .72; font-size: .98em; }
+.gm-workspace-tab-edit.is-lock-disabled,
+.gm-current-document-sticky-action.is-lock-disabled { opacity: .32; cursor: not-allowed; filter: grayscale(1); }
 .gm-workspace-tab-edit:hover,
 .gm-workspace-tab-close:hover { opacity: 1; }
 .gm-workspace-tab.dragging { opacity: .45; }
