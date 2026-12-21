@@ -58,6 +58,13 @@ def data_path(value: str) -> Path:
     return target
 
 
+def system_state_path(name: str, legacy_name: str) -> Path:
+    """Return the new private state path, falling back when reading legacy data."""
+    current = data_path(f"system/{name}")
+    legacy = data_path(legacy_name)
+    return current if current.exists() or not legacy.exists() else legacy
+
+
 def password_record(password: str, salt: Optional[bytes] = None) -> dict:
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF_ROUNDS)
@@ -302,19 +309,19 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/locks":
                 self.cleanup_locks(); self.send_json(200, {"locks": EDIT_LOCKS}); return
             if path == "/api/map":
-                target = data_path("maps/lan-active.json")
+                target = system_state_path("maps/lan-active.json", "maps/lan-active.json")
                 if target.is_file():
                     try: scene = json.loads(target.read_text(encoding="utf-8"))
                     except ValueError: scene = {}
                 else: scene = {}
                 self.send_json(200, {"scene": scene, "revision": REVISION}); return
             if path == "/api/tools":
-                target = data_path("tools/lan-active.json")
+                target = system_state_path("tools/lan-active.json", "tools/lan-active.json")
                 try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
                 except (OSError, ValueError): shared = {}
                 self.send_json(200, {"state": shared, "revision": REVISION}); return
             if path == "/api/dice-history":
-                target = data_path("tools/lan-dice-history.json")
+                target = system_state_path("tools/lan-dice-history.json", "tools/lan-dice-history.json")
                 try:
                     stored = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
                     history = stored.get("history", []) if isinstance(stored, dict) else []
@@ -381,7 +388,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/dice-history":
             markup = str(body.get("markup", "")).strip()[:12000]
             if not markup: self.send_json(400, {"error": "Enter a roll result."}); return
-            target = data_path("tools/lan-dice-history.json")
+            target = data_path("system/tools/lan-dice-history.json")
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with STATE_LOCK:
@@ -394,6 +401,7 @@ class Handler(SimpleHTTPRequestHandler):
                     temp = target.with_name(target.name + ".lan-tmp")
                     temp.write_text(json.dumps({"version": 1, "history": history}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                     temp.replace(target)
+                    data_path("tools/lan-dice-history.json").unlink(missing_ok=True)
                     write_manifest()
                     REVISION += 1
             except (OSError, TypeError, ValueError) as error:
@@ -550,10 +558,11 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/map":
             scene = body.get("scene")
             if not isinstance(scene, dict): self.send_json(400, {"error": "Invalid map scene."}); return
-            target = data_path("maps/lan-active.json")
+            target = data_path("system/maps/lan-active.json")
             previous = {}
-            if target.is_file():
-                try: previous = json.loads(target.read_text(encoding="utf-8"))
+            previous_target = system_state_path("maps/lan-active.json", "maps/lan-active.json")
+            if previous_target.is_file():
+                try: previous = json.loads(previous_target.read_text(encoding="utf-8"))
                 except ValueError: previous = {}
             if user["role"] != "gm":
                 old_markers = previous.get("markers", []); new_markers = scene.get("markers", [])
@@ -582,11 +591,12 @@ class Handler(SimpleHTTPRequestHandler):
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".lan-tmp")
             temp.write_text(json.dumps(scene, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
+            data_path("maps/lan-active.json").unlink(missing_ok=True)
             write_manifest()
             with STATE_LOCK: REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
         if path == "/api/tools":
-            target = data_path("tools/lan-active.json")
+            target = data_path("system/tools/lan-active.json")
             if user["role"] != "gm":
                 self.send_json(403, {"error": "Only the GM can update shared table tools."}); return
             state = body.get("state")
@@ -596,6 +606,7 @@ class Handler(SimpleHTTPRequestHandler):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 temp = target.with_name(target.name + ".lan-tmp")
                 temp.write_text(serialized, encoding="utf-8"); temp.replace(target)
+                data_path("tools/lan-active.json").unlink(missing_ok=True)
                 write_manifest()
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save shared table tools: {error}"}); return
@@ -611,7 +622,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/dice-history":
             if user["role"] != "gm":
                 self.send_json(403, {"error": "Only the GM can clear dice history."}); return
-            target = data_path("tools/lan-dice-history.json")
+            target = data_path("system/tools/lan-dice-history.json")
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with STATE_LOCK:

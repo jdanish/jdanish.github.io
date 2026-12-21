@@ -64,10 +64,10 @@ The GM can set default visibility for characters, notes, and monsters, then
 switch individual players to an override. Rulebook files remain available to
 all logged-in users. Players can edit visible character and note files. A
 character or note is locked while another user edits it. The map is shared
-through `data/maps/lan-active.json`.
+through `data/system/maps/lan-active.json`.
 Players can draw and erase map sketches and move existing tokens, while the
 server rejects changes to fog and the rest of the map. Table tools are shared
-through `data/tools/lan-active.json`: the GM controls all tools other than
+through `data/system/tools/lan-active.json`: the GM controls all tools other than
 Dice, which each player can use themselves. Players see the GM's selected tool
 and live table updates but cannot change those tools. To start from a saved scene, the GM opens the Map workspace
 and uses **Load selected** to load one from `data/maps/`; it then becomes the

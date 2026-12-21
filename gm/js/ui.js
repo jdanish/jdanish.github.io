@@ -4006,7 +4006,7 @@
     const selectedMonsterButton = wrap.querySelector('[data-doc-import-selected-monster]');
     if (selectedMonsterButton) selectedMonsterButton.hidden = !pendingMonsterSelection;
 
-    const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images|maps)(?:\/|$)/i.test(path);
+    const isHiddenDirectory = (path) => /^(?:data\/)?(?:templates|images|maps|system)(?:\/|$)/i.test(path);
     const isVisibleMarkdown = (path) => /\.md$/i.test(path) && !/^rules\.md$/i.test(path) && !isHiddenDirectory(path);
     const getCreateSubfolder = (type, folderPath = currentFolderPath) => {
       const root = typeFolders[type];

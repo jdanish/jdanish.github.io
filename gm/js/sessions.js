@@ -39,7 +39,7 @@
     if (!connection.connected) return local;
     try {
       const paths = await data.listFiles();
-      const backups = (paths || []).filter((path) => /^sessions\/[^/]+\.json$/i.test(path));
+      const backups = (paths || []).filter((path) => /^(?:system\/sessions|sessions)\/[^/]+\.json$/i.test(path));
       const byId = new Map(local.map((session) => [session.id, session]));
       for (const path of backups) {
         try {
@@ -134,15 +134,17 @@
     const data = window.GM?.data;
     const connection = data?.getStatus?.() || {};
     if (!connection.connected || connection.readOnly) return false;
-    await data.createDirectory('sessions');
-    await data.writeFile(`sessions/${session.id}.json`, `${JSON.stringify(session, null, 2)}\n`);
+    await data.createDirectory('system/sessions');
+    await data.writeFile(`system/sessions/${session.id}.json`, `${JSON.stringify(session, null, 2)}\n`);
     return true;
   }
   async function removeDataBackup(id) {
     const data = window.GM?.data;
     const connection = data?.getStatus?.() || {};
     if (connection.connected && !connection.readOnly) {
-      try { await data.removeFile(`sessions/${id}.json`); } catch { /* browser copy is authoritative when server cleanup is unavailable */ }
+      for (const path of [`system/sessions/${id}.json`, `sessions/${id}.json`]) {
+        try { await data.removeFile(path); } catch { /* browser copy is authoritative when server cleanup is unavailable */ }
+      }
     }
   }
   function makeButton(label, action, className = '') {
