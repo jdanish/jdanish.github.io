@@ -129,7 +129,7 @@
 
   function openChatPopout() {
     if (isChatPopoutOpen()) { chatPopoutWindow.focus(); return; }
-    const target = new URL('tools/index.html?popout=1&chatOnly=1&v=lan-chat-popout-20261221', document.baseURI);
+    const target = new URL('tools/index.html?popout=1&chatOnly=1&v=lan-chat-return-button-20261221', document.baseURI);
     chatPopoutWindow = window.open(target.href, 'gm-chat-window', 'popup=yes,width=980,height=760');
     if (!chatPopoutWindow) {
       window.GM.ui?.showToast?.('Allow pop-up windows to open Chat separately.');

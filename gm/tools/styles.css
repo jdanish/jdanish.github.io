@@ -96,10 +96,12 @@ body[data-active-tool-panel="external-links"] .external-links-panel{display:bloc
 .chat-panel{display:none!important}
 body.lan-session[data-active-tool-panel="chat"] .chat-panel{display:block!important}
 .chat-only body{min-height:100%;height:100%;overflow:hidden}
-.chat-only .topbar,.chat-only .tool-tabs{display:none!important}
+.chat-only:not(.popout) .topbar,.chat-only .tool-tabs{display:none!important}
 .chat-only .layout{display:block;width:100%;max-width:none;height:100%;min-height:100vh;margin:0;padding:0}
 .chat-only .layout>:not(.chat-panel){display:none!important}
 .chat-only .chat-panel{height:100vh;min-height:100vh;padding:34px clamp(40px,5vw,64px);border:0;border-radius:0}
+.chat-only.popout .layout{height:calc(100vh - 72px);min-height:0}
+.chat-only.popout .chat-panel{height:100%;min-height:0}
 .initiative-panel,.dice-panel,.card-draw-panel,.chase-panel,.dramatic-panel,.external-links-panel,.chat-panel{width:100%;margin:0}
 .dice-panel,.card-draw-panel,.chase-panel,.dramatic-panel,.external-links-panel{padding:26px 30px}
 .chase-section-heading{display:flex;justify-content:space-between;align-items:center;margin:0 1px 10px;font:10px var(--mono);letter-spacing:1.2px;color:#92979f}
