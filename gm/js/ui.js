@@ -219,9 +219,11 @@
   function setWorkspaceMode(mode, options = {}) {
     const sessionsActive = mode === 'sessions';
     const toolsActive = mode === 'tools';
+    const chatActive = mode === 'chat' && Boolean(window.GM.lan?.me);
     const mapActive = mode === 'map';
-    if (toolsActive && isToolsPopoutOpen()) {
+    if ((toolsActive || chatActive) && isToolsPopoutOpen()) {
       toolsPopoutWindow.focus();
+      if (chatActive) sendToolsMessage({ type: 'gm-open-tool-panel', panel: 'chat' });
       return;
     }
     if (mapActive && isMapPopoutOpen()) {
@@ -233,17 +235,19 @@
     const toolsTab = document.getElementById('toolsWorkspaceTab');
     const mapTab = document.getElementById('mapWorkspaceTab');
     const sessionsTab = document.getElementById('sessionsWorkspaceTab');
+    const chatTab = document.getElementById('chatWorkspaceTab');
     const sessionsPanel = document.getElementById('sessionsPanel');
     const toolsTabGroup = document.getElementById('toolsTabGroup');
     const mapTabGroup = document.getElementById('mapTabGroup');
     if (!main || !rulebooksTab || !toolsTab || !mapTab) return;
 
     main.classList.toggle('tools-mode', toolsActive);
+    main.classList.toggle('chat-mode', chatActive);
     main.classList.toggle('map-mode', mapActive);
     main.classList.toggle('sessions-mode', sessionsActive);
     if (sessionsPanel) sessionsPanel.hidden = !sessionsActive;
-    const workspaceMode = sessionsActive ? 'sessions' : toolsActive ? 'tools' : mapActive ? 'map' : 'rulebooks';
-    if (!sessionsActive) {
+    const workspaceMode = sessionsActive ? 'sessions' : toolsActive ? 'tools' : chatActive ? 'chat' : mapActive ? 'map' : 'rulebooks';
+    if (!sessionsActive && !chatActive) {
       previousNonSessionWorkspaceMode = workspaceMode;
       getState().previousWorkspaceMode = workspaceMode;
     }
@@ -251,20 +255,27 @@
       getState().workspaceMode = workspaceMode;
       window.GM.storage?.saveState?.();
     }
-    rulebooksTab.classList.toggle('active', !toolsActive && !mapActive && !sessionsActive);
+    rulebooksTab.classList.toggle('active', !toolsActive && !mapActive && !sessionsActive && !chatActive);
     toolsTab.classList.toggle('active', toolsActive);
     mapTab.classList.toggle('active', mapActive);
     sessionsTab?.classList.toggle('active', sessionsActive);
+    chatTab?.classList.toggle('active', chatActive);
     toolsTabGroup?.classList.toggle('active', toolsActive);
     mapTabGroup?.classList.toggle('active', mapActive || isMapPopoutOpen());
-    rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive && !sessionsActive));
+    rulebooksTab.setAttribute('aria-selected', String(!toolsActive && !mapActive && !sessionsActive && !chatActive));
     toolsTab.setAttribute('aria-selected', String(toolsActive));
     mapTab.setAttribute('aria-selected', String(mapActive));
     sessionsTab?.setAttribute('aria-selected', String(sessionsActive));
+    chatTab?.setAttribute('aria-selected', String(chatActive));
 
     if (toolsActive) {
       sendToolsMessage({ type: 'gm-theme-change', theme: document.documentElement.dataset.theme || 'dark' });
       updateTabButtonLabels();
+      return;
+    }
+    if (chatActive) {
+      const chatFrame = document.getElementById('chatFrame');
+      if (chatFrame?.contentWindow) chatFrame.contentWindow.postMessage({ type: 'gm-open-tool-panel', panel: 'chat' }, '*');
       return;
     }
     if (mapActive) {
@@ -5743,6 +5754,11 @@
       mapWorkspaceTab.addEventListener('click', () => setWorkspaceMode('map'));
       mapWorkspaceTab.dataset.bound = 'true';
     }
+    const chatWorkspaceTab = document.getElementById('chatWorkspaceTab');
+    if (chatWorkspaceTab && chatWorkspaceTab.dataset.bound !== 'true') {
+      chatWorkspaceTab.addEventListener('click', () => setWorkspaceMode('chat'));
+      chatWorkspaceTab.dataset.bound = 'true';
+    }
     const mapPopoutButton = document.getElementById('mapPopoutButton');
     if (mapPopoutButton && mapPopoutButton.dataset.bound !== 'true') {
       mapPopoutButton.addEventListener('click', () => {
@@ -5761,12 +5777,13 @@
       toolsPopoutButton.dataset.bound = 'true';
     }
     const toolsFrame = document.getElementById('toolsFrame');
+    const chatFrame = document.getElementById('chatFrame');
     if (!toolsReadyMessageBound) {
       window.addEventListener('message', (event) => {
-        const isFrame = event.source === toolsFrame?.contentWindow;
+        const isFrame = event.source === toolsFrame?.contentWindow || event.source === chatFrame?.contentWindow;
         const isPopout = event.source === toolsPopoutWindow;
         if (!isFrame && !isPopout) return;
-        if (isFrame && isToolsPopoutOpen()) return;
+        if (event.source === toolsFrame?.contentWindow && isToolsPopoutOpen()) return;
         if (event.data?.type === 'gm-tracker-updated') {
           updateTrackerInputs(event.data.key, event.data.value);
           return;
@@ -5781,6 +5798,10 @@
           return;
         }
         if (event.data?.type !== 'gm-tools-ready') return;
+        if (event.source === chatFrame?.contentWindow) {
+          if (getState().workspaceMode === 'chat') event.source.postMessage({ type: 'gm-open-tool-panel', panel: 'chat' }, '*');
+          return;
+        }
         if (toolsDiceRollPending) {
           event.source.postMessage(toolsDiceRollPending, '*');
           toolsDiceRollPending = null;
@@ -5860,7 +5881,8 @@
       setViewerTitle(initialTab, getDisplayPage(initialTab));
     }
     syncPopoutControls();
-    setWorkspaceMode(['tools', 'map', 'sessions'].includes(getState().workspaceMode) ? getState().workspaceMode : 'rulebooks');
+    const savedWorkspaceMode = ['tools', 'map', 'sessions', 'chat'].includes(getState().workspaceMode) ? getState().workspaceMode : 'rulebooks';
+    if (savedWorkspaceMode !== 'chat' || window.GM.lan?.me) setWorkspaceMode(savedWorkspaceMode);
   }
 
   window.GM.tools = {

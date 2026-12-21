@@ -287,6 +287,8 @@
     };
   }
   function addControls(me) {
+    document.body.classList.add('lan-session');
+    if (window.GM.storage?.state?.workspaceMode === 'chat') window.GM.ui?.setWorkspaceMode?.('chat');
     addStyles();
     const bar = document.createElement('div'); bar.className = 'gm-lan-top';
     const status = document.createElement('span'); status.className = 'gm-lan-status';

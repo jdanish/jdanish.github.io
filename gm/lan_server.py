@@ -410,13 +410,13 @@ class Handler(SimpleHTTPRequestHandler):
             if recipient_type == "all":
                 recipient_label = "Everyone"
             elif recipient_type == "gm":
-                recipient_label = "GM only"
+                recipient_label = "GM"
             else:
                 requested = str(body.get("recipient", "")).strip()
                 target_player = next((name for name in CONFIG["players"] if name.casefold() == requested.casefold()), None)
                 if requested.casefold() == "gm":
                     recipient_type = "gm"
-                    recipient_label = "GM only"
+                    recipient_label = "GM"
                 elif target_player:
                     recipient_type = "person"
                     recipient = target_player

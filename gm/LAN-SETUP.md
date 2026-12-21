@@ -4,6 +4,17 @@ The static version still works as before. For a shared session, the GM runs the
 LAN server from this folder and players open the address it prints on the same
 network. No Python packages are required.
 
+## Install Python if needed
+
+The included start files need Python installed on the GM computer. Download it
+from the official Python site:
+
+- **Windows:** [Download Python for Windows](https://www.python.org/downloads/windows/). On current releases, choose the **Python install manager**.
+- **Mac:** [Download Python for macOS](https://www.python.org/downloads/macos/). Choose the current **macOS installer** and open the downloaded `.pkg` file.
+
+These pages list the latest releases and installers. After installation, use
+the included start file below; you do not need to install any Python packages.
+
 ## Start the server
 
 - **Mac:** double-click `Start LAN Session.command`. If macOS blocks it, right-click the file and choose **Open**.

@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=lan-local-pdf-availability-20261221">
+  <link rel="stylesheet" href="css/styles.css?v=lan-chat-unread-label-padding-20261221">
   <link rel="stylesheet" href="css/nav-icons.css?v=workspace-help-icons-logo-size-fix-20261201">
 </head>
 <body>
@@ -78,6 +78,7 @@
               <button id="mapPopoutButton" class="workspace-popout-button" type="button" aria-label="Open map in a separate window" title="Open map in a separate window">↗</button>
             </div>
             <button type="button" class="btn" id="sessionsWorkspaceTab" aria-label="Sessions" title="Sessions" role="tab" aria-selected="false" aria-controls="sessionsPanel"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17M7.5 14h3M7.5 17h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Sessions</span></button>
+            <button type="button" class="btn lan-only-chat-workspace-tab" id="chatWorkspaceTab" aria-label="Chat" title="Chat" role="tab" aria-selected="false" aria-controls="chatFrame"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 4v-4.4A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 8.5h8M8 11.5h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chat</span></button>
           </div>
         </div>
         <div class="workspace-header-actions">
@@ -101,7 +102,8 @@
           <div class="pages" id="pageLinks"></div>
         </div>
         <div class="frame" id="viewerFrame">
-          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=lan-chat-links-20261221" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=lan-chat-presence-icons-20261221" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=lan-chat-presence-icons-20261221" title="LAN session chat" loading="eager"></iframe>
           <iframe class="map-frame" id="mapFrame" src="map/index.html?v=lan-map-startup-login-20261220" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
@@ -251,7 +253,7 @@
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
   <script src="js/sidebar.js?v=lan-save-status-conflict-protection-20261221"></script>
-  <script src="js/storage.js?v=sessions-workspace-20261217"></script>
+  <script src="js/storage.js?v=lan-chat-top-level-20261221"></script>
   <script src="js/popup.js?v=data-documents-top-20261125"></script>
   <script src="js/bookmarks.js?v=index-copy-link-help-20261125"></script>
   <script src="js/notes.js"></script>
@@ -259,7 +261,7 @@
   <script src="js/search.js?v=mobile-sidebar-gap-fix-v18-20261217"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=pdf-csp-inline-style-20261201"></script>
-  <script src="js/ui.js?v=lan-local-pdf-availability-20261221"></script>
+  <script src="js/ui.js?v=lan-chat-unread-label-padding-20261221"></script>
   <script src="js/lan-client.js?v=lan-chat-tab-unread-20261221"></script>
   <script src="js/app.js?v=lan-save-status-conflict-protection-20261221"></script>
   <script src="js/sessions.js?v=session-open-path-restore-20261217"></script>

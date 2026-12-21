@@ -30,7 +30,7 @@
       state.scales = state.scales || {};
       state.openSections = state.openSections || {};
       if (typeof state.sidebarTab !== 'string' || !state.sidebarTab) state.sidebarTab = 'rules';
-      if (!['rulebooks', 'tools', 'map', 'sessions'].includes(state.workspaceMode)) state.workspaceMode = 'rulebooks';
+      if (!['rulebooks', 'tools', 'map', 'sessions', 'chat'].includes(state.workspaceMode)) state.workspaceMode = 'rulebooks';
       if (!['rulebooks', 'tools', 'map'].includes(state.previousWorkspaceMode)) state.previousWorkspaceMode = 'rulebooks';
       if (typeof state.currentSubTab !== 'string') state.currentSubTab = '';
       if (typeof state.sidebarNotes !== 'string') state.sidebarNotes = '';

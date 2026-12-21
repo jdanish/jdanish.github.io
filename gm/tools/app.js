@@ -40,8 +40,12 @@
   let chatMessages = [];
   let chatPollTimer = 0;
   let chatInitialized = false;
+  let chatMonitoringSince = 0;
+  let chatInitialFetchPromise = null;
   let chatKnownMessageIds = new Set();
   let chatUnreadCount = 0;
+  let chatPresenceKnown = false;
+  let chatOnlineUsers = [];
   let externalLinks = DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
   let externalLinksUpdatedAt = 0;
   let diceStyle = loadDiceStyle();
@@ -65,6 +69,7 @@
   let dicePhysicsReady = null;
 
   const IS_POPOUT = new URLSearchParams(window.location.search).get('popout') === '1';
+  const CHAT_ONLY = document.documentElement.classList.contains('chat-only');
   function hostWindow() {
     if (document.documentElement.classList.contains('embedded') && window.parent !== window) return window.parent;
     if (IS_POPOUT && window.opener && !window.opener.closed) return window.opener;
@@ -219,7 +224,7 @@
   function applyRemoteToolsState(remote, keepPlayerPanel = false) {
     if (!remote || !Array.isArray(remote.combatants)) return false;
     try { state = JSON.parse(JSON.stringify(remote)); } catch { return false; }
-    setToolPanel(state.activeToolPanel || 'initiative', false);
+    setToolPanel(CHAT_ONLY ? 'chat' : (state.activeToolPanel || 'initiative'), false);
     if (keepPlayerPanel && parentGM()?.lan?.me?.role === 'player') setToolPanel(playerViewingPanel, false);
     render();
     updateDiceControls();
@@ -1052,8 +1057,10 @@
     });
     if (persist && activePanel !== 'chat') save();
     if (activePanel === 'chat') {
-      chatUnreadCount = 0;
-      reportChatUnread();
+      if (!CHAT_ONLY || chatIsOpen()) {
+        chatUnreadCount = 0;
+        reportChatUnread();
+      }
       renderChatMessages();
     }
     if (activePanel === 'dice' && !$('#quickRoll')?.checked) ensureDicePhysics().catch(showDicePhysicsError);
@@ -1782,6 +1789,10 @@
   }
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
+    if(event.data?.type==='gm-open-tool-panel' && event.data.panel==='chat'){
+      setToolPanel('chat', false);
+      return;
+    }
     if(event.data?.type==='gm-session-restore-tools' && event.data.state){
       window.WildCardTools.restoreSessionState(event.data.state);
       return;
@@ -1850,7 +1861,7 @@
   $('#resetToolsTabButton').addEventListener('click',()=>$('#resetAll').click());
   renderExternalLinks();
   initializeExternalLinks();
-  setToolPanel(state.activeToolPanel, false);
+  setToolPanel(CHAT_ONLY ? 'chat' : state.activeToolPanel, false);
   initializeLanToolsSync();
   $('#dramaticAddForm').addEventListener('submit', event => {
     event.preventDefault();
@@ -2210,15 +2221,21 @@
     renderDiceHistory();
   }
   function chatIsOpen() {
+    if (CHAT_ONLY) return parentGM()?.storage?.state?.workspaceMode === 'chat';
     return document.body.dataset.activeToolPanel === 'chat';
   }
   function reportChatUnread() {
-    const tab = $('#chatTab');
+    if (!CHAT_ONLY) return;
+    const tab = hostWindow()?.document?.getElementById('chatWorkspaceTab') || $('#chatTab');
     if (!tab) return;
     tab.dataset.unreadCount = chatUnreadCount > 99 ? '99+' : String(chatUnreadCount);
     tab.classList.toggle('has-unread', chatUnreadCount > 0);
     tab.title = chatUnreadCount ? `${chatUnreadCount} unread chat message${chatUnreadCount === 1 ? '' : 's'}` : 'Chat';
     tab.setAttribute('aria-label', chatUnreadCount ? `Chat, ${chatUnreadCount} unread message${chatUnreadCount === 1 ? '' : 's'}` : 'Chat');
+  }
+  function chatUserIsOnline(name, role = '') {
+    const normalizedName = String(name || '').toLowerCase();
+    return chatOnlineUsers.some((user) => user && (!normalizedName || String(user.name || '').toLowerCase() === normalizedName) && (!role || user.role === role));
   }
   function updateChatRecipients(players = []) {
     const select = $('#chatRecipient');
@@ -2227,9 +2244,9 @@
     const previous = select.value;
     const options = [
       { value: 'all', label: 'Everyone' },
-      ...(me?.role === 'gm' ? [] : [{ value: 'gm', label: 'GM only' }]),
+      ...(me?.role === 'gm' ? [] : [{ value: 'gm', label: `GM${chatPresenceKnown && !chatUserIsOnline('', 'gm') ? ' (offline)' : ''}` }]),
       ...players.filter((player) => player?.name && player.name.toLowerCase() !== String(me?.name || '').toLowerCase())
-        .map((player) => ({ value: `person:${player.name}`, label: player.name })),
+        .map((player) => ({ value: `person:${player.name}`, label: `${player.name}${chatPresenceKnown && !chatUserIsOnline(player.name, 'player') ? ' (offline)' : ''}` })),
     ];
     select.replaceChildren(...options.map((option) => {
       const item = document.createElement('option'); item.value = option.value; item.textContent = option.label; return item;
@@ -2282,7 +2299,7 @@
   function renderChatMessages(force = false) {
     const list = $('#chatMessages');
     if (!list) return;
-    const signature = chatMessages.map((message) => `${message.id}:${message.text}`).join('|');
+    const signature = chatMessages.map((message) => `${message.id}:${message.text}:${chatPresenceKnown ? (chatUserIsOnline(message.from, message.fromRole) ? 'online' : 'offline') : 'unknown'}`).join('|');
     if (!force && signature === list.dataset.signature) return;
     const shouldScroll = chatIsOpen() && (list.scrollHeight - list.scrollTop - list.clientHeight < 80 || !list.dataset.signature);
     list.dataset.signature = signature;
@@ -2295,10 +2312,23 @@
       if (message.from === parentGM()?.lan?.me?.name) article.classList.add('is-own-message');
       const meta = document.createElement('div'); meta.className = 'chat-message-meta';
       const sender = document.createElement('strong'); sender.className = 'chat-message-sender'; sender.textContent = message.from || 'Unknown';
+      if (chatPresenceKnown) {
+        const online = chatUserIsOnline(message.from, message.fromRole);
+        const presence = document.createElement('span');
+        presence.className = `chat-user-presence ${online ? 'is-online' : 'is-offline'}`;
+        presence.textContent = online ? '●' : '▲';
+        presence.title = online ? 'Online' : 'Offline';
+        presence.setAttribute('role', 'img');
+        presence.setAttribute('aria-label', online ? 'Online' : 'Offline');
+        meta.appendChild(sender);
+        meta.appendChild(presence);
+      } else {
+        meta.appendChild(sender);
+      }
       const recipient = document.createElement('span'); recipient.className = 'chat-message-recipient';
-      recipient.textContent = message.recipientType === 'all' ? 'Everyone' : (message.recipientType === 'gm' ? 'GM only' : `To ${message.recipient || 'player'}`);
+      recipient.textContent = message.recipientType === 'all' ? 'Everyone' : (message.recipientType === 'gm' ? 'GM' : `To ${message.recipient || 'player'}`);
       const time = document.createElement('time'); time.className = 'chat-message-time'; time.textContent = formatChatTime(message.timestamp); time.dateTime = new Date(Number(message.timestamp)).toISOString?.() || '';
-      meta.append(sender, recipient, time);
+      meta.append(recipient, time);
       const text = document.createElement('p'); text.className = 'chat-message-text'; appendChatTextWithLinks(text, message.text || '');
       article.append(meta, text); list.appendChild(article);
     });
@@ -2308,11 +2338,21 @@
     const lan = parentGM()?.lan;
     if (!lan?.me) return;
     try {
-      const result = await lan.api('/api/chat');
+      const [result, presence] = await Promise.all([
+        lan.api('/api/chat'),
+        lan.api('/api/presence').catch(() => null),
+      ]);
       const messages = Array.isArray(result.messages) ? result.messages : [];
+      if (presence) {
+        chatPresenceKnown = true;
+        chatOnlineUsers = Array.isArray(presence.users) ? presence.users : [];
+      }
       updateChatRecipients(result.players || lan.me.players || []);
       if (!chatInitialized) {
-        messages.forEach((message) => chatKnownMessageIds.add(message.id));
+        messages.forEach((message) => {
+          chatKnownMessageIds.add(message.id);
+          if (Number(message.timestamp) >= chatMonitoringSince && message.from !== lan.me.name && !chatIsOpen()) chatUnreadCount += 1;
+        });
         chatInitialized = true;
       } else {
         if (messages.length === 0 && chatMessages.length > 0) {
@@ -2334,13 +2374,18 @@
       if (status) status.textContent = `Chat unavailable: ${error.message || error}`;
     }
   }
-  function initializeLanChatSync() {
+  async function initializeLanChatSync() {
     const lan = parentGM()?.lan;
     if (!lan?.me) return;
     const clearButton = $('#clearChatHistory');
     if (clearButton) clearButton.hidden = lan.me.role !== 'gm';
     updateChatRecipients(lan.me.players || []);
-    refreshLanChat();
+    if (chatPollTimer) return;
+    if (!chatInitialFetchPromise) {
+      chatMonitoringSince = Date.now();
+      chatInitialFetchPromise = refreshLanChat();
+    }
+    await chatInitialFetchPromise;
     if (chatPollTimer) return;
     chatPollTimer = window.setInterval(refreshLanChat, 1800);
     $('#chatForm')?.addEventListener('submit', async (event) => {

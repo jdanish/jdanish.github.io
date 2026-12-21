@@ -5516,7 +5516,9 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   background: var(--panel);
 }
 .main.tools-mode .rulebooks-controls,
-.main.tools-mode .viewer-shell > .topbar { display: none !important; }
+.main.chat-mode .rulebooks-controls,
+.main.tools-mode .viewer-shell > .topbar,
+.main.chat-mode .viewer-shell > .topbar { display: none !important; }
 .tools-frame {
   display: none;
   position: absolute;
@@ -5535,9 +5537,25 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
   border: 0;
   background: var(--bg);
 }
+.chat-frame {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--bg);
+}
 .main.tools-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
-.main.tools-mode .tools-frame { display: block; }
-.main.tools-mode #pageLinks > :not(.books-inside-navigation) { display: none !important; }
+.main.tools-mode .tools-frame,
+.main.chat-mode .chat-frame { display: block; }
+.main.tools-mode #pageLinks > :not(.books-inside-navigation),
+.main.chat-mode #pageLinks > :not(.books-inside-navigation) { display: none !important; }
+.main.chat-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
+.lan-only-chat-workspace-tab { display: none !important; }
+body.lan-session .lan-only-chat-workspace-tab { display: inline-flex !important; }
+.lan-only-chat-workspace-tab.has-unread { position: relative; }
+.lan-only-chat-workspace-tab.has-unread::after { content: attr(data-unread-count); position: absolute; top: 1px; right: 2px; min-width: 16px; height: 16px; display: grid; place-items: center; padding: 0 3px; border-radius: 999px; background: #d94645; color: #fff; font: 700 9px var(--sans); line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
 .main.map-mode .rulebooks-controls,
 .main.map-mode .viewer-shell > .topbar { display: none !important; }
 .main.map-mode #viewerFrame > .viewer { visibility: hidden; pointer-events: none; }
@@ -6087,12 +6105,14 @@ html[data-theme="light"] .gm-current-document-sticky {
     padding: 7px;
   }
   .workspace-tab-list #sessionsWorkspaceTab { width: 40px; min-width: 40px; justify-content: center; gap: 0; padding: 7px; }
+  .workspace-tab-list #chatWorkspaceTab { width: 40px; min-width: 40px; justify-content: center; gap: 0; padding: 7px; }
   .workspace-tab-list #rulebooksWorkspaceTab > span,
   .workspace-tab-list #toolsWorkspaceTab > span,
   .workspace-tab-list #mapWorkspaceTab > span {
     display: none;
   }
-  .workspace-tab-list #sessionsWorkspaceTab > span { display: none; }
+  .workspace-tab-list #sessionsWorkspaceTab > span,
+  .workspace-tab-list #chatWorkspaceTab > span { display: none; }
   .workspace-tab-list #rulebooksWorkspaceTab .nav-icon,
   .workspace-tab-list #toolsWorkspaceTab .nav-icon,
   .workspace-tab-list #mapWorkspaceTab .nav-icon {
@@ -6100,7 +6120,8 @@ html[data-theme="light"] .gm-current-document-sticky {
     height: 20px;
     flex-basis: 20px;
   }
-  .workspace-tab-list #sessionsWorkspaceTab .nav-icon { width: 20px; height: 20px; flex-basis: 20px; }
+  .workspace-tab-list #sessionsWorkspaceTab .nav-icon,
+  .workspace-tab-list #chatWorkspaceTab .nav-icon { width: 20px; height: 20px; flex-basis: 20px; }
   .session-create-form { grid-template-columns: 1fr; }
   .session-status { grid-column: auto; }
   .session-card { grid-template-columns: 1fr; }
