@@ -444,18 +444,18 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "revision": REVISION}); return
         if path == "/api/tools":
             target = data_path("tools/lan-active.json")
-            if method == "GET":
-                try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
-                except (OSError, ValueError): shared = {}
-                self.send_json(200, {"state": shared}); return
             if user["role"] != "gm":
                 self.send_json(403, {"error": "Only the GM can update shared table tools."}); return
             state = body.get("state")
             if not isinstance(state, dict): self.send_json(400, {"error": "Invalid tools state."}); return
-            target.parent.mkdir(parents=True, exist_ok=True)
-            temp = target.with_name(target.name + ".lan-tmp")
-            temp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
-            write_manifest()
+            try:
+                serialized = json.dumps(state, ensure_ascii=False, indent=2) + "\n"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temp = target.with_name(target.name + ".lan-tmp")
+                temp.write_text(serialized, encoding="utf-8"); temp.replace(target)
+                write_manifest()
+            except (OSError, TypeError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not save shared table tools: {error}"}); return
             with STATE_LOCK: REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
         self.send_json(404, {"error": "Unknown API route."})

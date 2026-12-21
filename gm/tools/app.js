@@ -31,6 +31,7 @@
     drawList: $('#drawnCards'), type: $('#newCombatantType'), extraCount: $('#newExtraCount'),
     extraCountControl: $('#extraCountControl')
   };
+  let hasSavedToolsState = false;
   let state = loadState();
   let externalLinks = DEFAULT_EXTERNAL_LINKS.map(link => ({ ...link }));
   let externalLinksUpdatedAt = 0;
@@ -69,7 +70,9 @@
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && Array.isArray(saved.combatants)) return {
+      if (saved && Array.isArray(saved.combatants)) {
+        hasSavedToolsState = true;
+        return {
         round: Number(saved.round) || 0,
         combatants: saved.combatants.filter(item => item && typeof item === 'object').map(item => {
           const entityType = item.entityType === 'monster' ? 'monster' : 'character';
@@ -95,7 +98,8 @@
         activeToolPanel: ['initiative','dice','deck','chase','dramatic','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
         chase: normalizeChase(saved.chase),
         dramaticTask: normalizeDramaticTask(saved.dramaticTask)
-      };
+        };
+      }
     } catch (_) { /* start a fresh table if saved data is invalid */ }
     return {round:0,combatants:[],activeId:null,initiativeDeck:null,extraDeck:shuffledDeck(),extraDiscard:[],cardDraws:[],activeToolPanel:'initiative',chase:normalizeChase(null),dramaticTask:normalizeDramaticTask(null)};
   }
@@ -199,6 +203,7 @@
     }
   }
   let lanToolsSaveTimer = 0;
+  let lanToolsInitialPublishTimer = 0;
   let lanToolsInitRetry = 0;
   let playerViewingPanel = '';
   let lastRemoteToolPanel = '';
@@ -259,8 +264,12 @@
     try {
       const result = await lan.api('/api/tools');
       if (result.state && Array.isArray(result.state.combatants)) {
-        applyRemoteToolsState(result.state);
-        lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
+        if (lan.me.role === 'gm' && hasSavedToolsState) {
+          await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
+        } else {
+          applyRemoteToolsState(result.state);
+          lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
+        }
       } else if (lan.me.role === 'gm') {
         await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
       } else {
@@ -268,11 +277,26 @@
         render(); setToolPanel('initiative', false);
       }
     } catch {}
+    if (lan.me.role === 'gm') {
+      clearTimeout(lanToolsInitialPublishTimer);
+      lanToolsInitialPublishTimer = window.setTimeout(() => {
+        const currentLan = parentGM()?.lan;
+        if (currentLan?.me?.role === 'gm') {
+          currentLan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
+        }
+      }, 800);
+    }
     window.setInterval(async () => {
       try {
         const result = await lan.api('/api/tools');
         const remote = result.state;
         if (!remote || !Array.isArray(remote.combatants)) return;
+        if (lan.me.role === 'gm') {
+          if (JSON.stringify(remote) !== JSON.stringify(state)) {
+            lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
+          }
+          return;
+        }
         const remotePanel = remote.activeToolPanel || 'initiative';
         const keepPlayerPanel = Boolean(playerViewingPanel) && lan.me.role === 'player' && remotePanel === lastRemoteToolPanel;
         const localComparable = keepPlayerPanel ? { ...state, activeToolPanel: remotePanel } : state;

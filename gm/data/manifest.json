@@ -13,7 +13,6 @@
     "index.json",
     "manifest.json",
     "maps/dungeon-test.json",
-    "maps/lan-active.json",
     "monsters/fantasy/dragon.md",
     "monsters/sci-fi/bozrak-air-demon.md",
     "notes/sierra-kilo-fin.md",
@@ -23,6 +22,7 @@
     "sessions/fcf30e1c-8a4b-48a8-9835-dc6b27863b8a.json",
     "templates/character.md",
     "templates/monster.md",
+    "tools/lan-active.json",
     "workspace.json"
   ]
 }
