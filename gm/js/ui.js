@@ -221,9 +221,8 @@
     const toolsActive = mode === 'tools';
     const chatActive = mode === 'chat' && Boolean(window.GM.lan?.me);
     const mapActive = mode === 'map';
-    if ((toolsActive || chatActive) && isToolsPopoutOpen()) {
+    if (toolsActive && isToolsPopoutOpen()) {
       toolsPopoutWindow.focus();
-      if (chatActive) sendToolsMessage({ type: 'gm-open-tool-panel', panel: 'chat' });
       return;
     }
     if (mapActive && isMapPopoutOpen()) {

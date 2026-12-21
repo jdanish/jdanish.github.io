@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261217-shapes-label-group';
+const CACHE_NAME = 'gm-reference-shell-v20261221-chat-top-level-presence';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();
