@@ -1165,9 +1165,16 @@ window.SIDEBAR_SECTIONS = [];
     return normalized;
   }
 
+  function workspaceStorageKey() {
+    const lanUser = window.GM.lan?.me;
+    return window.GM.data?.getStatus?.().mode === 'lan' && lanUser?.role === 'player'
+      ? `gm_lan_workspace_v1_${encodeURIComponent(lanUser.name)}`
+      : WORKSPACE_STORAGE_KEY;
+  }
+
   function loadWorkspaceState() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || '{}') || {};
+      const parsed = JSON.parse(localStorage.getItem(workspaceStorageKey()) || '{}') || {};
       activeDocumentPath = normalizeWorkspaceDocumentPath(parsed.activePath);
       openDocumentPaths = Array.isArray(parsed.openPaths)
         ? parsed.openPaths.map(normalizeWorkspaceDocumentPath).filter(Boolean)
@@ -1184,8 +1191,9 @@ window.SIDEBAR_SECTIONS = [];
 
   async function saveWorkspaceState() {
     const value = JSON.stringify({ activePath: activeDocumentPath, openPaths: openDocumentPaths });
-    localStorage.setItem(WORKSPACE_STORAGE_KEY, value);
-    if (window.GM.data?.getStatus?.().connected) {
+    const isLanPlayer = window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role === 'player';
+    localStorage.setItem(workspaceStorageKey(), value);
+    if (!isLanPlayer && window.GM.data?.getStatus?.().connected) {
       try { await window.GM.data.writeFile('workspace.json', value); } catch { /* local state remains authoritative */ }
     }
   }
@@ -1474,8 +1482,22 @@ window.SIDEBAR_SECTIONS = [];
   async function loadActiveFromFolder(folder) {
     if (!folder) return false;
     let preferBrowserWorkspace = false;
-    try { preferBrowserWorkspace = localStorage.getItem('gm-session-workspace-override-v1') === '1'; } catch {}
-    loadWorkspaceState();
+    const isLanPlayer = window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role === 'player';
+    if (isLanPlayer) {
+      let savedPlayerWorkspace = '';
+      try { savedPlayerWorkspace = localStorage.getItem(workspaceStorageKey()) || ''; } catch {}
+      if (savedPlayerWorkspace) {
+        loadWorkspaceState();
+        preferBrowserWorkspace = true;
+      } else {
+        const shared = folder.workspace || {};
+        activeDocumentPath = normalizeWorkspaceDocumentPath(shared.activePath);
+        openDocumentPaths = Array.isArray(shared.openPaths) ? shared.openPaths.map(normalizeWorkspaceDocumentPath).filter(Boolean) : [];
+      }
+    } else {
+      try { preferBrowserWorkspace = localStorage.getItem('gm-session-workspace-override-v1') === '1'; } catch {}
+      loadWorkspaceState();
+    }
 
     (Array.isArray(folder.files) ? folder.files : []).forEach((file) => {
       const path = normalizeWorkspaceDocumentPath(file?.path);

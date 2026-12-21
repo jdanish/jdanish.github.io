@@ -7,6 +7,7 @@
   let pwaReloadPending = false;
 
   async function registerPwa() {
+    if (window.GM.lan?.me) return null;
     if (!('serviceWorker' in navigator)) return null;
 
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
@@ -183,13 +184,21 @@
   }
 
   async function init() {
-    if (!requirePagePassword()) return;
+    let lanSession = null;
+    try {
+      const response = await fetch('/api/status', { cache: 'no-store' });
+      if (response.ok && (response.headers.get('content-type') || '').includes('application/json')) {
+        const marker = await response.json();
+        if (Object.prototype.hasOwnProperty.call(marker, 'configured')) lanSession = await window.GM.lan?.ensureLogin?.();
+      }
+    } catch { /* Static hosting has no LAN API. */ }
+    if (!lanSession && !requirePagePassword()) return;
     window.GM.storage = window.GM.storage || {};
-    registerPwa().catch(() => {});
+    if (!lanSession) registerPwa().catch(() => {});
 
     try {
       const moduleUrl = new URL('./data-manager.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'connected-folder-save-20261214');
+      moduleUrl.searchParams.set('v', 'lan-player-workspace-20261220');
       await import(moduleUrl.href);
       await window.GM.data?.init?.();
     } catch (err) {

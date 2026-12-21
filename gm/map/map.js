@@ -18,6 +18,7 @@
   let openTokenCandidates = [], pendingPin = null, rulerMeasure = null, loadedScenePath = '';
   const undoStack = [], redoStack = [];
   let lastHistorySnapshot = null;
+  let loadingMap = false;
   const HISTORY_LIMIT = 80;
   const loadedImages = new Map();
 
@@ -49,6 +50,37 @@
     });
   }
   async function loadScene() {
+    const lan = hostGM()?.lan;
+    if (lan?.me) {
+      try {
+        const result = await lan.api('/api/map');
+        const stored = result.scene;
+        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+      } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
+      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes();
+      setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
+      if (lan.me.role === 'player') {
+        setMode('select');
+        document.querySelectorAll('.map-control-panel button, .map-control-panel input, .map-control-panel select, .map-subtabs button').forEach((control) => { control.disabled = true; });
+        document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn')) panel.hidden = true; });
+        $('zoomIn').disabled = false; $('zoomOut').disabled = false; $('zoomRange').disabled = false; $('fitMap').disabled = false;
+        $('mapControlsTab').disabled = false;
+        status('Players can view the map and move tokens. The GM controls fog and other map changes.');
+      }
+      if (lan?.me) window.setInterval(async () => {
+        if (pointer || currentStroke || currentFogStroke) return;
+        try {
+          const latest = await lan.api('/api/map');
+          const compareScene = latest.scene ? { ...latest.scene, zoom: scene.zoom } : null;
+          if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
+            loadingMap = true;
+            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: Array.isArray(latest.scene.objectIcons) ? latest.scene.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
+            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; render(); updateScale(); updateEmptyHint();
+          }
+        } catch {}
+      }, 1800);
+      return;
+    }
     let hasStoredState = false;
     try {
       const databaseHandle = await database();
@@ -104,6 +136,16 @@
   }
   function saveSoon() {
     clearTimeout(saveTimer);
+    if (loadingMap) return;
+    const lan = hostGM()?.lan;
+    if (lan?.me) {
+      setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
+      saveTimer = setTimeout(async () => {
+        try { await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) }); setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder'); }
+        catch (error) { setMapSaveStatus('Save failed', error.message || String(error)); if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`); }
+      }, 180);
+      return;
+    }
     setMapSaveStatus('Saving…', 'Saving the current map in this browser');
     saveTimer = setTimeout(async () => {
       captureHistoryState();
@@ -334,9 +376,10 @@
     const rect = canvas.getBoundingClientRect();
     return { x: Math.max(0, Math.min(W, (event.clientX - rect.left) * W / rect.width)), y: Math.max(0, Math.min(H, (event.clientY - rect.top) * H / rect.height)) };
   }
-  function nearestMarker(point) {
+  function nearestMarker(point, tokensOnly = false) {
     for (let index = scene.markers.length - 1; index >= 0; index--) {
       const marker = scene.markers[index];
+      if (tokensOnly && marker.kind !== 'token') continue;
       if (marker.kind === 'template') { if (templateContains(marker, point)) return marker; else continue; }
       const radius = (marker.size || scene.grid.spacing) * .72;
       if (Math.hypot(marker.x - point.x, marker.y - point.y) <= radius + (marker.kind === 'token' ? 12 : 0)) return marker;
@@ -415,14 +458,14 @@
       updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); event.preventDefault(); return;
     }
     const selected = scene.markers.find((item) => item.id === selectedId);
-    if (selected && selected.kind !== 'template') {
+    if (selected && selected.kind !== 'template' && hostGM()?.lan?.me?.role !== 'player') {
       const size = selected.size || scene.grid.spacing, handleX = selected.x + size / 2, handleY = selected.y + size / 2;
       if (Math.hypot(point.x - handleX, point.y - handleY) <= 18) {
         pointer = { kind: 'resize', marker: selected, startSize: size, startDistance: Math.max(1, Math.hypot(handleX - selected.x, handleY - selected.y)) };
         event.preventDefault(); return;
       }
     }
-    const marker = nearestMarker(point);
+    const marker = nearestMarker(point, Boolean(hostGM()?.lan?.me && hostGM()?.lan?.me.role === 'player'));
     selectedId = marker?.id || null;
     updateSelectedColorControl();
     if (marker) pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false };
@@ -469,7 +512,7 @@
     if (completedPointer?.kind === 'ruler') render();
   }
   canvas.addEventListener('pointerup', stopPointer); canvas.addEventListener('pointercancel', stopPointer);
-  canvas.addEventListener('dblclick', (event) => { if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) { const next = prompt('Marker label', marker.name || ''); if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); } } } });
+  canvas.addEventListener('dblclick', (event) => { if (hostGM()?.lan?.me?.role === 'player') return; if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) { const next = prompt('Marker label', marker.name || ''); if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); } } } });
 
   function setMode(next) {
     if (next !== 'place-pin') pendingPin = null;

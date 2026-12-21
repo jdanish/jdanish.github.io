@@ -17,6 +17,7 @@
     serverManifest: null,
     serverDataJson: null,
     lastError: '',
+    lanMode: false,
   };
   let serverManifestPromise = null;
 
@@ -146,6 +147,11 @@
   async function readFile(path) {
     const normalized = normalizePath(path);
 
+    if (state.lanMode) {
+      const result = await window.GM.lan.api(`/api/file?path=${encodeURIComponent(normalized)}`);
+      return result.text;
+    }
+
     if (state.readOnly) {
       const paths = await getServerFilePaths();
       if (paths.includes(normalized)) {
@@ -177,6 +183,8 @@
   async function resolveAssetUrl(path) {
     const normalized = normalizePath(path);
     if (!normalized) return '';
+
+    if (state.lanMode) return `/api/asset?path=${encodeURIComponent(normalized)}&token=${encodeURIComponent(window.GM.lan.token)}`;
 
     // Remote/server data has a real HTTP base URL.
     if (state.readOnly && state.serverBaseUrl) {
@@ -231,6 +239,10 @@
   }
 
   async function writeFile(path, text, _retried = false) {
+    if (state.lanMode) {
+      const result = await window.GM.lan.api('/api/file', { method: 'PUT', body: JSON.stringify({ path: normalizePath(path), text: String(text || '') }) });
+      return result.path || normalizePath(path);
+    }
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     const normalized = normalizePath(path);
@@ -318,6 +330,7 @@
   }
 
   async function removeFile(path) {
+    if (state.lanMode) return window.GM.lan.api(`/api/file?path=${encodeURIComponent(normalizePath(path))}`, { method: 'DELETE' });
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     await verifyPermission(state.directoryHandle, true);
@@ -464,6 +477,7 @@
   }
 
   async function listFiles() {
+    if (state.lanMode) return (await window.GM.lan.api('/api/files')).files;
     if (state.readOnly) {
       const manifestPaths = await getServerFilePaths();
       const paths = manifestPaths.length ? manifestPaths : Object.keys(await loadServerDataJson());
@@ -476,6 +490,11 @@
 
   async function listDirectoryEntries(path = '') {
     const normalized = normalizePath(path);
+    if (state.lanMode) {
+      const files = await listFiles(); const prefix = normalized ? `${normalized}/` : ''; const entries = new Map();
+      for (const filePath of files) { if (!filePath.startsWith(prefix)) continue; const rest = filePath.slice(prefix.length); if (!rest) continue; const split = rest.indexOf('/'); const name = split < 0 ? rest : rest.slice(0, split); entries.set(name, { name, path: prefix + name, kind: split < 0 ? 'file' : 'directory' }); }
+      return [...entries.values()].sort((a, b) => a.kind !== b.kind ? (a.kind === 'directory' ? -1 : 1) : a.name.localeCompare(b.name));
+    }
     const entries = [];
     if (state.readOnly) {
       const manifestPaths = await getServerFilePaths();
@@ -514,6 +533,7 @@
   }
 
   async function createDirectory(path) {
+    if (state.lanMode) throw new Error('Create folders in the GM LAN data manager in a later session update.');
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     const normalized = normalizePath(path);
@@ -638,16 +658,17 @@
   function getStatus() {
     return {
       supported: supportsAccess(),
-      connected: !!state.connected && (!!state.directoryHandle || state.readOnly),
+      connected: state.lanMode || (!!state.connected && (!!state.directoryHandle || state.readOnly)),
       readOnly: !!state.readOnly,
-      mode: state.readOnly ? 'server' : 'local',
+      mode: state.lanMode ? 'lan' : (state.readOnly ? 'server' : 'local'),
       serverBaseUrl: state.serverBaseUrl || '',
-      name: state.readOnly ? 'Server Data' : (state.directoryHandle?.name || ''),
+      name: state.lanMode ? 'Shared LAN data folder' : (state.readOnly ? 'Server Data' : (state.directoryHandle?.name || '')),
       error: state.lastError,
     };
   }
 
   async function ensureStructure() {
+    if (state.lanMode) return true;
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     await verifyPermission(state.directoryHandle, true);
@@ -688,6 +709,18 @@
   }
 
   async function writeTextDocument(type, name, markdown, subfolder = '') {
+    if (state.lanMode) {
+      if (window.GM.lan.me?.role !== 'gm') throw new Error('Only the GM can create documents.');
+      const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
+      const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'monsters' : 'notes';
+      const slug = String(name || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
+      const parts = String(subfolder || '').trim().replace(/\\/g, '/').split('/').filter(Boolean);
+      if (parts.some((part) => part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part))) throw new Error('Enter a valid subfolder path.');
+      let path = [folder, ...parts, `${slug}.md`].join('/');
+      if ((await listFiles()).includes(path)) path = [folder, ...parts, `${slug}-${Date.now().toString(36)}.md`].join('/');
+      const content = `---\ntype: ${safeType}\nname: ${String(name || slug).replace(/\n/g, ' ')}\n${['character', 'monster'].includes(safeType) ? 'portrait: \n' : ''}---\n\n${String(markdown || '').trim()}\n`;
+      await writeFile(path, content); return path;
+    }
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     await refreshStoredFolderHandle();
     const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
@@ -875,7 +908,7 @@
 
   async function loadFolderContents() {
     if (!state.connected) return null;
-    if (!state.readOnly) await ensureStructure();
+    if (!state.readOnly && !state.lanMode) await ensureStructure();
     // The sidebar needs markdown documents and a few small metadata files.
     // Reading PDFs and image bytes as text here made startup scale with the
     // entire media library.
@@ -884,13 +917,18 @@
     let workspace = {};
     try { workspace = JSON.parse(byPath.get('workspace.json') || '{}') || {}; } catch { workspace = {}; }
     const markdownPaths = files.map((file) => file.path).filter((path) => /\.md$/i.test(path) && path !== 'rules.md');
+    const isLanPlayer = state.lanMode && window.GM.lan?.me?.role === 'player';
     const activePath = (workspace.activePath && byPath.has(workspace.activePath))
       ? workspace.activePath
-      : (byPath.has(DEFAULT_NOTE_PATH) ? DEFAULT_NOTE_PATH : (markdownPaths[0] || ''));
+      : (isLanPlayer ? '' : (byPath.has(DEFAULT_NOTE_PATH) ? DEFAULT_NOTE_PATH : (markdownPaths[0] || '')));
     return { files, current: '', rules: byPath.get('rules.md') || '', index: byPath.get('index.json') || '', workspace, activePath, activeMarkdown: activePath ? (byPath.get(activePath) || '') : '' };
   }
 
   async function init() {
+    if (window.GM.lan?.me) {
+      state.lanMode = true; state.connected = true; state.readOnly = false; state.lastError = '';
+      return;
+    }
     try {
       const connectedLocal = await reconnect();
       if (connectedLocal) {

@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""Local network server for Savage Worlds GM.
+
+The server serves the existing static app and exposes authenticated APIs for
+shared campaign data. Campaign documents are written to ./data so the same
+folder can later be published as a static site.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import mimetypes
+import os
+import re
+import secrets
+import socket
+import threading
+import time
+import urllib.parse
+import webbrowser
+from typing import List, Optional
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+APP_ROOT = Path(__file__).resolve().parent
+DATA_ROOT = (APP_ROOT / "data").resolve()
+HOME_STATE = Path.home() / ".savage-worlds-gm-lan"
+CONFIG_FILE = HOME_STATE / "session.json"
+PBKDF_ROUNDS = 310_000
+MAX_BODY = 32 * 1024 * 1024
+SESSION_TTL = 12 * 60 * 60
+LOCK_TTL = 90
+STATE_LOCK = threading.RLock()
+SESSIONS = {}
+EDIT_LOCKS = {}
+REVISION = 0
+
+
+def clean_path(value: str) -> str:
+    path = urllib.parse.unquote(str(value or "")).replace("\\", "/").lstrip("/")
+    parts = [p for p in path.split("/") if p and p != "."]
+    if any(p == ".." or "\x00" in p for p in parts):
+        raise ValueError("Invalid file path")
+    return "/".join(parts)
+
+
+def data_path(value: str) -> Path:
+    normalized = clean_path(value)
+    target = (DATA_ROOT / normalized).resolve()
+    if target != DATA_ROOT and DATA_ROOT not in target.parents:
+        raise ValueError("Invalid file path")
+    return target
+
+
+def password_record(password: str, salt: Optional[bytes] = None) -> dict:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF_ROUNDS)
+    return {"salt": base64.b64encode(salt).decode(), "hash": base64.b64encode(digest).decode()}
+
+
+def password_matches(password: str, record: dict) -> bool:
+    try:
+        salt = base64.b64decode(record["salt"])
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF_ROUNDS)
+        expected = base64.b64decode(record["hash"])
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
+def load_config() -> dict:
+    HOME_STATE.mkdir(parents=True, exist_ok=True)
+    if CONFIG_FILE.exists():
+        try:
+            value = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if isinstance(value, dict) and isinstance(value.get("players"), dict):
+                value.setdefault("visibilityDefaults", {"characters": True, "notes": True, "monsters": True})
+                value.setdefault("documentVisibilityDefaults", {})
+                value.setdefault("visibilityOverrides", {})
+                value.setdefault("gm", {})
+                if not value.get("gm"):
+                    code = value.get("bootstrapCode")
+                    if not code:
+                        code = secrets.token_urlsafe(18)
+                        value["bootstrapCode"] = code
+                        value["bootstrapHash"] = hashlib.sha256(code.encode()).hexdigest()
+                        save_config(value)
+                    print("\nFirst run setup code (enter this on the setup page): " + code + "\n")
+                return value
+        except (OSError, ValueError):
+            pass
+    bootstrap = secrets.token_urlsafe(18)
+    value = {
+        "bootstrapHash": hashlib.sha256(bootstrap.encode()).hexdigest(),
+        "bootstrapCode": bootstrap,
+        "players": {},
+        "gm": {},
+        "visibilityDefaults": {"characters": True, "notes": True, "monsters": True},
+        "documentVisibilityDefaults": {},
+        "visibilityOverrides": {},
+    }
+    save_config(value)
+    print("\nFirst run setup code (enter this on the setup page): " + bootstrap + "\n")
+    return value
+
+
+def save_config(config: dict) -> None:
+    HOME_STATE.mkdir(parents=True, exist_ok=True)
+    temp = CONFIG_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    os.chmod(temp, 0o600)
+    temp.replace(CONFIG_FILE)
+
+
+CONFIG = load_config()
+
+
+def public_players() -> List[dict]:
+    return [{"name": name} for name in sorted(CONFIG["players"], key=str.casefold)]
+
+
+def visible_to(user: dict, path: str) -> bool:
+    if user["role"] == "gm":
+        return True
+    category = path.split("/", 1)[0].lower()
+    if category not in {"characters", "notes", "monsters"}:
+        return True
+    defaults = CONFIG["visibilityDefaults"]
+    overrides = CONFIG["visibilityOverrides"].get(user["name"], {})
+    document_default = CONFIG["documentVisibilityDefaults"].get(path, defaults.get(category, True))
+    return bool(overrides.get(path, document_default))
+
+
+def valid_session(token: str) -> Optional[dict]:
+    session = SESSIONS.get(token)
+    if not session or session["expires"] < time.time():
+        SESSIONS.pop(token, None)
+        return None
+    session["expires"] = time.time() + SESSION_TTL
+    return session
+
+
+def list_data_files() -> list[str]:
+    return sorted(p.relative_to(DATA_ROOT).as_posix() for p in DATA_ROOT.rglob("*") if p.is_file() and p.name not in {".DS_Store", "server-data.json"})
+
+
+def write_manifest() -> None:
+    paths = set(list_data_files())
+    paths.add("manifest.json")
+    manifest = {"version": 1, "files": sorted(paths)}
+    target = DATA_ROOT / "manifest.json"
+    target.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    server_version = "SavageWorldsGM/1.0"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(APP_ROOT), **kwargs)
+
+    def log_message(self, fmt, *args):
+        # Avoid logging tokens or passwords; standard access logs include URLs.
+        message = re.sub(r"(GET|POST|PUT|DELETE) [^ ]+", r"\1", fmt % args)
+        print(f"{self.client_address[0]} - {message}")
+
+    def send_json(self, status: int, value: dict | list):
+        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body_json(self) -> dict:
+        size = int(self.headers.get("Content-Length", "0"))
+        if size > MAX_BODY:
+            raise ValueError("Request is too large")
+        raw = self.rfile.read(size) if size else b"{}"
+        value = json.loads(raw.decode("utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError("Expected a JSON object")
+        return value
+
+    def user(self) -> dict | None:
+        header = self.headers.get("Authorization", "")
+        token = header[7:] if header.startswith("Bearer ") else urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("token", [""])[0]
+        return valid_session(token)
+
+    def require_user(self) -> Optional[dict]:
+        user = self.user()
+        if not user:
+            self.send_json(401, {"error": "Please log in again."})
+        return user
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        if path == "/api/status":
+            self.send_json(200, {"configured": bool(CONFIG.get("gm")), "revision": REVISION})
+            return
+        if path.startswith("/api/"):
+            user = self.require_user()
+            if not user: return
+            if path == "/api/me":
+                self.send_json(200, {"name": user["name"], "role": user["role"], "players": public_players(), "revision": REVISION})
+                return
+            if path == "/api/admin":
+                if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
+                documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md")]
+                self.send_json(200, {"players": public_players(), "documents": documents, "defaults": CONFIG["visibilityDefaults"], "documentDefaults": CONFIG["documentVisibilityDefaults"], "overrides": CONFIG["visibilityOverrides"]})
+                return
+            if path == "/api/files":
+                files = [name for name in list_data_files() if visible_to(user, name) and (user["role"] == "gm" or name != "manifest.json")]
+                self.send_json(200, {"files": files, "revision": REVISION})
+                return
+            if path == "/api/file":
+                try: name = clean_path(query.get("path", [""])[0]); target = data_path(name)
+                except ValueError as error: self.send_json(400, {"error": str(error)}); return
+                if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
+                if name == "server-data.json" or (name == "manifest.json" and user["role"] != "gm"):
+                    self.send_json(403, {"error": "This internal data file is not available in a player session."}); return
+                if not target.is_file(): self.send_json(404, {"error": "File not found."}); return
+                if target.stat().st_size > MAX_BODY: self.send_json(413, {"error": "File is too large for this endpoint."}); return
+                text = target.read_text(encoding="utf-8")
+                if name == "workspace.json" and user["role"] != "gm":
+                    try:
+                        workspace = json.loads(text)
+                        workspace["openPaths"] = [p for p in workspace.get("openPaths", []) if visible_to(user, clean_path(p))]
+                        if workspace.get("activePath") and not visible_to(user, clean_path(workspace["activePath"])): workspace["activePath"] = ""
+                        text = json.dumps(workspace)
+                    except (ValueError, TypeError): text = "{}"
+                self.send_json(200, {"path": name, "text": text, "revision": REVISION})
+                return
+            if path == "/api/asset":
+                try: name = clean_path(query.get("path", [""])[0]); target = data_path(name)
+                except ValueError as error: self.send_json(400, {"error": str(error)}); return
+                if not visible_to(user, name): self.send_json(403, {"error": "This asset is hidden by the GM."}); return
+                if not target.is_file(): self.send_json(404, {"error": "Asset not found."}); return
+                payload = target.read_bytes()
+                self.send_response(200); self.send_header("Content-Type", mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+                self.send_header("Content-Length", str(len(payload))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(payload)
+                return
+            if path == "/api/locks":
+                self.cleanup_locks(); self.send_json(200, {"locks": EDIT_LOCKS}); return
+            if path == "/api/map":
+                target = data_path("maps/lan-active.json")
+                if target.is_file():
+                    try: scene = json.loads(target.read_text(encoding="utf-8"))
+                    except ValueError: scene = {}
+                else: scene = {}
+                self.send_json(200, {"scene": scene, "revision": REVISION}); return
+            if path == "/api/changes":
+                try: since = int(query.get("since", ["0"])[0])
+                except ValueError: since = 0
+                self.send_json(200, {"revision": REVISION, "changed": REVISION != since}); return
+            self.send_json(404, {"error": "Unknown API route."}); return
+
+        # The data tree is only available through permission-checked APIs.
+        if path == "/data/config.js":
+            target = APP_ROOT / "data" / "config.js"
+            if not target.is_file(): self.send_error(404); return
+            payload = target.read_bytes()
+            self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8"); self.send_header("Content-Length", str(len(payload))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(payload)
+            return
+        if path == "/data" or path.startswith("/data/"):
+            self.send_error(404)
+            return
+        super().do_GET()
+
+    def cleanup_locks(self):
+        now = time.time()
+        for name, lock in list(EDIT_LOCKS.items()):
+            if lock["expires"] < now:
+                EDIT_LOCKS.pop(name, None)
+
+    def do_POST(self):
+        global REVISION
+        path = urllib.parse.urlparse(self.path).path
+        try: body = self.body_json()
+        except (ValueError, json.JSONDecodeError) as error: self.send_json(400, {"error": str(error)}); return
+        if path == "/api/setup":
+            if CONFIG.get("gm"):
+                self.send_json(409, {"error": "Setup is already complete."}); return
+            code = str(body.get("code", "")); password = str(body.get("password", ""))
+            if not hmac.compare_digest(hashlib.sha256(code.encode()).hexdigest(), CONFIG.get("bootstrapHash", "")):
+                self.send_json(403, {"error": "Setup code is incorrect."}); return
+            if len(password) < 8:
+                self.send_json(400, {"error": "Choose a password with at least 8 characters."}); return
+            CONFIG["gm"] = {"name": "GM", "password": password_record(password)}
+            CONFIG.pop("bootstrapHash", None); CONFIG.pop("bootstrapCode", None); save_config(CONFIG)
+            self.send_json(200, {"ok": True}); return
+        if path == "/api/login":
+            name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
+            gm = CONFIG.get("gm", {})
+            if name.casefold() == "gm" and gm and password_matches(password, gm.get("password", {})):
+                account = {"name": "GM", "role": "gm"}
+            else:
+                player = next((v for k, v in CONFIG["players"].items() if k.casefold() == name.casefold()), None)
+                if not player or not password_matches(password, player["password"]):
+                    self.send_json(401, {"error": "Name or password is incorrect."}); return
+                account = {"name": player["name"], "role": "player"}
+            token = secrets.token_urlsafe(32)
+            SESSIONS[token] = {**account, "expires": time.time() + SESSION_TTL}
+            self.send_json(200, {"token": token, "name": account["name"], "role": account["role"]}); return
+        user = self.require_user()
+        if not user: return
+        if path == "/api/logout":
+            token = self.headers.get("Authorization", "")[7:]
+            SESSIONS.pop(token, None); self.send_json(200, {"ok": True}); return
+        if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
+        if path == "/api/admin/player":
+            name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
+            if not name or name.casefold() == "gm" or len(name) > 50: self.send_json(400, {"error": "Enter a player name (not GM)."}); return
+            if len(password) < 6: self.send_json(400, {"error": "Player passwords need at least 6 characters."}); return
+            duplicate = next((existing for existing in CONFIG["players"] if existing.casefold() == name.casefold() and existing != name), None)
+            if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
+            CONFIG["players"][name] = {"name": name, "password": password_record(password)}
+            CONFIG["visibilityOverrides"].setdefault(name, {})
+            save_config(CONFIG)
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"players": public_players()}); return
+        if path == "/api/admin/remove-player":
+            name = str(body.get("name", ""))
+            CONFIG["players"].pop(name, None); CONFIG["visibilityOverrides"].pop(name, None); save_config(CONFIG)
+            for token, session in list(SESSIONS.items()):
+                if session["name"] == name: SESSIONS.pop(token, None)
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"players": public_players()}); return
+        if path == "/api/admin/visibility":
+            defaults = body.get("defaults", {}); document_defaults = body.get("documentDefaults", {}); overrides = body.get("overrides", {})
+            keys = ("characters", "notes", "monsters")
+            CONFIG["visibilityDefaults"] = {key: bool(defaults.get(key, True)) for key in keys}
+            allowed_documents = {name for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md")}
+            CONFIG["documentVisibilityDefaults"] = {name: bool(value) for name, value in document_defaults.items() if name in allowed_documents} if isinstance(document_defaults, dict) else {}
+            CONFIG["visibilityOverrides"] = {}
+            if isinstance(overrides, dict):
+                for name in CONFIG["players"]:
+                    item = overrides.get(name, {})
+                    if isinstance(item, dict):
+                        CONFIG["visibilityOverrides"][name] = {path: bool(item[path]) for path in allowed_documents if path in item}
+            save_config(CONFIG)
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"ok": True}); return
+        self.send_json(404, {"error": "Unknown API route."})
+
+    def do_PUT(self):
+        global REVISION
+        path = urllib.parse.urlparse(self.path).path
+        user = self.require_user()
+        if not user: return
+        try: body = self.body_json()
+        except (ValueError, json.JSONDecodeError) as error: self.send_json(400, {"error": str(error)}); return
+        if path == "/api/lock":
+            try: name = clean_path(body.get("path", ""))
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            if not name.startswith("characters/") or not name.lower().endswith(".md"):
+                self.send_json(400, {"error": "Only character documents can be locked."}); return
+            if not visible_to(user, name): self.send_json(403, {"error": "This character is hidden by the GM."}); return
+            if not data_path(name).is_file(): self.send_json(404, {"error": "Character file not found."}); return
+            self.cleanup_locks()
+            lock = EDIT_LOCKS.get(name)
+            if lock and lock["name"] != user["name"]:
+                self.send_json(409, {"error": f"{lock['name']} is editing this character."}); return
+            EDIT_LOCKS[name] = {"name": user["name"], "expires": time.time() + LOCK_TTL}
+            self.send_json(200, {"ok": True, "expiresIn": LOCK_TTL}); return
+        if path == "/api/file":
+            try: name = clean_path(body.get("path", "")); target = data_path(name)
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
+            if user["role"] != "gm":
+                lock = EDIT_LOCKS.get(name)
+                if not name.startswith("characters/") or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
+                    self.send_json(423, {"error": "Lock this character before saving."}); return
+            else:
+                lock = EDIT_LOCKS.get(name)
+                if lock and lock["name"] != user["name"] and lock["expires"] >= time.time():
+                    self.send_json(423, {"error": f"{lock['name']} is editing this character."}); return
+            text = str(body.get("text", ""))
+            if len(text.encode("utf-8")) > MAX_BODY: self.send_json(413, {"error": "Document is too large."}); return
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temp = target.with_name(target.name + ".lan-tmp")
+            temp.write_text(text, encoding="utf-8"); temp.replace(target)
+            write_manifest()
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"ok": True, "revision": REVISION}); return
+        if path == "/api/map":
+            scene = body.get("scene")
+            if not isinstance(scene, dict): self.send_json(400, {"error": "Invalid map scene."}); return
+            target = data_path("maps/lan-active.json")
+            previous = {}
+            if target.is_file():
+                try: previous = json.loads(target.read_text(encoding="utf-8"))
+                except ValueError: previous = {}
+            if user["role"] != "gm":
+                old_markers = previous.get("markers", []); new_markers = scene.get("markers", [])
+                def marker_without_position(marker):
+                    return {key: value for key, value in marker.items() if key not in {"x", "y"}}
+                def player_marker_update(old, new):
+                    if old.get("kind") == "token":
+                        return marker_without_position(old) == marker_without_position(new)
+                    return old == new
+                allowed = (set(scene) == set(previous)
+                    and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "zoom"})
+                    and isinstance(old_markers, list) and isinstance(new_markers, list)
+                    and len(old_markers) == len(new_markers)
+                    and all(player_marker_update(old, new) for old, new in zip(old_markers, new_markers)))
+                if not allowed:
+                    self.send_json(403, {"error": "Players can move existing tokens only. Fog and other map changes are GM-only."}); return
+                merged_markers = []
+                for old_marker, new_marker in zip(old_markers, new_markers):
+                    merged = dict(old_marker)
+                    if old_marker.get("kind") == "token" and (old_marker.get("x") != new_marker.get("x") or old_marker.get("y") != new_marker.get("y")):
+                        merged["x"] = new_marker.get("x")
+                        merged["y"] = new_marker.get("y")
+                    merged_markers.append(merged)
+                scene = {**previous, "markers": merged_markers}
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temp = target.with_name(target.name + ".lan-tmp")
+            temp.write_text(json.dumps(scene, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
+            write_manifest()
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"ok": True, "revision": REVISION}); return
+        self.send_json(404, {"error": "Unknown API route."})
+
+    def do_DELETE(self):
+        global REVISION
+        path = urllib.parse.urlparse(self.path).path
+        user = self.require_user()
+        if not user: return
+        if path == "/api/lock":
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: name = clean_path(query.get("path", [""])[0])
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            lock = EDIT_LOCKS.get(name)
+            if lock and (user["role"] == "gm" or lock["name"] == user["name"]): EDIT_LOCKS.pop(name, None)
+            self.send_json(200, {"ok": True}); return
+        if path == "/api/file":
+            if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: name = clean_path(query.get("path", [""])[0]); target = data_path(name)
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            if not target.is_file(): self.send_json(404, {"error": "File not found."}); return
+            target.unlink(); write_manifest()
+            with STATE_LOCK: REVISION += 1
+            self.send_json(200, {"ok": True, "revision": REVISION}); return
+        self.send_json(404, {"error": "Unknown API route."})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def local_ip() -> str:
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); sock.connect(("192.0.2.1", 80)); value = sock.getsockname()[0]; sock.close(); return value
+    except OSError:
+        return "127.0.0.1"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run Savage Worlds GM on your local network")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    server = Server((args.host, args.port), Handler)
+    address = f"http://{local_ip()}:{args.port}/"
+    print(f"Savage Worlds GM LAN server running at {address}")
+    print("Keep this window open during the session. Press Ctrl+C to stop.")
+    try:
+        webbrowser.open(address)
+    except Exception:
+        pass
+    try: server.serve_forever()
+    except KeyboardInterrupt: print("\nServer stopped.")
+    finally: server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -3127,13 +3127,25 @@
     };
   }
 
-  function openSidebarMarkdownEditor(kind) {
+  async function openSidebarMarkdownEditor(kind) {
     const activeDoc = kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.() || null) : null;
     const editorOpenPosition = kind === 'current' ? captureCurrentDocumentEditorPosition(String(activeDoc?.markdown || '')) : null;
     if (window.GM.data?.getStatus?.().readOnly) {
       window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit.');
       return;
     }
+    if (window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan.me?.role === 'player'
+      && (kind !== 'current' || !/^characters\//i.test(String(activeDoc?.path || '')))) {
+      window.GM.ui?.showToast?.('Players can edit characters only. Ask the GM to update this document.');
+      return;
+    }
+    const lanCharacterPath = window.GM.data?.getStatus?.().mode === 'lan'
+      && /^characters\//i.test(String(activeDoc?.path || '')) ? String(activeDoc.path) : '';
+    if (lanCharacterPath) {
+      try { await window.GM.lan.acquireLock(lanCharacterPath); }
+      catch (error) { window.GM.ui?.showToast?.(error.message || 'This character is being edited by another player.'); return; }
+    }
+    const lockHeartbeat = lanCharacterPath ? window.setInterval(() => window.GM.lan.acquireLock(lanCharacterPath).catch(() => {}), 30000) : 0;
     sidebarMarkdownEditorState.kind = kind;
     sidebarMarkdownEditorState.documentPath = String(activeDoc?.path || '');
     sidebarMarkdownEditorState.dirty = false;
@@ -3350,6 +3362,7 @@
 
         setDirty(false);
         statusEl.textContent = 'Saved';
+        if (lanCharacterPath) { await window.GM.lan.releaseLock(lanCharacterPath); }
         window.GM.ui?.showToast?.(`Saved ${window.GM.sidebarData?.getActiveDocument?.()?.name || label}`);
         window.GM.popup?.hide?.();
       } catch (err) {
@@ -3393,6 +3406,8 @@
         return window.confirm('Discard unsaved changes?');
       },
       onClose: () => {
+        if (lockHeartbeat) window.clearInterval(lockHeartbeat);
+        if (lanCharacterPath) window.GM.lan.releaseLock(lanCharacterPath).catch(() => {});
         closeSidebarMarkdownEditor();
       },
     });
@@ -3692,10 +3707,10 @@
     const updateSaveButtonState = () => {
       const status = window.GM.data?.getStatus?.() || {};
       saveBtn.disabled = !status.connected || !!status.readOnly;
-      importImageBtn.disabled = !status.connected || !!status.readOnly;
+      importImageBtn.disabled = !status.connected || !!status.readOnly || status.mode === 'lan';
       importImageBtn.title = !status.connected
         ? 'Connect a writable data folder before importing images'
-        : (status.readOnly ? 'The connected server data folder is read-only' : 'Copy an image into the data folder and insert it here');
+        : (status.readOnly ? 'The connected server data folder is read-only' : (status.mode === 'lan' ? 'Image uploads are not enabled in LAN mode yet' : 'Copy an image into the data folder and insert it here'));
       saveBtn.title = !status.connected
         ? 'Connect a data folder before saving'
         : (status.readOnly ? 'Server data is read-only' : 'Save changes');
@@ -3712,6 +3727,7 @@
 
     saveBtn.addEventListener('click', saveMarkdown);
     cancelBtn.addEventListener('click', () => {
+      if (lanCharacterPath) window.GM.lan.releaseLock(lanCharacterPath).catch(() => {});
       window.GM.popup?.hide?.();
     });
     linkNoteBtn.addEventListener('click', async () => {
