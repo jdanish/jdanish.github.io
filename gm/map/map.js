@@ -208,6 +208,20 @@
       }
     }, 240);
   }
+  async function saveImmediately() {
+    clearTimeout(saveTimer);
+    if (loadingMap) return;
+    const lan = hostGM()?.lan;
+    if (!lan?.me) { saveSoon(); return; }
+    setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
+    try {
+      await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
+      setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder');
+    } catch (error) {
+      setMapSaveStatus('Save failed', error.message || String(error));
+      if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`);
+    }
+  }
   function restoreHistorySnapshot(saved) {
     scene = {
       ...initial, ...saved,
@@ -628,11 +642,11 @@
   $('clearDrawing').addEventListener('click', () => { if (!scene.strokes.length || !confirm('Clear all sketch strokes from this map?')) return; scene.strokes = []; updateEmptyHint(); render(); saveSoon(); });
   $('fogWidth').addEventListener('input', (event) => { $('fogWidthValue').value = `${event.target.value} px`; });
   $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
-  $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; updateEmptyHint(); render(); saveSoon(); });
+  $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
   $('clearAll').addEventListener('click', () => {
-    if (!confirm('Clear the map image, sketch, fog, markers, and scale alignment? Your saved object icon set will remain.')) return;
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
-    selectedId = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; updateEmptyHint(); updateDeleteButton(); render(); updateScale(); saveSoon(); status('Map cleared. The white one-inch grid is ready.');
+    if (!confirm('Clear the map image, sketch, fog, map items, and custom icons?')) return;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; $('sceneName').value = ''; loadedScenePath = ''; loadedSceneName = ''; render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
   });
 
   function mapCenter() {
@@ -824,7 +838,7 @@
     marker.color = event.target.value; render(); saveSoon();
   });
   function removeSelectedMarker() {
-    scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveSoon();
+    scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveImmediately();
   }
   $('deleteMarker').addEventListener('click', removeSelectedMarker);
   $('removeSelectedTemplate').addEventListener('click', () => { if (scene.markers.find((marker) => marker.id === selectedId)?.kind === 'template') removeSelectedMarker(); });

@@ -1,0 +1,20 @@
+{
+  "background": "",
+  "backgroundAssetPath": "",
+  "markers": [],
+  "strokes": [],
+  "fogStrokes": [],
+  "scale": {
+    "pixelsPerInch": 60,
+    "yardsPerSquare": 2
+  },
+  "grid": {
+    "spacing": 60,
+    "originX": 0,
+    "originY": 0,
+    "angle": 0
+  },
+  "gridVisible": true,
+  "objectIcons": [],
+  "zoom": 0.9205779357478059
+}

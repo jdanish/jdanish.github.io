@@ -218,6 +218,8 @@
     } catch (error) { setStatus(`Could not add link to note: ${error.message || error}`, true); }
   }
   async function open(id, focusView = '') {
+    const lan = window.GM?.lan;
+    if (lan?.me?.role === 'player') throw new Error('Only the GM can load a saved session during a LAN session.');
     const session = (await getAllSessions()).find((item) => item.id === id);
     if (!session?.snapshot) throw new Error('That saved session could not be found.');
     const snapshot = session.snapshot;
@@ -231,7 +233,11 @@
     localStorage.setItem('gm-session-workspace-override-v1', '1');
     if (snapshot.tools) localStorage.setItem(TOOLS_KEY, JSON.stringify(snapshot.tools));
     localStorage.setItem('gm-map-control-tab-v1', snapshot.mapControlTab || 'map');
-    await writeMapScene(snapshot.map || {});
+    if (lan?.me?.role === 'gm') {
+      await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene: snapshot.map || {} }) });
+    } else {
+      await writeMapScene(snapshot.map || {});
+    }
     try { window.GM?.tools?.getWindow?.()?.postMessage({ type: 'gm-session-restore-tools', state: snapshot.tools }, '*'); } catch {}
     window.location.reload();
   }

@@ -924,10 +924,9 @@
     let workspace = {};
     try { workspace = JSON.parse(byPath.get('workspace.json') || '{}') || {}; } catch { workspace = {}; }
     const markdownPaths = files.map((file) => file.path).filter((path) => /\.md$/i.test(path) && path !== 'rules.md');
-    const isLanPlayer = state.lanMode && window.GM.lan?.me?.role === 'player';
     const activePath = (workspace.activePath && byPath.has(workspace.activePath))
       ? workspace.activePath
-      : (isLanPlayer ? '' : (byPath.has(DEFAULT_NOTE_PATH) ? DEFAULT_NOTE_PATH : (markdownPaths[0] || '')));
+      : (state.lanMode ? '' : (byPath.has(DEFAULT_NOTE_PATH) ? DEFAULT_NOTE_PATH : (markdownPaths[0] || '')));
     return { files, current: '', rules: byPath.get('rules.md') || '', index: byPath.get('index.json') || '', workspace, activePath, activeMarkdown: activePath ? (byPath.get(activePath) || '') : '' };
   }
 

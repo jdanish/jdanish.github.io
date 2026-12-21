@@ -1192,9 +1192,9 @@ window.SIDEBAR_SECTIONS = [];
 
   async function saveWorkspaceState() {
     const value = JSON.stringify({ activePath: activeDocumentPath, openPaths: openDocumentPaths });
-    const isLanPlayer = window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role === 'player';
+    const isLanUser = window.GM.data?.getStatus?.().mode === 'lan' && Boolean(window.GM.lan?.me);
     localStorage.setItem(workspaceStorageKey(), value);
-    if (!isLanPlayer && window.GM.data?.getStatus?.().connected) {
+    if (!isLanUser && window.GM.data?.getStatus?.().connected) {
       try { await window.GM.data.writeFile('workspace.json', value); } catch { /* local state remains authoritative */ }
     }
   }
@@ -1494,11 +1494,11 @@ window.SIDEBAR_SECTIONS = [];
   async function loadActiveFromFolder(folder) {
     if (!folder) return false;
     let preferBrowserWorkspace = false;
-    const isLanPlayer = window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role === 'player';
-    if (isLanPlayer) {
-      let savedPlayerWorkspace = '';
-      try { savedPlayerWorkspace = localStorage.getItem(workspaceStorageKey()) || ''; } catch {}
-      if (savedPlayerWorkspace) {
+    const isLanUser = window.GM.data?.getStatus?.().mode === 'lan' && Boolean(window.GM.lan?.me);
+    if (isLanUser) {
+      let savedLanWorkspace = null;
+      try { savedLanWorkspace = localStorage.getItem(workspaceStorageKey()); } catch {}
+      if (savedLanWorkspace !== null) {
         loadWorkspaceState();
         preferBrowserWorkspace = true;
       } else {
