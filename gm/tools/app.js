@@ -2237,6 +2237,12 @@
     const normalizedName = String(name || '').toLowerCase();
     return chatOnlineUsers.some((user) => user && (!normalizedName || String(user.name || '').toLowerCase() === normalizedName) && (!role || user.role === role));
   }
+  function chatMessageAudience(message) {
+    if (message.recipientType === 'all') return { label: 'To Everyone' };
+    if (message.recipientType === 'gm') return { label: 'To GM', name: '', role: 'gm' };
+    const name = String(message.recipient || 'player');
+    return { label: `To ${name}`, name, role: 'player' };
+  }
   function updateChatRecipients(players = []) {
     const select = $('#chatRecipient');
     const me = parentGM()?.lan?.me;
@@ -2299,7 +2305,12 @@
   function renderChatMessages(force = false) {
     const list = $('#chatMessages');
     if (!list) return;
-    const signature = chatMessages.map((message) => `${message.id}:${message.text}:${chatPresenceKnown ? (chatUserIsOnline(message.from, message.fromRole) ? 'online' : 'offline') : 'unknown'}`).join('|');
+    const signature = chatMessages.map((message) => {
+      const audience = chatMessageAudience(message);
+      const senderStatus = chatPresenceKnown ? (chatUserIsOnline(message.from, message.fromRole) ? 'online' : 'offline') : 'unknown';
+      const recipientStatus = chatPresenceKnown && audience.role ? (chatUserIsOnline(audience.name, audience.role) ? 'online' : 'offline') : 'unknown';
+      return `${message.id}:${message.text}:${senderStatus}:${recipientStatus}`;
+    }).join('|');
     if (!force && signature === list.dataset.signature) return;
     const shouldScroll = chatIsOpen() && (list.scrollHeight - list.scrollTop - list.clientHeight < 80 || !list.dataset.signature);
     list.dataset.signature = signature;
@@ -2325,10 +2336,23 @@
       } else {
         meta.appendChild(sender);
       }
+      const route = document.createElement('span'); route.className = 'chat-message-route'; route.textContent = '→'; route.setAttribute('aria-hidden', 'true');
       const recipient = document.createElement('span'); recipient.className = 'chat-message-recipient';
-      recipient.textContent = message.recipientType === 'all' ? 'Everyone' : (message.recipientType === 'gm' ? 'GM' : `To ${message.recipient || 'player'}`);
+      const audience = chatMessageAudience(message);
+      recipient.textContent = audience.label;
+      meta.append(route, recipient);
+      if (chatPresenceKnown && audience.role) {
+        const online = chatUserIsOnline(audience.name, audience.role);
+        const presence = document.createElement('span');
+        presence.className = `chat-user-presence ${online ? 'is-online' : 'is-offline'}`;
+        presence.textContent = online ? '●' : '▲';
+        presence.title = `${audience.label.slice(3)}: ${online ? 'online' : 'offline'}`;
+        presence.setAttribute('role', 'img');
+        presence.setAttribute('aria-label', online ? `${audience.label.slice(3)} is online` : `${audience.label.slice(3)} is offline`);
+        meta.appendChild(presence);
+      }
       const time = document.createElement('time'); time.className = 'chat-message-time'; time.textContent = formatChatTime(message.timestamp); time.dateTime = new Date(Number(message.timestamp)).toISOString?.() || '';
-      meta.append(recipient, time);
+      meta.appendChild(time);
       const text = document.createElement('p'); text.className = 'chat-message-text'; appendChatTextWithLinks(text, message.text || '');
       article.append(meta, text); list.appendChild(article);
     });

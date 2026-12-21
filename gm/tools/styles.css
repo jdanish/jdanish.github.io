@@ -569,6 +569,7 @@ body.lan-player #resetToolsTabButton:disabled {
 .chat-message.is-own-message{align-self:flex-end;border-color:#3e6f9e;background:#203a53}
 .chat-message-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:5px;font-size:10px}
 .chat-message-sender{color:var(--acid)}
+.chat-message-route{color:var(--muted);font-weight:700}
 .chat-message-recipient,.chat-message-time{color:var(--muted)}
 .chat-message-text{margin:0;color:var(--text);font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-message-link{color:#79baff;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
