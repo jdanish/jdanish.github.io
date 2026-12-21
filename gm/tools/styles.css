@@ -569,6 +569,8 @@ body.lan-player #resetToolsTabButton:disabled {
 .chat-message-sender{color:var(--acid)}
 .chat-message-recipient,.chat-message-time{color:var(--muted)}
 .chat-message-text{margin:0;color:var(--text);font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message-link{color:#79baff;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.chat-message-link:hover{color:#b5d9ff}
 .chat-emoji-row{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:11px}
 .chat-emoji-row button{min-width:34px;min-height:32px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:17px;cursor:pointer}
 .chat-emoji-row button:hover{background:var(--panel2)}
@@ -577,9 +579,20 @@ body.lan-player #resetToolsTabButton:disabled {
 .chat-compose select,.chat-compose textarea{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:12px var(--sans);padding:9px}
 .chat-recipient-row select{width:min(220px,70vw)}
 .chat-compose textarea{grid-column:1/-1;resize:vertical;min-height:68px}
+.chat-link-picker{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.chat-link-picker[hidden],.chat-link-picker [hidden]{display:none!important}
+.chat-link-picker label{color:var(--muted);font-size:11px}
+.chat-link-picker #chatDocumentLinkFields{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px}
+.chat-link-picker #chatDocumentLinkFields[hidden]{display:none!important}
+.chat-link-picker input,.chat-link-picker select{min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font:12px var(--sans);padding:7px}
+.chat-link-picker #chatPdfLinkFields{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(90px,1fr) auto 90px;align-items:center;gap:7px}
+.chat-link-picker #chatPdfLinkFields[hidden]{display:none!important}
+.chat-link-picker #chatInsertSelectedLink{grid-column:1/-1;justify-self:end;margin:0}
 .chat-compose-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chat-compose-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .chat-compose-footer #chatStatus{color:var(--muted);font-size:11px}
 .chat-clear-button{margin:0!important}
 html[data-theme="light"] .chat-message{background:#f1f3f5}
 html[data-theme="light"] .chat-message.is-own-message{border-color:#9bc2ec;background:#eaf3ff}
+html[data-theme="light"] .chat-message-link{color:#1765a8}
 @media(max-width:520px){.chat-panel{padding:18px 14px}.chat-message{width:94%}.chat-compose{grid-template-columns:auto minmax(0,1fr)}}

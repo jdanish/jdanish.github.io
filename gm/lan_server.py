@@ -143,11 +143,13 @@ def write_chat_history(history: list[dict]) -> None:
 
 
 def chat_message_visible(message: dict, user: dict) -> bool:
-    if user["role"] == "gm" or message.get("from") == user["name"]:
-        return True
     recipient_type = message.get("recipientType")
     if recipient_type == "all":
         return True
+    if message.get("from") == user["name"]:
+        return True
+    if user["role"] == "gm":
+        return recipient_type == "gm"
     if recipient_type == "gm":
         return False
     recipient = str(message.get("recipient", ""))

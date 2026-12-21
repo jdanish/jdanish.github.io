@@ -2240,6 +2240,45 @@
     const date = new Date(Number(timestamp));
     return Number.isNaN(date.getTime()) ? '--:--' : `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   }
+  function parseChatLink(raw) {
+    const parts = String(raw || '').split('|');
+    let target = String(parts[0] || '').trim();
+    const label = String(parts[1] || target).trim();
+    const noteMatch = target.match(/^note:(.+)$/i);
+    if (noteMatch) {
+      const path = noteMatch[1].replace(/\\/g, '/').replace(/^\/+/, '');
+      if (/\.md$/i.test(path) && !path.split('/').includes('..')) return { kind: 'note', path, label };
+      return null;
+    }
+    target = target.replace(/^jump:/i, '');
+    const [pathPart, query = ''] = target.split('?');
+    let reference = pathPart;
+    const colon = reference.match(/^([a-z0-9_-]+):(\d+)$/i);
+    if (colon) reference = `${colon[1]}/${colon[2]}`;
+    const match = reference.match(/^([a-z0-9_-]+)\/(\d+)$/i);
+    if (!match) return null;
+    const params = new URLSearchParams(query);
+    return { kind: 'pdf', tab: match[1], page: Math.max(1, Number(match[2]) || 1), highlight: params.get('highlight') || '', label };
+  }
+  function appendChatTextWithLinks(container, text) {
+    const source = String(text || '');
+    const pattern = /\[\[([^\]\n]+)\]\]/g;
+    let offset = 0; let match;
+    while ((match = pattern.exec(source))) {
+      if (match.index > offset) container.appendChild(document.createTextNode(source.slice(offset, match.index)));
+      const link = parseChatLink(match[1]);
+      if (!link) container.appendChild(document.createTextNode(match[0]));
+      else {
+        const anchor = document.createElement('a');
+        anchor.href = '#'; anchor.className = 'chat-message-link'; anchor.textContent = link.label;
+        if (link.kind === 'note') { anchor.dataset.chatNotePath = link.path; anchor.title = `Open document ${link.path}`; }
+        else { anchor.dataset.chatPdfTab = link.tab; anchor.dataset.chatPdfPage = String(link.page); if (link.highlight) anchor.dataset.chatPdfHighlight = link.highlight; anchor.title = `Open ${link.tab} page ${link.page}`; }
+        container.appendChild(anchor);
+      }
+      offset = pattern.lastIndex;
+    }
+    if (offset < source.length) container.appendChild(document.createTextNode(source.slice(offset)));
+  }
   function renderChatMessages(force = false) {
     const list = $('#chatMessages');
     if (!list) return;
@@ -2260,7 +2299,7 @@
       recipient.textContent = message.recipientType === 'all' ? 'Everyone' : (message.recipientType === 'gm' ? 'GM only' : `To ${message.recipient || 'player'}`);
       const time = document.createElement('time'); time.className = 'chat-message-time'; time.textContent = formatChatTime(message.timestamp); time.dateTime = new Date(Number(message.timestamp)).toISOString?.() || '';
       meta.append(sender, recipient, time);
-      const text = document.createElement('p'); text.className = 'chat-message-text'; text.textContent = message.text || '';
+      const text = document.createElement('p'); text.className = 'chat-message-text'; appendChatTextWithLinks(text, message.text || '');
       article.append(meta, text); list.appendChild(article);
     });
     if (shouldScroll) list.scrollTop = list.scrollHeight;
@@ -2339,6 +2378,84 @@
       } catch (error) {
         const status = $('#chatStatus'); if (status) status.textContent = error.message || 'Could not clear chat history.';
       } finally { button.disabled = false; }
+    });
+    $('#chatMessages')?.addEventListener('click', async (event) => {
+      const noteLink = event.target.closest?.('[data-chat-note-path]');
+      const pdfLink = event.target.closest?.('[data-chat-pdf-tab][data-chat-pdf-page]');
+      const parent = parentGM();
+      if (!noteLink && !pdfLink) return;
+      event.preventDefault();
+      try {
+        if (noteLink) {
+          parent?.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
+          parent?.ui?.setSidebarTab?.('current');
+          await parent?.sidebarData?.openDocument?.(noteLink.dataset.chatNotePath);
+        } else {
+          parent?.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
+          await parent?.pdfviewer?.setTabAndPage?.(pdfLink.dataset.chatPdfTab, Number(pdfLink.dataset.chatPdfPage), { highlightText: pdfLink.dataset.chatPdfHighlight || '' });
+        }
+      } catch (error) {
+        const status = $('#chatStatus'); if (status) status.textContent = `Could not open link: ${error.message || error}`;
+      }
+    });
+    $('#chatLinkType')?.addEventListener('change', () => {
+      const isPdf = $('#chatLinkType').value === 'pdf';
+      $('#chatDocumentLinkFields').hidden = isPdf;
+      $('#chatPdfLinkFields').hidden = !isPdf;
+    });
+    $('#chatInsertLink')?.addEventListener('click', async () => {
+      const picker = $('#chatLinkPicker');
+      picker.hidden = !picker.hidden;
+      if (picker.hidden || picker.dataset.loaded === 'true') return;
+      const documentSelect = $('#chatLinkDocument');
+      const bookSelect = $('#chatLinkBook');
+      let documentsLoaded = false;
+      documentSelect.replaceChildren();
+      bookSelect.replaceChildren();
+      try {
+        const documents = await parentGM()?.sidebarData?.listDocuments?.() || [];
+        documentsLoaded = Boolean(parentGM()?.data?.getStatus?.().connected);
+        documents.filter((item) => /^(characters|notes|monsters)\//i.test(item.path || '')).forEach((item) => {
+          const option = document.createElement('option'); option.value = item.path;
+          option.textContent = `${item.name || item.path.split('/').pop().replace(/\.md$/i, '')} (${item.path})`;
+          documentSelect.appendChild(option);
+        });
+      } catch {}
+      const books = Object.entries(hostWindow()?.BOOKS || {});
+      books.forEach(([key, book]) => {
+        const option = document.createElement('option'); option.value = key; option.textContent = book.title || key;
+        option.dataset.defaultPage = String(book.defaultPage || 1); bookSelect.appendChild(option);
+      });
+      if (!documentSelect.options.length) {
+        const option = document.createElement('option'); option.value = ''; option.textContent = 'No visible documents'; documentSelect.appendChild(option);
+      }
+      if (!bookSelect.options.length) {
+        const option = document.createElement('option'); option.value = ''; option.textContent = 'No rulebooks configured'; bookSelect.appendChild(option);
+      }
+      bookSelect.addEventListener('change', () => { $('#chatLinkPage').value = bookSelect.selectedOptions[0]?.dataset.defaultPage || '1'; });
+      $('#chatLinkPage').value = bookSelect.selectedOptions[0]?.dataset.defaultPage || '1';
+      picker.dataset.loaded = documentsLoaded ? 'true' : '';
+    });
+    $('#chatInsertSelectedLink')?.addEventListener('click', () => {
+      const type = $('#chatLinkType').value;
+      let markdown = ''; let defaultLabel = '';
+      if (type === 'pdf') {
+        const book = $('#chatLinkBook').value;
+        const page = Math.max(1, Number($('#chatLinkPage').value) || 1);
+        const title = hostWindow()?.BOOKS?.[book]?.title || book;
+        if (!book) return;
+        defaultLabel = `${title} p. ${page}`;
+        markdown = `[[jump:${book}/${page}|LABEL]]`;
+      } else {
+        const path = $('#chatLinkDocument').value;
+        if (!path) return;
+        defaultLabel = path.split('/').pop().replace(/\.md$/i, '');
+        markdown = `[[note:${path}|LABEL]]`;
+      }
+      const label = String($('#chatLinkLabel').value || defaultLabel).replace(/[\[\]\r\n]/g, ' ').replace(/\|/g, '—').trim() || defaultLabel;
+      markdown = markdown.replace('LABEL', label);
+      const input = $('#chatText'); const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start;
+      input.setRangeText(markdown, start, end, 'end'); input.focus(); $('#chatLinkPicker').hidden = true;
     });
     document.querySelectorAll('[data-chat-emoji]').forEach((button) => button.addEventListener('click', () => {
       const input = $('#chatText');
