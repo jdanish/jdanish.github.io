@@ -32,7 +32,7 @@ portrait: images/darqnight.png
 
 | Weapon | Range | AP | Damage | ROF | Shots | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-|  [[swade/75?highlight=SMG|Laser SMG]]  | 15/30/60 | 2 | 2d6 | 4 | 100 | |
+|  [[swade/75?highlight=SMG|Laser SMG]]  | 15/30/60 | 2 | 2d6 | 4 | 100 | [[starbreaker_core/89?highlight=STUN+SETTING|STUN SETTING]] , [[swade/105?highlight=Stunned|Stunned]]|
 | [[swade/71?highlight=Survival+Knife|Survival Knife]]| melee |  | Str+d4   |  |  | Basic tools in handle add +1 to Survival rolls |
 
 ### Armor
