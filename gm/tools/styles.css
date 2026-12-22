@@ -611,6 +611,6 @@ html[data-theme="light"] .chat-message-link{color:#1765a8}
 
 .chat-emoji-row .chat-link-open-button{min-width:auto;padding:0 8px;font-size:11px;white-space:nowrap}
 .chat-compose{position:relative}
-.chat-emoji-picker{position:absolute;z-index:50;left:0;bottom:calc(100% + 8px);width:min(360px,calc(100vw - 48px));height:390px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.chat-emoji-picker{position:absolute;z-index:50;left:0;bottom:44px;width:min(360px,calc(100vw - 48px));height:280px;max-height:45vh;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .chat-emoji-picker[hidden]{display:none!important}
-@media(max-width:520px){.chat-emoji-row{flex-wrap:wrap}.chat-emoji-picker{width:min(340px,calc(100vw - 32px));height:350px}}
+@media(max-width:520px){.chat-emoji-row{flex-wrap:wrap}.chat-emoji-picker{width:min(340px,calc(100vw - 32px));height:260px;max-height:42vh}}

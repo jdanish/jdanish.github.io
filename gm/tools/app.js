@@ -2551,6 +2551,7 @@
       if (emojiPicker.hidden && !emojiPicker.dataset.moduleLoaded) {
         emojiToggle.disabled = true;
         try {
+          installEmojiChecksumFallbackForLanHttp();
           // Keep the picker and its emoji data local so chat works without a CDN.
           await import('../libs/emoji-picker-element/index.js');
           emojiPicker.dataset.moduleLoaded = 'true';
@@ -2578,6 +2579,48 @@
       emojiPicker.hidden = true;
       emojiToggle?.setAttribute('aria-expanded', 'false');
     });
+  }
+
+  function installEmojiChecksumFallbackForLanHttp() {
+    // Browsers disable SubtleCrypto on plain HTTP LAN addresses. The picker uses
+    // digest() only to check whether its cached emoji JSON changed, not for auth
+    // or message integrity. Provide a stable 32-byte non-cryptographic checksum
+    // there so the local picker also works at http://<GM-IP>:8765.
+    const cryptoObject = globalThis.crypto;
+    if (!cryptoObject || cryptoObject.subtle?.digest || !Object.isExtensible(cryptoObject)) return;
+    const digest = async (algorithm, source) => {
+      const algorithmName = String(typeof algorithm === 'string' ? algorithm : algorithm?.name || 'SHA-256').toUpperCase();
+      const bytes = source instanceof ArrayBuffer
+        ? new Uint8Array(source)
+        : new Uint8Array(source.buffer, source.byteOffset || 0, source.byteLength);
+      const byteLength = ({ 'SHA-1': 20, 'SHA-256': 32, 'SHA-384': 48, 'SHA-512': 64 })[algorithmName] || 32;
+      const result = new Uint8Array(byteLength);
+      // FNV-1a with independent seeds; sufficient for a stable cache key.
+      const laneCount = Math.ceil(byteLength / 4);
+      for (let lane = 0; lane < laneCount; lane += 1) {
+        let hash = (0x811c9dc5 ^ Math.imul(lane + 1, 0x9e3779b1)) >>> 0;
+        for (const character of algorithmName) {
+          hash ^= character.charCodeAt(0);
+          hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+        for (let index = 0; index < bytes.length; index += 1) {
+          hash ^= bytes[index];
+          hash = Math.imul(hash, 0x01000193) >>> 0;
+        }
+        for (let offset = 0; offset < 4 && lane * 4 + offset < byteLength; offset += 1) {
+          result[lane * 4 + offset] = hash >>> (24 - offset * 8);
+        }
+      }
+      return result.buffer;
+    };
+    try {
+      Object.defineProperty(cryptoObject, 'subtle', {
+        configurable: true,
+        value: Object.freeze({ digest }),
+      });
+    } catch (error) {
+      console.warn('Could not enable the local emoji checksum fallback:', error);
+    }
   }
   async function initializeDiceHistorySync() {
     const lan = parentGM()?.lan;
