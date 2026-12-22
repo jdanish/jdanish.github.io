@@ -9,6 +9,7 @@
   let saveMessage = 'No save yet';
   let saveState = 'idle';
   let presenceUsers = [];
+  let hasConnectedOnce = false;
   function renderStatus() {
     const status = document.querySelector('.gm-lan-status');
     if (!status) return;
@@ -20,10 +21,17 @@
     status.title = connectionOnline ? 'LAN connection is active' : 'LAN server connection is unavailable';
   }
   function setConnection(online, message = '') {
+    const wasOnline = connectionOnline;
     connectionOnline = Boolean(online);
     connectionMessage = message || (connectionOnline ? 'Connected' : 'Connection lost');
     renderStatus();
+    if (connectionOnline) {
+      if (hasConnectedOnce && !wasOnline) window.dispatchEvent(new CustomEvent('gm-lan-reconnected'));
+      hasConnectedOnce = true;
+    }
   }
+  window.addEventListener('offline', () => setConnection(false, 'Connection lost'));
+  window.addEventListener('online', () => setConnection(false, 'Reconnecting…'));
   function setSave(state, message) {
     saveState = state;
     saveMessage = message;

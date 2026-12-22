@@ -12,6 +12,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import mimetypes
 import os
 import re
@@ -36,9 +37,12 @@ MAX_BODY = 32 * 1024 * 1024
 SESSION_TTL = 12 * 60 * 60
 LOCK_TTL = 90
 PRESENCE_TTL = 20
+MAP_PING_TTL = 1.8
 STATE_LOCK = threading.RLock()
 SESSIONS = {}
 EDIT_LOCKS = {}
+MAP_PINGS = []
+MAP_PING_LAST = {}
 REVISION = 0
 
 
@@ -315,6 +319,12 @@ class Handler(SimpleHTTPRequestHandler):
                     except ValueError: scene = {}
                 else: scene = {}
                 self.send_json(200, {"scene": scene, "revision": REVISION}); return
+            if path == "/api/map-pings":
+                now = time.time()
+                with STATE_LOCK:
+                    MAP_PINGS[:] = [ping for ping in MAP_PINGS if ping["expiresAt"] > now * 1000]
+                    pings = [{key: value for key, value in ping.items() if key != "ownerToken"} for ping in MAP_PINGS]
+                self.send_json(200, {"pings": pings}); return
             if path == "/api/tools":
                 target = system_state_path("tools/lan-active.json", "tools/lan-active.json")
                 try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
@@ -385,6 +395,32 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/logout":
             token = self.headers.get("Authorization", "")[7:]
             SESSIONS.pop(token, None); self.send_json(200, {"ok": True}); return
+        if path == "/api/map-pings":
+            try:
+                x = float(body.get("x")); y = float(body.get("y"))
+            except (TypeError, ValueError):
+                self.send_json(400, {"error": "Choose a valid map location."}); return
+            if not math.isfinite(x) or not math.isfinite(y) or not (0 <= x <= 1800 and 0 <= y <= 1200):
+                self.send_json(400, {"error": "Choose a valid map location."}); return
+            token = self.headers.get("Authorization", "")[7:]
+            now = time.time()
+            with STATE_LOCK:
+                last_ping = MAP_PING_LAST.get(token, 0)
+                if now - last_ping < 0.08:
+                    self.send_json(429, {"error": "Wait a moment before pinging again."}); return
+                MAP_PING_LAST[token] = now
+                MAP_PINGS[:] = [ping for ping in MAP_PINGS if ping["expiresAt"] > now * 1000]
+                requested_id = str(body.get("id", ""))[:64]
+                ping = next((item for item in MAP_PINGS if item["id"] == requested_id), None) if requested_id else None
+                if ping and ping.get("ownerToken") != token:
+                    self.send_json(403, {"error": "That map ping belongs to another user."}); return
+                if ping is None:
+                    ping = {"id": secrets.token_urlsafe(8), "ownerToken": token}
+                    MAP_PINGS.append(ping)
+                ping.update({"x": x, "y": y, "name": user["name"], "role": user["role"], "createdAt": int(now * 1000), "expiresAt": int((now + MAP_PING_TTL) * 1000)})
+                MAP_PINGS[:] = MAP_PINGS[-40:]
+                response_ping = {key: value for key, value in ping.items() if key != "ownerToken"}
+            self.send_json(200, {"ping": response_ping}); return
         if path == "/api/dice-history":
             markup = str(body.get("markup", "")).strip()[:12000]
             if not markup: self.send_json(400, {"error": "Enter a roll result."}); return
@@ -572,21 +608,37 @@ class Handler(SimpleHTTPRequestHandler):
                     if old.get("kind") == "token":
                         return marker_without_position(old) == marker_without_position(new)
                     return old == new
+                old_fixed = [marker for marker in old_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(old_markers, list) else []
+                new_fixed = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(new_markers, list) else []
+                new_templates = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") == "template"] if isinstance(new_markers, list) else []
+                def valid_template(marker):
+                    if not isinstance(marker.get("id"), str) or len(marker["id"]) > 100: return False
+                    if marker.get("templateType") not in {"blast", "cone"}: return False
+                    inches = marker.get("inches")
+                    if not isinstance(inches, (int, float)) or inches not in {2, 4, 6, 9}: return False
+                    try: x, y, angle = float(marker.get("x", -1)), float(marker.get("y", -1)), float(marker.get("angle", 0))
+                    except (TypeError, ValueError): return False
+                    return math.isfinite(x) and -400 <= x <= 2200 and math.isfinite(y) and -400 <= y <= 1600 and math.isfinite(angle)
+                templates_valid = len(new_templates) <= 200 and all(valid_template(marker) for marker in new_templates)
+                template_ids = [marker.get("id") for marker in new_templates]
                 allowed = (set(scene) == set(previous)
                     and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "strokes", "zoom"})
                     and isinstance(scene.get("strokes"), list)
                     and isinstance(old_markers, list) and isinstance(new_markers, list)
-                    and len(old_markers) == len(new_markers)
-                    and all(player_marker_update(old, new) for old, new in zip(old_markers, new_markers)))
+                    and all(isinstance(marker, dict) for marker in old_markers + new_markers)
+                    and len(old_fixed) == len(new_fixed)
+                    and all(player_marker_update(old, new) for old, new in zip(old_fixed, new_fixed))
+                    and templates_valid and len(template_ids) == len(set(template_ids)))
                 if not allowed:
-                    self.send_json(403, {"error": "Players can draw and move existing tokens. Fog and other map changes are GM-only."}); return
+                    self.send_json(403, {"error": "Players can draw, move existing tokens, and manage blast templates. Fog and other map changes are GM-only."}); return
                 merged_markers = []
-                for old_marker, new_marker in zip(old_markers, new_markers):
+                for old_marker, new_marker in zip(old_fixed, new_fixed):
                     merged = dict(old_marker)
                     if old_marker.get("kind") == "token" and (old_marker.get("x") != new_marker.get("x") or old_marker.get("y") != new_marker.get("y")):
                         merged["x"] = new_marker.get("x")
                         merged["y"] = new_marker.get("y")
                     merged_markers.append(merged)
+                merged_markers.extend(new_templates)
                 scene = {**previous, "markers": merged_markers, "strokes": scene["strokes"]}
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".lan-tmp")
@@ -634,6 +686,14 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as error:
                 self.send_json(500, {"error": f"Could not clear dice history: {error}"}); return
             self.send_json(200, {"history": []}); return
+        if path == "/api/map-pings":
+            ping_id = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0]
+            token = self.headers.get("Authorization", "")[7:]
+            with STATE_LOCK:
+                ping = next((item for item in MAP_PINGS if item["id"] == ping_id), None)
+                if ping and ping.get("ownerToken") == token:
+                    MAP_PINGS.remove(ping)
+            self.send_json(200, {"ok": True}); return
         if path == "/api/chat":
             if user["role"] != "gm":
                 self.send_json(403, {"error": "Only the GM can clear chat history."}); return

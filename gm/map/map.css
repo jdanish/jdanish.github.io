@@ -12,6 +12,7 @@ html[data-theme=light]{color-scheme:light;--bg:#f0f1f3;--panel:#fff;--panel2:#f1
 .marker-palette{flex:1 1 560px;flex-wrap:wrap;overflow:visible;align-items:center}
 .object-palette-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .map-zoom-controls{flex:1 1 360px;flex-wrap:wrap;justify-content:flex-end;white-space:normal}
+.map-workspace[data-mode=ping] canvas{cursor:crosshair}
 .grid-toggle{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}
 .grid-toggle input{accent-color:var(--accent2)}
 .map-stage-wrap{background:#fff}

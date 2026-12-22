@@ -107,7 +107,7 @@
         <div class="frame" id="viewerFrame">
           <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=lan-chat-link-before-emoji-20261222" title="Savage Worlds table tools" loading="lazy"></iframe>
           <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=lan-chat-link-before-emoji-20261222" title="LAN session chat" loading="eager"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=lan-chat-link-before-emoji-20261222" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=lan-live-pointer-pollfix-20261222" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
       <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
@@ -226,7 +226,7 @@
               <li><strong>External Links:</strong> keep a reusable list of web tools and references. Add a name, URL, and brief description; select a link to open it in a new window. Use <strong>Edit</strong> or <strong>Delete</strong> to manage entries, and reorder them by dragging the handle or using the up/down buttons.</li>
               <li><strong>Chat (LAN mode):</strong> send a message to everyone, the GM, or one player. Use <strong>Insert link</strong> to add a link to a character, monster, note, or a page in a rulebook; selecting the link opens that document or PDF page. Messages show the sender and time, support emoji, and stay in the session history until the GM clears them.</li>
             </ul>
-            <p><strong>LAN collaboration:</strong> Run <code>python3 lan_server.py</code> from the GM app folder, then share the server address with players on the same network. The GM adds player names and passwords and sets which documents each player can see in <strong>LAN session</strong>. Players can edit visible characters and notes when no one else is editing them; the app shows an edit lock and warns before saving over a newer version. Players see the GM’s active map and can move tokens and draw, while the GM controls fog and other table tools. The LAN status shows connection and save state, online users, and new chat alerts. Use <code>python3 lan_server.py --reset</code> to reset LAN login setup when needed.</p>
+            <p><strong>LAN collaboration:</strong> Run <code>python3 lan_server.py</code> from the GM app folder, then share the server address with players on the same network. The GM adds player names and passwords and sets which documents each player can see in <strong>LAN session</strong>. Players can edit visible characters and notes when no one else is editing them; the app shows an edit lock and warns before saving over a newer version. Players see the GM’s active map and can move tokens, draw, and hold the Pointer tool to show a named cursor, while the GM controls fog and other map changes. The map retries saves after a brief connection loss and syncs again when the server is reachable. The LAN status shows connection and save state, online users, and new chat alerts. Use <code>python3 lan_server.py --reset</code> to reset LAN login setup when needed.</p>
             <p>External links are saved in <code>data/external-links.json</code> and backed up in this browser. A writable connected data folder keeps the list available across devices. With read-only server data, changes are kept in the browser until they can be saved to a writable data folder.</p>
             <p>Use the reset button (<strong>↻</strong>) at the end of the tools tab bar, after External Links, to clear table tool state. The Initiative panel’s reset button (<strong>↻</strong>) clears saved table data; similar reset buttons in Chase and Dramatic Task reset those tools.</p>
             <p>Use <strong>↗</strong> beside the Tools tab to open Tools in a separate browser window, suitable for another monitor. The pop-out stays connected to initiative notes and shared table state. Use <strong>↙ Return to main window</strong> in the pop-out or click <strong>↙</strong> beside the Tools tab to return Tools to its tab.</p>
@@ -265,7 +265,7 @@
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=pdf-csp-inline-style-20261201"></script>
   <script src="js/ui.js?v=lan-chat-link-before-emoji-20261222"></script>
-  <script src="js/lan-client.js?v=lan-gm-login-prefill-20261222"></script>
+  <script src="js/lan-client.js?v=lan-live-pointer-pollfix-20261222"></script>
   <script src="js/app.js?v=lan-chat-link-before-emoji-20261222"></script>
   <script src="js/sessions.js?v=lan-chat-link-before-emoji-20261222"></script>
 </body>

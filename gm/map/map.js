@@ -14,7 +14,10 @@
   const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
-  let pointer = null, calibration = null, saveTimer = 0, db = null;
+  let pointer = null, calibration = null, saveTimer = 0, db = null, mapSavePending = false;
+  let mapPings = [];
+  let mapPingActive = false, mapPingId = '', mapPingPreviewId = '', mapPingPendingPoint = null, mapPingLastPoint = null, mapPingLastSentAt = 0, mapPingTimer = 0;
+  let mapPingQueue = Promise.resolve();
   let openTokenCandidates = [], pendingPin = null, rulerMeasure = null, loadedScenePath = '', loadedSceneName = '';
   const undoStack = [], redoStack = [];
   let lastHistorySnapshot = null;
@@ -36,8 +39,15 @@
       return host?.GM || null;
     } catch { return null; }
   }
+  try {
+    const host = window.parent !== window ? window.parent : window.opener;
+    host?.addEventListener?.('gm-lan-reconnected', () => {
+      status('Connection restored. Syncing the shared map…');
+      setMapSaveStatus(mapSavePending ? 'Sync pending…' : 'Syncing…', 'Refreshing the shared map and temporary pings');
+    });
+  } catch {}
   function updateEmptyHint() {
-    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || scene.fogStrokes?.length || currentStroke || currentFogStroke || mode === 'place-pin');
+    $('emptyHint').hidden = Boolean(scene.background || scene.markers.length || scene.strokes.length || scene.fogStrokes?.length || currentStroke || currentFogStroke || mode === 'place-pin' || mode === 'ping');
   }
   function database() {
     if (db) return Promise.resolve(db);
@@ -69,9 +79,12 @@
     let lan = hostGM()?.lan;
     if (!lan?.me && await waitForLanUser()) lan = hostGM()?.lan;
     if (lan?.me) {
+      $('mapPingButton').hidden = false;
       let seedSharedMap = false;
       try {
         const result = await lan.api('/api/map');
+        const pingResult = await lan.api('/api/map-pings');
+        mapPings = Array.isArray(pingResult.pings) ? pingResult.pings : [];
         const stored = result.scene;
         if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
         else if (lan.me.role === 'gm') {
@@ -94,12 +107,18 @@
         const savedScenesRow = document.querySelector('.map-scene-storage-row');
         if (savedScenesRow) { savedScenesRow.hidden = true; savedScenesRow.style.display = 'none'; }
         document.querySelectorAll('.map-control-panel button, .map-control-panel input, .map-control-panel select, .map-subtabs button').forEach((control) => { control.disabled = true; });
-        document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn') && panel.id !== 'drawControlsPanel') panel.hidden = true; });
+        document.querySelectorAll('.map-control-panel').forEach((panel) => { if (!panel.querySelector('#zoomIn') && !['drawControlsPanel', 'templatesControlsPanel'].includes(panel.id)) panel.hidden = true; });
+        $('templatesControlsPanel').hidden = false;
         $('zoomIn').disabled = false; $('zoomOut').disabled = false; $('zoomRange').disabled = false; $('fitMap').disabled = false;
         $('mapControlsTab').disabled = false;
         $('drawControlsTab').disabled = false;
+        $('templatesControlsTab').disabled = false;
+        $('tokensControlsTab').hidden = true;
+        $('fogControlsTab').hidden = true;
+        $('mapPingButton').disabled = false;
+        document.querySelectorAll('#templatesControlsPanel button').forEach((control) => { control.disabled = false; });
         document.querySelectorAll('#drawControlsPanel [data-mode="draw"], #drawControlsPanel [data-mode="erase"], #drawControlsPanel #inkColor, #drawControlsPanel #inkWidth, #drawControlsPanel #clearDrawing').forEach((control) => { control.disabled = false; });
-        status('Players can draw and erase sketches, and move existing tokens. The GM controls fog and other map changes.');
+        status('Players can draw, move tokens, use blast templates, and show a named pointer. The GM controls fog and other map changes.');
       }
       if (seedSharedMap) {
         try {
@@ -110,6 +129,10 @@
       if (lan?.me) window.setInterval(async () => {
         if (pointer || currentStroke || currentFogStroke) return;
         try {
+          if (mapSavePending) {
+            await saveImmediately();
+            if (mapSavePending) return;
+          }
           const latest = await lan.api('/api/map');
           const compareScene = latest.scene ? { ...latest.scene, zoom: scene.zoom } : null;
           if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
@@ -117,8 +140,22 @@
             scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: Array.isArray(latest.scene.objectIcons) ? latest.scene.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
             resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; render(); updateScale(); updateEmptyHint();
           }
+          if (!mapSavePending && $('mapSaveStatus').textContent === 'Syncing…') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
         } catch {}
       }, 1800);
+      if (lan?.me) window.setInterval(async () => {
+        if (mapPingActive && mapPingLastPoint && Date.now() - mapPingLastSentAt > 500) flushMapPingUpdate(mapPingLastPoint);
+        try {
+          const result = await lan.api('/api/map-pings');
+          let nextPings = Array.isArray(result.pings) ? result.pings : [];
+          const localPreview = mapPingActive ? mapPings.find((ping) => ping.id === mapPingPreviewId) : null;
+          if (localPreview) {
+            if (mapPingId) nextPings = nextPings.filter((ping) => ping.id !== mapPingId);
+            nextPings.push(localPreview);
+          }
+          if (JSON.stringify(nextPings) !== JSON.stringify(mapPings)) { mapPings = nextPings; render(); }
+        } catch {}
+      }, 200);
       return;
     }
     let hasStoredState = false;
@@ -179,10 +216,11 @@
     if (loadingMap) return;
     const lan = hostGM()?.lan;
     if (lan?.me) {
+      mapSavePending = true;
       setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
       saveTimer = setTimeout(async () => {
-        try { await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) }); setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder'); }
-        catch (error) { setMapSaveStatus('Save failed', error.message || String(error)); if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`); }
+        try { await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) }); mapSavePending = false; setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder'); }
+        catch (error) { mapSavePending = error instanceof TypeError; setMapSaveStatus('Save failed', error.message || String(error)); if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`); }
       }, 180);
       return;
     }
@@ -213,11 +251,14 @@
     if (loadingMap) return;
     const lan = hostGM()?.lan;
     if (!lan?.me) { saveSoon(); return; }
+    mapSavePending = true;
     setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
     try {
       await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
+      mapSavePending = false;
       setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder');
     } catch (error) {
+      mapSavePending = error instanceof TypeError;
       setMapSaveStatus('Save failed', error.message || String(error));
       if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`);
     }
@@ -403,8 +444,91 @@
     ctx.fillRect(x - 7, y - 7, 14, 14); ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.restore();
   }
   function render() {
-    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawRuler();
+    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawRuler();
     if (calibration?.points?.length === 1) { const point = calibration.points[0]; ctx.save(); ctx.fillStyle = '#ffedac'; ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  }
+  function drawMapPings() {
+    const now = Date.now();
+    const visible = mapPings.filter((ping) => Number(ping.expiresAt) > now);
+    visible.forEach((ping, index) => {
+      const age = Math.max(0, now - Number(ping.createdAt || now));
+      const remaining = Math.max(0, Math.min(1, (Number(ping.expiresAt) - now) / 1800));
+      const pulse = 13 + ((age % 900) / 900) * 14;
+      const color = ping.role === 'gm' ? '#ffd36a' : '#62b5ff';
+      const label = String(ping.name || 'Player').slice(0, 50);
+      const labelX = Math.min(W - 12, Math.max(12, Number(ping.x) + 22));
+      const labelY = Math.max(20, Number(ping.y) - 20 - (index % 3) * 22);
+      ctx.save(); ctx.globalAlpha = Math.max(.35, remaining);
+      ctx.beginPath(); ctx.arc(ping.x, ping.y, pulse, 0, Math.PI * 2); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ping.x, ping.y, 5, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+      ctx.font = '700 15px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const textWidth = ctx.measureText(label).width;
+      const boxWidth = textWidth + 16; const boxX = labelX + boxWidth > W - 8 ? labelX - boxWidth - 24 : labelX;
+      ctx.fillStyle = '#111820ed'; ctx.beginPath(); ctx.roundRect(boxX, labelY - 12, boxWidth, 24, 6); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillText(label, boxX + 8, labelY);
+      ctx.restore();
+    });
+  }
+  function renderLocalMapPing(point) {
+    const lan = hostGM()?.lan;
+    if (!lan?.me) return;
+    const localId = mapPingPreviewId;
+    mapPings = mapPings.filter((ping) => ping.id !== localId && ping.id !== mapPingId);
+    mapPings.push({ id: localId, x: point.x, y: point.y, name: lan.me.name, role: lan.me.role, createdAt: Date.now(), expiresAt: Date.now() + 1800 });
+    render();
+  }
+  function flushMapPingUpdate(point) {
+    const lan = hostGM()?.lan;
+    if (!lan?.me || !mapPingActive) return;
+    mapPingQueue = mapPingQueue.catch(() => {}).then(async () => {
+      if (!mapPingActive) return;
+      mapPingLastSentAt = Date.now();
+      const result = await lan.api('/api/map-pings', { method: 'POST', body: JSON.stringify({ id: mapPingId || undefined, x: point.x, y: point.y }) });
+      if (result.ping) {
+        mapPingId = result.ping.id;
+        mapPings = mapPingActive
+          ? [...mapPings.filter((ping) => ping.id !== mapPingPreviewId && ping.id !== mapPingId), result.ping]
+          : mapPings.filter((ping) => ping.id !== mapPingPreviewId && ping.id !== mapPingId);
+        render();
+      }
+    }).catch((error) => { if (mapPingActive) status(`Map ping update failed: ${error.message || error}`); });
+  }
+  function startMapPing(point) {
+    const lan = hostGM()?.lan;
+    if (!lan?.me) return;
+    mapPingActive = true; mapPingId = '';
+    mapPingLastPoint = point;
+    mapPingPreviewId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    renderLocalMapPing(point);
+    flushMapPingUpdate(point);
+  }
+  function moveMapPing(point) {
+    if (!mapPingActive) return;
+    mapPingLastPoint = point;
+    renderLocalMapPing(point);
+    mapPingPendingPoint = point;
+    if (mapPingTimer) return;
+    mapPingTimer = window.setTimeout(() => {
+      mapPingTimer = 0;
+      const latestPoint = mapPingPendingPoint;
+      mapPingPendingPoint = null;
+      if (latestPoint) flushMapPingUpdate(latestPoint);
+    }, 100);
+  }
+  function releaseMapPing() {
+    if (!mapPingActive) return;
+    mapPingActive = false;
+    clearTimeout(mapPingTimer); mapPingTimer = 0; mapPingPendingPoint = null;
+    mapPingLastPoint = null;
+    mapPings = mapPings.filter((ping) => ping.id !== mapPingPreviewId && ping.id !== mapPingId);
+    render();
+    const lan = hostGM()?.lan;
+    mapPingQueue = mapPingQueue.catch(() => {}).then(async () => {
+      const id = mapPingId;
+      mapPingId = ''; mapPingPreviewId = '';
+      if (id && lan?.me) await lan.api(`/api/map-pings?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }).catch(() => {});
   }
   function formatMeasure(value) { return Number(value.toFixed(1)).toString(); }
   function drawRuler() {
@@ -433,7 +557,7 @@
   function nearestMarker(point, tokensOnly = false) {
     for (let index = scene.markers.length - 1; index >= 0; index--) {
       const marker = scene.markers[index];
-      if (tokensOnly && marker.kind !== 'token') continue;
+      if (tokensOnly && !['token', 'template'].includes(marker.kind)) continue;
       if (marker.kind === 'template') { if (templateContains(marker, point)) return marker; else continue; }
       const radius = (marker.size || scene.grid.spacing) * .72;
       if (Math.hypot(marker.x - point.x, marker.y - point.y) <= radius + (marker.kind === 'token' ? 12 : 0)) return marker;
@@ -489,6 +613,7 @@
       }
     }
     const point = canvasPoint(event);
+    if (mode === 'ping') { startMapPing(point); pointer = { kind: 'ping' }; event.preventDefault(); return; }
     if (calibration) {
       calibration.points.push(point); render();
       if (calibration.points.length === 2) finishCalibration();
@@ -532,6 +657,7 @@
       const anchor = { clientX: (first.clientX + second.clientX) / 2, clientY: (first.clientY + second.clientY) / 2 };
       setZoom(pinchStart.zoom * distance / pinchStart.distance, true, anchor); return;
     }
+    if (pointer?.kind === 'ping') { moveMapPing(canvasPoint(event)); return; }
     if (!pointer && !currentStroke && !currentFogStroke) return;
     const point = canvasPoint(event);
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
@@ -562,6 +688,7 @@
     const completedPointer = pointer;
     if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
+    if (completedPointer?.kind === 'ping') releaseMapPing();
     if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
     if (completedPointer?.kind === 'ruler') render();
   }
@@ -576,7 +703,7 @@
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
     $('addPinButton').classList.toggle('active', next === 'place-pin');
     updateEmptyHint(); render();
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Hold and move on the map to show everyone your pointer.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
   function setZoom(value, center = true, anchor = null) {

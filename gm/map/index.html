@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="map.css?v=shapes-label-group-20261217">
+  <link rel="stylesheet" href="map.css?v=lan-live-pointer-pollfix-20261222">
 </head>
 <body>
   <main class="map-app">
@@ -58,6 +58,7 @@
           <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map">✎ <span>Draw</span></button>
           <button class="tool-button" data-mode="erase" type="button" aria-pressed="false" title="Erase nearby drawing strokes">⌫ <span>Erase</span></button>
           <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
+          <button class="tool-button" id="mapPingButton" data-mode="ping" type="button" aria-pressed="false" title="Hold and move on the map to show everyone your pointer" hidden>⌖ <span>Pointer</span></button>
           <span class="control-divider" aria-hidden="true"></span>
           <label class="map-color" title="Drawing color"><span>Ink</span><input id="inkColor" type="color" value="#f3cc66" aria-label="Drawing color"></label>
           <label class="map-width" title="Drawing width"><span>Width</span><input id="inkWidth" type="range" min="2" max="24" value="5" aria-label="Drawing width"></label>
@@ -151,6 +152,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=lan-session-map-fixes-20261221"></script>
+  <script src="map.js?v=lan-live-pointer-pollfix-20261222"></script>
 </body>
 </html>
