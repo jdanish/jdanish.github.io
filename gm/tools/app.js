@@ -2772,6 +2772,8 @@
     const dice=await rollAcingDice(rollInputs,{...diceStyle},acingEnabled,quickRoll);
     if(sequence!==rollAnimationSequence)return;
     const rolledTraits=dice.slice(0,traitCount);
+    const wildResult=dice.find(item=>item.name==='Wild');
+    const criticalFailure=useWild&&traitCount===1&&rolledTraits[0]?.die.rolls?.[0]===1&&wildResult?.die.rolls?.[0]===1;
     const keepHighest=traitCount===1||mode==='keep';
     const kept=new Set(displayOnly?dice:keepHighest
       ?[...dice].sort((a,b)=>b.die.subtotal-a.die.subtotal).slice(0,traitCount===1?1:keepCount)
@@ -2785,9 +2787,10 @@
       const rows=dice.map(item=>{
         const isKept=kept.has(item);
         const score=item.die.subtotal+(isKept?modifier:0);
-        const label=isKept?(score<target?'FAIL':Math.floor((score-target)/4)>0?`${Math.floor((score-target)/4)} ${Math.floor((score-target)/4)===1?'RAISE':'RAISES'}`:'SUCCESS'):'NOT KEPT';
+        const isCriticalTrait=criticalFailure&&item.name.startsWith('Trait ');
+        const label=isCriticalTrait?'CRIT FAIL':isKept?(score<target?'FAIL':Math.floor((score-target)/4)>0?`${Math.floor((score-target)/4)} ${Math.floor((score-target)/4)===1?'RAISE':'RAISES'}`:'SUCCESS'):'NOT KEPT';
         const scoreText=isKept&&modifier?`${formatDie(item.die)} ${modifier>0?'+':'−'} ${Math.abs(modifier)} = ${score}`:`${formatDie(item.die)} = ${item.die.subtotal}`;
-        return `<div class="multi-result-row ${isKept?'kept':'dropped'}"><span class="multi-die-name">${escapeHTML(item.name)}:</span><span class="multi-die-total">${escapeHTML(scoreText)}</span><strong>${label}${isKept?renderOutcomeMarks(score,target):''}</strong></div>`;
+        return `<div class="multi-result-row ${isKept?'kept':'dropped'}"><span class="multi-die-name">${escapeHTML(item.name)}:</span><span class="multi-die-total">${escapeHTML(scoreText)}</span><strong${isCriticalTrait?' class="critical-fail"':''}>${label}${isKept?renderOutcomeMarks(score,target):''}</strong></div>`;
       }).join('');
       animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-list">${rows}</div>`,sequence);
       return;

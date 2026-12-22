@@ -353,6 +353,7 @@ html[data-theme="light"] .die-visual-title,html[data-theme="light"] .die-visual-
 .roll-outcome-mark.success,.roll-outcome-mark.raise{color:#65d58d}
 .result-line>.roll-outcome-marks{margin-left:-4px;font-size:17px}
 .multi-result-row strong .roll-outcome-marks{font-size:11px}
+.multi-result-row strong.critical-fail{color:var(--red)!important}
 .dice-pool-preview{margin-top:14px;padding:11px 12px;background:#12151a;border:1px solid #2c3038;border-radius:9px}
 .dice-pool-heading{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;font:9px var(--mono);letter-spacing:.9px;color:#9098a5}
 .dice-pool-heading span:last-child{color:var(--text);letter-spacing:.2px;text-align:right}
