@@ -82,13 +82,14 @@
   }
   async function ensureLogin() {
     let status = await api('/api/status');
+    const needsInitialSetup = !status.configured;
     if (!status.configured) {
       await showForm({ title: 'Set up GM access', intro: 'Enter the one-time setup code shown in the server window, then choose your GM password.', fields: [{ key: 'code', label: 'Setup code' }, { key: 'password', label: 'GM password (8 characters minimum)', type: 'password' }], submitLabel: 'Finish setup', onSubmit: async (value) => { await api('/api/setup', { method: 'POST', body: JSON.stringify(value) }); } });
     }
     if (token) {
       try { const me = await api('/api/me'); revision = me.revision || 0; currentMe = me; startPolling(); addControls(me); return me; } catch { token = ''; sessionStorage.removeItem(TOKEN_KEY); }
     }
-    await showForm({ title: 'Join the game', intro: 'Use the name and password the GM gave you.', fields: [{ key: 'name', label: 'Name' }, { key: 'password', label: 'Password', type: 'password' }], submitLabel: 'Log in', onSubmit: async (value) => { const result = await api('/api/login', { method: 'POST', body: JSON.stringify(value) }); token = result.token; sessionStorage.setItem(TOKEN_KEY, token); } });
+    await showForm({ title: 'Join the game', intro: 'Use the name and password the GM gave you.', fields: [{ key: 'name', label: 'Name', value: needsInitialSetup ? 'GM' : '' }, { key: 'password', label: 'Password', type: 'password' }], submitLabel: 'Log in', onSubmit: async (value) => { const result = await api('/api/login', { method: 'POST', body: JSON.stringify(value) }); token = result.token; sessionStorage.setItem(TOKEN_KEY, token); } });
     const me = await api('/api/me'); revision = me.revision || 0; currentMe = me;
     startPolling(); addControls(me); return me;
   }

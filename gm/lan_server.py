@@ -680,17 +680,17 @@ def main():
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", help="Use an existing campaign data folder instead of ./data")
-    parser.add_argument("--reset", action="store_true", help="Reset GM and player passwords and print a new one-time setup code")
+    parser.add_argument("--reset", action="store_true", help="Clear GM and player logins and print a new one-time setup code")
     args = parser.parse_args()
     if args.reset:
         bootstrap = secrets.token_urlsafe(18)
         CONFIG["gm"] = {}
-        for player in CONFIG["players"].values():
-            player.pop("password", None)
+        CONFIG["players"] = {}
+        CONFIG["visibilityOverrides"] = {}
         CONFIG["bootstrapCode"] = bootstrap
         CONFIG["bootstrapHash"] = hashlib.sha256(bootstrap.encode()).hexdigest()
         save_config(CONFIG)
-        print("\nPasswords reset. Enter this setup code in the browser to set a new GM password:")
+        print("\nLAN logins reset. Enter this setup code in the browser to set a new GM password:")
         print(bootstrap + "\n")
     if args.data_dir:
         selected_data_root = Path(args.data_dir).expanduser().resolve()

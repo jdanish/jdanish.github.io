@@ -2246,10 +2246,10 @@
     return chatOnlineUsers.some((user) => user && (!normalizedName || String(user.name || '').toLowerCase() === normalizedName) && (!role || user.role === role));
   }
   function chatMessageAudience(message) {
-    if (message.recipientType === 'all') return { label: 'To Everyone' };
-    if (message.recipientType === 'gm') return { label: 'To GM', name: '', role: 'gm' };
+    if (message.recipientType === 'all') return { label: 'Everyone' };
+    if (message.recipientType === 'gm') return { label: 'GM', name: '', role: 'gm' };
     const name = String(message.recipient || 'player');
-    return { label: `To ${name}`, name, role: 'player' };
+    return { label: name, name, role: 'player' };
   }
   function updateChatRecipients(players = []) {
     const select = $('#chatRecipient');
@@ -2354,9 +2354,9 @@
         const presence = document.createElement('span');
         presence.className = `chat-user-presence ${online ? 'is-online' : 'is-offline'}`;
         presence.textContent = online ? '●' : '▲';
-        presence.title = `${audience.label.slice(3)}: ${online ? 'online' : 'offline'}`;
+        presence.title = `${audience.label}: ${online ? 'online' : 'offline'}`;
         presence.setAttribute('role', 'img');
-        presence.setAttribute('aria-label', online ? `${audience.label.slice(3)} is online` : `${audience.label.slice(3)} is offline`);
+        presence.setAttribute('aria-label', online ? `${audience.label} is online` : `${audience.label} is offline`);
         meta.appendChild(presence);
       }
       const time = document.createElement('time'); time.className = 'chat-message-time'; time.textContent = formatChatTime(message.timestamp); time.dateTime = new Date(Number(message.timestamp)).toISOString?.() || '';

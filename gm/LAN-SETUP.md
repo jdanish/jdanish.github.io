@@ -35,7 +35,7 @@ default. These command-line flags are available:
 | `--host ADDRESS` | Choose the network interface to bind to. The default is `0.0.0.0`, which allows other devices on the LAN to connect. |
 | `--port NUMBER` | Choose the listening port. The default is `8765`. |
 | `--data-dir PATH` | Use an existing campaign `data/` folder instead of the `data/` folder beside `lan_server.py`. |
-| `--reset` | Reset the GM and all player passwords, then print a new one-time setup code. Player names and visibility settings are kept. |
+| `--reset` | Clear the GM login, all player accounts, and their visibility overrides, then print a new one-time setup code. |
 
 For example, use `python3 lan_server.py --port 9000` on Mac or
 `py -3 lan_server.py --port 9000` on Windows to choose another port.
@@ -44,9 +44,9 @@ To reset passwords after moving the folder to a new computer, stop the server,
 open Terminal or Command Prompt in the folder containing `lan_server.py`, and
 run `python3 lan_server.py --reset` (Mac) or `py -3 lan_server.py --reset`
 (Windows). Copy the new setup code printed in the terminal into the browser to
-set the GM password again. Then use the LAN
-session panel to set a new password for each existing player. This reset does
-not change the campaign `data/` folder.
+set the GM password again. Add players again from the LAN session panel and set
+their passwords and visibility. This reset does not change the campaign
+`data/` folder or the per-document visibility defaults.
 
 ## Shared data and permissions
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261221-lan-chat-return-button';
+const CACHE_NAME = 'gm-reference-shell-v20261222-lan-chat-recipient-labels';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();
