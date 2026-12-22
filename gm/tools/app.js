@@ -2464,7 +2464,6 @@
       event.preventDefault();
       try {
         if (noteLink) {
-          parent?.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
           parent?.ui?.setSidebarTab?.('current');
           await parent?.sidebarData?.openDocument?.(noteLink.dataset.chatNotePath);
         } else {
@@ -2483,6 +2482,7 @@
     $('#chatInsertLink')?.addEventListener('click', async () => {
       const picker = $('#chatLinkPicker');
       picker.hidden = !picker.hidden;
+      $('#chatInsertLink')?.setAttribute('aria-expanded', String(!picker.hidden));
       if (picker.hidden || picker.dataset.loaded === 'true') return;
       const documentSelect = $('#chatLinkDocument');
       const bookSelect = $('#chatLinkBook');
@@ -2532,7 +2532,11 @@
       const label = String($('#chatLinkLabel').value || defaultLabel).replace(/[\[\]\r\n]/g, ' ').replace(/\|/g, '—').trim() || defaultLabel;
       markdown = markdown.replace('LABEL', label);
       const input = $('#chatText'); const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start;
-      input.setRangeText(markdown, start, end, 'end'); input.focus(); $('#chatLinkPicker').hidden = true;
+      input.setRangeText(markdown, start, end, 'end'); input.focus(); $('#chatLinkPicker').hidden = true; $('#chatInsertLink')?.setAttribute('aria-expanded', 'false');
+    });
+    $('#chatCancelLink')?.addEventListener('click', () => {
+      $('#chatLinkPicker').hidden = true;
+      $('#chatInsertLink')?.setAttribute('aria-expanded', 'false');
     });
     document.querySelectorAll('[data-chat-emoji]').forEach((button) => button.addEventListener('click', () => {
       const input = $('#chatText');
@@ -2540,6 +2544,40 @@
       const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start;
       input.setRangeText(button.dataset.chatEmoji || '', start, end, 'end'); input.focus();
     }));
+    const emojiToggle = $('#chatEmojiPickerToggle');
+    const emojiPicker = $('#chatEmojiPicker');
+    emojiToggle?.addEventListener('click', async () => {
+      if (!emojiPicker) return;
+      if (emojiPicker.hidden && !emojiPicker.dataset.moduleLoaded) {
+        emojiToggle.disabled = true;
+        try {
+          // Keep the picker and its emoji data local so chat works without a CDN.
+          await import('../libs/emoji-picker-element/index.js');
+          emojiPicker.dataset.moduleLoaded = 'true';
+        } catch (error) {
+          const status = $('#chatStatus');
+          if (status) status.textContent = 'Emoji picker files are missing from libs/emoji-picker-element.';
+          console.error('Could not load local emoji picker:', error);
+          emojiToggle.disabled = false;
+          return;
+        }
+        emojiToggle.disabled = false;
+      }
+      emojiPicker.hidden = !emojiPicker.hidden;
+      emojiToggle.setAttribute('aria-expanded', String(!emojiPicker.hidden));
+      if (!emojiPicker.hidden) emojiPicker.focus?.();
+    });
+    emojiPicker?.addEventListener('emoji-click', (event) => {
+      const emoji = event.detail?.unicode || event.detail?.emoji?.unicode || '';
+      const input = $('#chatText');
+      if (!input || !emoji) return;
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      input.setRangeText(emoji, start, end, 'end');
+      input.focus();
+      emojiPicker.hidden = true;
+      emojiToggle?.setAttribute('aria-expanded', 'false');
+    });
   }
   async function initializeDiceHistorySync() {
     const lan = parentGM()?.lan;
