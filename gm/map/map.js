@@ -351,6 +351,18 @@
     fogCtx.globalCompositeOperation = 'source-over'; fogCtx.globalAlpha = 1;
     ctx.drawImage(fogCanvas, 0, 0);
   }
+  function applyMarkerShadow(blur = 10, offsetY = 4) {
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = offsetY;
+  }
+  function clearMarkerShadow() {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
   function drawToken(marker) {
     const size = marker.size || scene.grid.spacing, x = marker.x, y = marker.y;
     const tokenColor = marker.color || '#497fb9';
@@ -361,8 +373,10 @@
     const outerRadius = Math.max(2, size / 2 - outerWidth / 2);
     const clipRadius = Math.max(1, outerRadius - (isSelected && hasPortrait ? 4 : 1));
     ctx.save();
+    applyMarkerShadow();
     ctx.fillStyle = tokenColor;
     ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.fill();
+    clearMarkerShadow();
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, clipRadius, 0, Math.PI * 2); ctx.clip();
     if (hasPortrait) {
       const portraitSize = clipRadius * 2;
@@ -405,7 +419,10 @@
     else if (marker.shape === 'triangle') { ctx.moveTo(x, y - fitSize / 2); ctx.lineTo(x + fitSize / 2, y + fitSize / 2); ctx.lineTo(x - fitSize / 2, y + fitSize / 2); ctx.closePath(); }
     else if (marker.shape === 'star') { for (let index = 0; index < 10; index++) { const angle = -Math.PI / 2 + index * Math.PI / 5; const radius = index % 2 ? fitSize * .22 : fitSize * .48; const px = x + Math.cos(angle) * radius, py = y + Math.sin(angle) * radius; if (!index) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); }
     else ctx.rect(x - fitSize / 2, y - fitSize / 2, fitSize, fitSize);
-    ctx.fill(); ctx.stroke(); ctx.restore();
+    applyMarkerShadow();
+    ctx.fill();
+    clearMarkerShadow();
+    ctx.stroke(); ctx.restore();
   }
   function drawObject(marker) {
     const size = marker.size || scene.grid.spacing;
@@ -413,7 +430,10 @@
     if (marker.color) { ctx.globalAlpha = .28; ctx.fillStyle = marker.color; ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .46, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (selectedId === marker.id) { ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .55, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
-    ctx.fillText(marker.icon || '•', marker.x, marker.y); ctx.restore();
+    applyMarkerShadow(8, 3);
+    ctx.fillText(marker.icon || '•', marker.x, marker.y);
+    clearMarkerShadow();
+    ctx.restore();
   }
   function drawPin(marker) {
     const size = marker.size || scene.grid.spacing;
@@ -423,7 +443,11 @@
     ctx.arc(0, -size * .16, size * .34, Math.PI, 0);
     ctx.bezierCurveTo(size * .33, size * .12, size * .11, size * .38, 0, size * .52);
     ctx.bezierCurveTo(-size * .11, size * .38, -size * .33, size * .12, -size * .34, -size * .16);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.closePath();
+    applyMarkerShadow();
+    ctx.fill();
+    clearMarkerShadow();
+    ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -size * .16, size * .105, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
     ctx.restore();
     drawLabel(marker, marker.x, marker.y + size * .52 + 5);

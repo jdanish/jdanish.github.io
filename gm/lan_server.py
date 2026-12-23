@@ -47,6 +47,7 @@ MAP_PINGS = []
 MAP_PING_LAST = {}
 # Seed revision with millisecond epoch so open browser tabs see a change after a server restart.
 REVISION = int(time.time() * 1000)
+VERBOSE_LOGGING = False
 
 
 def atomic_write_text(target: Path, text: str, mode: Optional[int] = None) -> None:
@@ -220,27 +221,24 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP_ROOT), **kwargs)
 
-    _QUIET_POLL_PATHS = frozenset({
-        "/api/changes",
-        "/api/locks",
-        "/api/presence",
-        "/api/map-pings",
-        "/api/chat",
-        "/api/me",
-        "/api/status",
+    _QUIET_ERROR_PATHS = frozenset({
+        ("/api/me", 401),        # Expected check before a browser signs in.
+        ("/api/map-pings", 401), # Background poll from a tab whose session isn't active yet.
+        ("/favicon.ico", 404),
     })
 
     def log_message(self, fmt, *args):
-        # Suppress routine 200/304 polling noise; for everything else, log the
-        # route path without query strings so tokens/passwords are never printed.
+        # Keep the terminal clean by default: log only errors (unless --verbose
+        # is passed) and strip query strings so tokens/passwords are never printed.
         message = fmt % args
         match = re.search(r'"(GET|POST|PUT|DELETE|HEAD|OPTIONS) ([^ ]+) HTTP/[^"]+" (\d{3})', message)
         if match:
             method, raw_target, status_str = match.groups()
             status = int(status_str)
             safe_path = urllib.parse.urlparse(raw_target).path
-            if method == "GET" and status in (200, 304) and safe_path in self._QUIET_POLL_PATHS:
-                return
+            if not VERBOSE_LOGGING:
+                if status < 400 or (safe_path, status) in self._QUIET_ERROR_PATHS:
+                    return
             print(f"{self.client_address[0]} - \"{method} {safe_path}\" {status}")
             return
         safe_message = re.sub(r"(GET|POST|PUT|DELETE|HEAD|OPTIONS) ([^ ?]+)[^ ]*", r"\1 \2", message)
@@ -460,6 +458,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"error": "Choose a password with at least 8 characters."}); return
             CONFIG["gm"] = {"name": "GM", "password": password_record(password)}
             CONFIG.pop("bootstrapHash", None); CONFIG.pop("bootstrapCode", None); save_config(CONFIG)
+            print("[LAN] GM password configured.")
             self.send_json(200, {"ok": True}); return
         if path == "/api/login":
             name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
@@ -474,6 +473,7 @@ class Handler(SimpleHTTPRequestHandler):
                     account = {"name": player["name"], "role": "player"}
                 token = secrets.token_urlsafe(32)
                 SESSIONS[token] = {**account, "expires": time.time() + SESSION_TTL, "presenceAt": time.time()}
+            print(f"[LAN] {account['name']} ({account['role']}) signed in.")
             self.send_json(200, {"token": token, "name": account["name"], "role": account["role"]}); return
         user = self.require_user()
         if not user: return
@@ -819,6 +819,12 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def handle_error(self, request, client_address):
+        exc = sys.exc_info()[1]
+        if not VERBOSE_LOGGING and isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            return
+        super().handle_error(request, client_address)
+
 
 def local_ip() -> str:
     try:
@@ -834,7 +840,10 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", help="Use an existing campaign data folder instead of ./data")
     parser.add_argument("--reset", action="store_true", help="Clear GM and player logins and print a new one-time setup code")
+    parser.add_argument("--verbose", action="store_true", help="Log all HTTP requests to the terminal")
     args = parser.parse_args()
+    global VERBOSE_LOGGING
+    VERBOSE_LOGGING = bool(args.verbose)
     if args.reset:
         bootstrap = secrets.token_urlsafe(18)
         CONFIG["gm"] = {}

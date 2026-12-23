@@ -400,10 +400,10 @@ html[data-theme="light"] .pool-die-label{color:#475569}
 .dice-pool-preview.is-loaded{animation:dice-pool-ready .75s ease-out}
 @keyframes dice-pool-ready{0%{box-shadow:0 0 0 0 #7cc4ff00}35%{box-shadow:0 0 0 3px #7cc4ff66}100%{box-shadow:0 0 0 0 #7cc4ff00}}
 @media(prefers-reduced-motion:reduce){.combatant-row.is-dealing,.chase-participant-row.is-dealing,.card-face.is-dealing-card,.joker-reveal,.joker-reveal-row .card-face.joker,.dice-pool-preview.is-loaded{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important}}
-.dice-physics-stage{position:relative;overflow:hidden;height:250px;margin-top:12px;border:1px solid #343a45;border-radius:10px;background:radial-gradient(ellipse at 50% 35%,#293342 0,#181d25 70%);box-shadow:inset 0 0 26px #0005}
+.dice-physics-stage{position:relative;overflow:hidden;height:250px;margin-top:12px;border:1px solid #343a45;border-radius:10px;background:radial-gradient(ellipse at 50% 35%,#293342 0,#181d25 70%);box-shadow:inset 0 0 26px #0005;contain:layout paint style;isolation:isolate;transform:translateZ(0)}
 .dice-physics-stage[hidden]{display:none!important}
 #dicePhysicsBox{width:100%;height:100%;min-height:250px}
-#dicePhysicsBox canvas.dice-box-canvas{display:block;width:100%;height:100%;outline:0}
+#dicePhysicsBox canvas.dice-box-canvas{display:block;width:100%;height:100%;outline:0;will-change:transform;transform:translateZ(0)}
 .dice-physics-status{position:absolute;inset:0;display:grid;place-items:center;padding:18px;text-align:center;color:#aab3c5;font:11px var(--mono);line-height:1.5;background:#11151acc;pointer-events:none}
 .dice-physics-status[hidden]{display:none}
 .pool-die-shape{background:var(--pool-die-color,#e7edf4);color:var(--pool-die-ink,#1b2938);filter:none;box-shadow:none;transform:none;transform-style:flat}
@@ -428,7 +428,8 @@ html[data-theme="light"] .pool-die-label{color:#475569}
 .quick-roll-toggle small{grid-column:2;color:var(--muted);font-size:11px}
 .sound-toggle{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);padding:7px 10px;font:600 10px var(--sans);cursor:pointer}
 .sound-toggle:hover{border-color:var(--acid);color:var(--acid)}
-html[data-theme="light"] .dice-physics-stage{border-color:#cbd5e1;background:radial-gradient(ellipse at 50% 35%,#46566b 0,#202b3a 70%)}
+html[data-theme="light"] .dice-panel{background:var(--panel);box-shadow:0 2px 10px rgba(15,23,42,.08)}
+html[data-theme="light"] .dice-physics-stage{border-color:#cbd5e1;background:radial-gradient(ellipse at 50% 35%,#46566b 0,#202b3a 70%);box-shadow:none}
 html[data-theme="light"] .dice-color-controls{border-color:#cbd5e1}
 html[data-theme="light"] .dice-color-controls legend{color:#64748b}
 html[data-theme="light"] .dice-color-controls label{color:#334155}
@@ -614,3 +615,12 @@ html[data-theme="light"] .chat-message-link{color:#1765a8}
 .chat-emoji-picker{position:absolute;z-index:50;left:0;bottom:44px;width:min(360px,calc(100vw - 48px));height:280px;max-height:45vh;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.35)}
 .chat-emoji-picker[hidden]{display:none!important}
 @media(max-width:520px){.chat-emoji-row{flex-wrap:wrap}.chat-emoji-picker{width:min(340px,calc(100vw - 32px));height:260px;max-height:42vh}}
+/* Keep mobile chat inputs at 16px so iOS Safari does not auto-zoom on focus. */
+@media(max-width:760px),(pointer:coarse){.chat-compose select,.chat-compose textarea,.chat-link-picker input,.chat-link-picker select{font-size:16px}}
+/* Keep the mobile chat Send button above the fixed bottom-right LAN status bar. */
+@media(max-width:760px){
+  .chat-panel{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .chat-only .chat-panel{display:flex!important;flex-direction:column;height:100dvh;min-height:0;overflow-y:auto;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .chat-only .chat-messages{flex:1 1 auto;min-height:120px;max-height:none}
+  .chat-only .chat-compose{flex:0 0 auto;margin-top:10px}
+}
