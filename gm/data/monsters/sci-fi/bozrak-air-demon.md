@@ -8,8 +8,6 @@ portrait:
 
 The [[starbreaker_core/208?highlight=BOZRAK|BOZRAK]], aerial predators of Sismistra, are held in superstitious terror by the nahkyra even in these enlightened times.
 
-- [ ] **Shaken**
-
 ## Attributes
 
 Agility d8, Smarts d6(A), Spirit d6, Strength d8, Vigor d6

@@ -3,7 +3,6 @@
 <!-- Optional initiative portrait: set the front-matter portrait field to an image path such as images/portrait.png. -->
 
 - [ ] **Wild Card** (unchecked = Extra)
-- [ ] **Shaken**
 
 ## Attributes
 

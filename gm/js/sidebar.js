@@ -1135,6 +1135,93 @@ window.SIDEBAR_SECTIONS = [];
     return match ? text.slice(match[0].length).trim() : text.trim();
   }
 
+  function normalizeStatusList(value) {
+    const rawList = Array.isArray(value)
+      ? value
+      : (typeof value === 'string' && value.trim() ? value.split(',') : []);
+    const merged = new Map();
+    rawList.forEach((entry) => {
+      let id = '';
+      let count = 1;
+      if (typeof entry === 'string') {
+        const trimmed = entry.trim();
+        if (!trimmed) return;
+        const m = trimmed.match(/^([a-z0-9_-]+)(?:\s*[:x]\s*(\d+))?$/i);
+        if (!m) return;
+        id = m[1].toLowerCase();
+        count = m[2] ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
+      } else if (entry && typeof entry === 'object') {
+        id = String(entry.id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        count = Math.max(1, parseInt(entry.count, 10) || 1);
+      }
+      if (!id || id === 'wounds' || id === 'fatigued' || id === 'fatigue') return;
+      merged.set(id, (merged.get(id) || 0) + count);
+    });
+    return Array.from(merged.entries()).map(([id, count]) => ({ id, count }));
+  }
+
+  function parseDocumentStatuses(markdown) {
+    const text = String(markdown || '').replace(/^\uFEFF/, '');
+    const match = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+    if (!match) return [];
+    const lines = match[1].split(/\r?\n/);
+    const idx = lines.findIndex((line) => /^statuses\s*:/i.test(line));
+    if (idx < 0) return [];
+    const rest = lines[idx].replace(/^statuses\s*:\s*/i, '').trim();
+    if (rest && rest !== '[]') {
+      const inline = rest.replace(/^\[|\]$/g, '').trim();
+      if (!inline) return [];
+      return normalizeStatusList(inline.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')));
+    }
+    if (rest === '[]') return [];
+    const items = [];
+    for (let i = idx + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line.trim()) continue;
+      if (!/^\s+/.test(line)) break;
+      const itemMatch = line.match(/^\s*-\s*(.+)$/);
+      if (itemMatch) {
+        const rawItem = itemMatch[1].trim().replace(/^['"]|['"]$/g, '');
+        if (rawItem) items.push(rawItem);
+      }
+    }
+    return normalizeStatusList(items);
+  }
+
+  function formatDocumentStatuses(statuses) {
+    const list = normalizeStatusList(statuses);
+    if (!list.length) return '';
+    return list.map(({ id, count }) => (count > 1 ? `${id}:${count}` : id)).join(', ');
+  }
+
+  function applyStatusesToFrontMatter(markdown, statuses) {
+    const text = String(markdown || '').replace(/\r\n/g, '\n');
+    const normalized = normalizeStatusList(statuses);
+    const formatted = normalized.length
+      ? `statuses: [${normalized.map(({ id, count }) => (count > 1 ? `${id}:${count}` : id)).join(', ')}]`
+      : '';
+    const blockMatch = text.match(/^---\s*\n([\s\S]*?)\n---(\s*\n?)/);
+    if (!blockMatch) {
+      if (!formatted) return text;
+      return `---\n${formatted}\n---\n\n${text}`;
+    }
+    const rawLines = blockMatch[1].split('\n');
+    const cleaned = [];
+    for (let i = 0; i < rawLines.length; i += 1) {
+      if (/^statuses\s*:/i.test(rawLines[i])) {
+        const rest = rawLines[i].replace(/^statuses\s*:\s*/i, '').trim();
+        if (!rest) {
+          while (i + 1 < rawLines.length && /^\s+(?:-|$)/.test(rawLines[i + 1])) i += 1;
+        }
+        continue;
+      }
+      cleaned.push(rawLines[i]);
+    }
+    if (formatted) cleaned.push(formatted);
+    const after = text.slice(blockMatch[0].length);
+    return `---\n${cleaned.join('\n')}\n---${blockMatch[2] || '\n'}${after}`;
+  }
+
   function parseDocumentMeta(path, markdown) {
     const text = String(markdown || '').replace(/^\uFEFF/, '');
     const match = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
@@ -1145,6 +1232,7 @@ window.SIDEBAR_SECTIONS = [];
         if (m) meta[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, '');
       });
     }
+    const statuses = parseDocumentStatuses(text);
     const normalizedPath = normalizeWorkspaceDocumentPath(path);
     const fallbackName = String(path || '').split('/').pop()?.replace(/\.md$/i, '') || 'Untitled';
     const result = {
@@ -1153,6 +1241,8 @@ window.SIDEBAR_SECTIONS = [];
       name: meta.name || fallbackName,
       portrait: meta.portrait || '',
       hasPortrait: Object.prototype.hasOwnProperty.call(meta, 'portrait'),
+      statuses,
+      hasStatuses: Object.prototype.hasOwnProperty.call(meta, 'statuses') || statuses.length > 0,
     };
     if (normalizedPath) documentMetaByPath.set(normalizedPath, result);
     return result;
@@ -1413,6 +1503,38 @@ window.SIDEBAR_SECTIONS = [];
     return true;
   }
 
+  async function updateInitiativeStatuses(path, statuses) {
+    const normalizedPath = normalizeWorkspaceDocumentPath(path);
+    if (!/^(?:characters|monsters)\//i.test(normalizedPath)) return false;
+    const normalizedStatuses = normalizeStatusList(statuses);
+    const isActive = normalizedPath === activeDocumentPath;
+    if (isActive) {
+      const status = window.GM.data?.getStatus?.() || {};
+      if (!status.connected || status.readOnly) {
+        activeDocumentMeta = {
+          ...activeDocumentMeta,
+          statuses: normalizedStatuses,
+          hasStatuses: normalizedStatuses.length > 0,
+        };
+        if (normalizedPath) documentMetaByPath.set(normalizedPath, activeDocumentMeta);
+        notifyInitiativeDocumentRefresh();
+        return false;
+      }
+      const saved = await saveActiveDocument({ statuses: normalizedStatuses });
+      notifyInitiativeDocumentRefresh();
+      return Boolean(saved);
+    }
+    const status = window.GM.data?.getStatus?.() || {};
+    if (!status.connected || status.readOnly) return false;
+    const raw = await window.GM.data?.readFile?.(normalizedPath);
+    if (raw == null) return false;
+    const updated = applyStatusesToFrontMatter(raw, normalizedStatuses);
+    await window.GM.data.writeFile(normalizedPath, updated, false, raw);
+    parseDocumentMeta(normalizedPath, updated);
+    notifyInitiativeDocumentRefresh();
+    return true;
+  }
+
   function getWorkspaceDocuments() {
     return openDocumentPaths.slice();
   }
@@ -1579,6 +1701,17 @@ window.SIDEBAR_SECTIONS = [];
         prefix = `---\n${lines.join('\n')}\n---\n\n`;
         activeDocumentMeta = { ...activeDocumentMeta, portrait };
       }
+    }
+    if (Object.prototype.hasOwnProperty.call(options, 'statuses')) {
+      const normalizedStatuses = normalizeStatusList(options.statuses);
+      const updatedWithStatuses = applyStatusesToFrontMatter(prefix, normalizedStatuses);
+      prefix = updatedWithStatuses;
+      activeDocumentMeta = {
+        ...activeDocumentMeta,
+        statuses: normalizedStatuses,
+        hasStatuses: normalizedStatuses.length > 0,
+      };
+      if (activeDocumentPath) documentMetaByPath.set(activeDocumentPath, activeDocumentMeta);
     }
     const body = `${prefix}${currentMarkdown.trim()}\n`;
     await window.GM.data.writeFile(activeDocumentPath, body, false, raw);
@@ -1771,6 +1904,9 @@ window.SIDEBAR_SECTIONS = [];
     getWorkspaceDocuments,
     getWorkspaceDocumentName,
     updateInitiativeTask,
+    parseDocumentStatuses,
+    formatDocumentStatuses,
+    updateInitiativeStatuses,
     reorderWorkspaceDocuments,
     setWorkspaceDocumentOrder,
     getDocumentDisplayName,

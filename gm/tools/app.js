@@ -81,6 +81,174 @@
     if (host) host.postMessage(payload, '*');
   }
 
+  const statusCatalogState = {
+    items: [],
+    byId: new Map(),
+    loaded: false,
+    loading: null,
+  };
+  let statusPickerState = { key: '', query: '', expandedId: '', escalateKey: '' };
+  const statusExpandedChips = new Set();
+  const STATUS_PRIORITY = ['shaken', 'incapacitation', 'bleeding_out', 'stunned', 'bound', 'entangled', 'panicked', 'exhausted', 'distracted', 'vulnerable', 'prone', 'breakdown'];
+  const STATUS_VISIBLE_CAP = 3;
+  function statusPriorityRank(id) {
+    const idx = STATUS_PRIORITY.indexOf(String(id || '').toLowerCase());
+    return idx >= 0 ? idx : STATUS_PRIORITY.length;
+  }
+  function sortStatuses(list) {
+    return list.slice().sort((a, b) => statusPriorityRank(a.id) - statusPriorityRank(b.id));
+  }
+
+  function normalizeStatusList(value) {
+    const rawList = Array.isArray(value)
+      ? value
+      : (typeof value === 'string' && value.trim() ? value.split(',') : []);
+    const merged = new Map();
+    rawList.forEach(entry => {
+      let id = '';
+      let count = 1;
+      if (typeof entry === 'string') {
+        const trimmed = entry.trim();
+        if (!trimmed) return;
+        const m = trimmed.match(/^([a-z0-9_-]+)(?:\s*[:x]\s*(\d+))?$/i);
+        if (!m) return;
+        id = m[1].toLowerCase();
+        count = m[2] ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
+      } else if (entry && typeof entry === 'object') {
+        id = String(entry.id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        count = Math.max(1, parseInt(entry.count, 10) || 1);
+      }
+      if (!id || id === 'wounds' || id === 'fatigued' || id === 'fatigue') return;
+      merged.set(id, (merged.get(id) || 0) + count);
+    });
+    return Array.from(merged.entries()).map(([id, count]) => ({ id, count }));
+  }
+
+  function parseYamlStatuses(markdown) {
+    const text = String(markdown || '').replace(/^\uFEFF/, '');
+    const match = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+    if (!match) return { hasStatuses: false, statuses: [] };
+    const lines = match[1].split(/\r?\n/);
+    const idx = lines.findIndex(line => /^statuses\s*:/i.test(line));
+    if (idx < 0) return { hasStatuses: false, statuses: [] };
+    const rest = lines[idx].replace(/^statuses\s*:\s*/i, '').trim();
+    if (rest && rest !== '[]') {
+      const inline = rest.replace(/^\[|\]$/g, '').trim();
+      if (!inline) return { hasStatuses: true, statuses: [] };
+      return {
+        hasStatuses: true,
+        statuses: normalizeStatusList(inline.split(',').map(s => s.trim().replace(/^['"]|['"]$/g, ''))),
+      };
+    }
+    if (rest === '[]') return { hasStatuses: true, statuses: [] };
+    const items = [];
+    for (let i = idx + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line.trim()) continue;
+      if (!/^\s+/.test(line)) break;
+      const itemMatch = line.match(/^\s*-\s*(.+)$/);
+      if (itemMatch) {
+        const rawItem = itemMatch[1].trim().replace(/^['"]|['"]$/g, '');
+        if (rawItem) items.push(rawItem);
+      }
+    }
+    return { hasStatuses: true, statuses: normalizeStatusList(items) };
+  }
+
+  function statusesSignature(list) {
+    return normalizeStatusList(list).map(s => `${s.id}:${s.count}`).join(',');
+  }
+
+  function setStatusItems(raw) {
+    const items = (Array.isArray(raw) ? raw : (Array.isArray(raw?.statuses) ? raw.statuses : []))
+      .filter(item => item && item.id)
+      .map(item => ({
+        ...item,
+        id: String(item.id).trim().toLowerCase(),
+        label: String(item.label || item.id).trim(),
+        category: String(item.category || 'condition').trim().toLowerCase(),
+        icon: String(item.icon || '•').trim(),
+        stackable: Boolean(item.stackable),
+        summary: String(item.summary || '').trim(),
+        defaultSource: String(item.defaultSource || '').trim(),
+        sources: Array.isArray(item.sources) ? item.sources.filter(s => s && s.source) : [],
+      }))
+      .filter(item => !['wounds', 'fatigued', 'fatigue'].includes(item.id));
+    statusCatalogState.items = items;
+    statusCatalogState.byId = new Map(items.map(item => [item.id, item]));
+    statusCatalogState.loaded = true;
+    return items;
+  }
+
+  function getStatusDef(id) {
+    return statusCatalogState.byId.get(String(id || '').trim().toLowerCase()) || null;
+  }
+
+  function parseStatusSource(sourceStr) {
+    const raw = String(sourceStr || '').trim();
+    if (!raw) return null;
+    const [pathPart, queryPart = ''] = raw.split('?');
+    const match = pathPart.match(/^([^/]+)\/(\d+)$/);
+    if (!match) return null;
+    const params = new URLSearchParams(queryPart);
+    return { tab: match[1], page: Number(match[2]), highlightText: params.get('highlight') || '' };
+  }
+
+  function openStatusRulebookSource(sourceStr) {
+    const parsed = parseStatusSource(sourceStr);
+    if (!parsed) return false;
+    postToHost({
+      type: 'gm-open-rules-reference',
+      tab: parsed.tab,
+      page: parsed.page,
+      highlightText: parsed.highlightText,
+    });
+    return true;
+  }
+
+  function formatStatusCategoryLabel(category) {
+    const labels = {
+      condition: 'Conditions',
+      damage: 'Damage & Incapacitation',
+      restraint: 'Restraints',
+      fatigue: 'Fatigue',
+      fear: 'Fear',
+      setting: 'Setting-Specific',
+    };
+    return labels[category] || (category ? category.charAt(0).toUpperCase() + category.slice(1) : 'Statuses');
+  }
+
+  async function loadStatusCatalog(force = false) {
+    if (statusCatalogState.loaded && !force) return statusCatalogState.items;
+    if (statusCatalogState.loading && !force) return statusCatalogState.loading;
+    statusCatalogState.loading = (async () => {
+      try {
+        const hostStatuses = parentGM()?.statuses;
+        if (hostStatuses) {
+          const items = force && typeof hostStatuses.reload === 'function'
+            ? await hostStatuses.reload()
+            : await hostStatuses.readyPromise;
+          if (Array.isArray(items) && items.length) {
+            setStatusItems(items);
+            return statusCatalogState.items;
+          }
+        }
+      } catch (_) {}
+      try {
+        const response = await fetch(`../data/statuses.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (response.ok) {
+          const parsed = await response.json();
+          setStatusItems(parsed);
+          return statusCatalogState.items;
+        }
+      } catch (_) {}
+      return statusCatalogState.items;
+    })().finally(() => {
+      statusCatalogState.loading = null;
+    });
+    return statusCatalogState.loading;
+  }
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -101,6 +269,15 @@
             bennies: entityType === 'monster' ? 0 : (Number(item.bennies) || 0),
             count: normalizedCount,
             extraShaken: Array.isArray(item.extraShaken) ? item.extraShaken.map(Boolean) : Array.from({length:normalizedCount},()=>Boolean(item.shaken)),
+            statuses: Array.isArray(item.statuses)
+              ? normalizeStatusList(item.statuses)
+              : (item.shaken ? [{ id: 'shaken', count: 1 }] : []),
+            extraStatuses: Array.isArray(item.extraStatuses)
+              ? item.extraStatuses.map(entry => normalizeStatusList(entry))
+              : Array.from({length:normalizedCount}, (_, idx) => {
+                  const wasShaken = Array.isArray(item.extraShaken) ? Boolean(item.extraShaken[idx]) : Boolean(item.shaken);
+                  return wasShaken ? [{ id: 'shaken', count: 1 }] : [];
+                }),
             documentPath: String(item.documentPath || ''),
           };
         }),
@@ -726,6 +903,10 @@
     const name = fields.name || activeMetadata?.name || heading || filename;
     const wildCardTask = text.match(/^\s*[-*+]\s+\[([ xX])\]\s+(?:\*\*)?Wild Card\b/im);
     const shakenTask = text.match(/^\s*[-*+]\s+\[([ xX])\]\s+(?:\*\*)?Shaken\b/im);
+    const parsedStatuses = parseYamlStatuses(text);
+    const metaStatuses = Array.isArray(activeMetadata?.statuses) ? normalizeStatusList(activeMetadata.statuses) : [];
+    const statuses = parsedStatuses.hasStatuses ? parsedStatuses.statuses : metaStatuses;
+    const hasStatuses = parsedStatuses.hasStatuses || Boolean(activeMetadata?.hasStatuses);
     const wildcard = type === 'monster'
       ? (wildCardTask ? /x/i.test(wildCardTask[1]) : /^(?:true|yes|1|on)$/i.test(fields.wildcard || ''))
       : true;
@@ -739,7 +920,9 @@
       hasPortrait: Object.prototype.hasOwnProperty.call(fields, 'portrait') || Boolean(activeMetadata?.hasPortrait),
       wildcard,
       hasShaken: Boolean(shakenTask),
-      shaken: Boolean(shakenTask && /x/i.test(shakenTask[1]))
+      shaken: Boolean(shakenTask && /x/i.test(shakenTask[1])),
+      hasStatuses,
+      statuses
     } : null;
   }
   function normalizedCombatantName(name){
@@ -803,6 +986,12 @@
     combatant.extraShaken=Array.isArray(combatant.extraShaken)?combatant.extraShaken.map(Boolean):[];
     combatant.extraShaken.length=Math.min(combatant.extraShaken.length,count);
     while(combatant.extraShaken.length<count)combatant.extraShaken.push(Boolean(fillShaken));
+    combatant.extraStatuses=Array.isArray(combatant.extraStatuses)?combatant.extraStatuses.map(normalizeStatusList):[];
+    combatant.extraStatuses.length=Math.min(combatant.extraStatuses.length,count);
+    while(combatant.extraStatuses.length<count){
+      const fill=Boolean(fillShaken)?[{id:'shaken',count:1}]:[];
+      combatant.extraStatuses.push(fill);
+    }
     combatant.shaken=combatant.extraShaken.length>0&&combatant.extraShaken.every(Boolean);
     return combatant.extraShaken;
   }
@@ -841,6 +1030,20 @@
           if(combatant[key]!==tracker.value){combatant[key]=tracker.value;changed=true;}
         }
         if(entry.type==='monster'&&!entry.wildcard)resizeExtraStates(combatant);
+        if(entry.hasStatuses){
+          const nextSig=statusesSignature(entry.statuses);
+          if(entry.type==='monster'&&!entry.wildcard){
+            const curSig=statusesSignature(combatant.statuses);
+            if(curSig!==nextSig){combatant.statuses=normalizeStatusList(entry.statuses);changed=true;}
+          }else{
+            if(statusesSignature(combatant.statuses)!==nextSig){
+              combatant.statuses=normalizeStatusList(entry.statuses);
+              combatant.shaken=combatant.statuses.some(s=>s.id==='shaken');
+              combatant.noteShaken=combatant.shaken;
+              changed=true;
+            }
+          }
+        }
         if(entry.hasShaken){
           if(entry.type==='monster'&&!entry.wildcard){
             if(combatant.noteShaken!==entry.shaken){
@@ -957,6 +1160,13 @@
             current.trackResources = true;
             current.gmTrackers = item.trackers;
           }
+          if(item.hasStatuses){
+            current.statuses=normalizeStatusList(item.statuses);
+            if(!(item.type==='monster'&&!item.wildcard)){
+              current.shaken=current.statuses.some(s=>s.id==='shaken');
+              current.noteShaken=current.shaken;
+            }
+          }
           if(item.hasShaken){
             if(current.noteShaken!==item.shaken){
               current.shaken=item.shaken;
@@ -991,6 +1201,10 @@
           noteShaken: item.hasShaken ? item.shaken : null,
           extraShaken: item.type==='monster'&&!item.wildcard
             ? Array.from({length:Math.max(0,Math.trunc(Number(item.trackers.count?.value)||0))},()=>Boolean(item.hasShaken&&item.shaken))
+            : [],
+          statuses: item.hasStatuses ? normalizeStatusList(item.statuses) : (item.hasShaken&&item.shaken ? [{id:'shaken',count:1}] : []),
+          extraStatuses: item.type==='monster'&&!item.wildcard
+            ? Array.from({length:Math.max(0,Math.trunc(Number(item.trackers.count?.value)||0))},()=>item.hasShaken&&item.shaken ? [{id:'shaken',count:1}] : [])
             : [],
           documentPath: item.path,
           trackResources: item.type==='monster' || Boolean(item.trackers.bennies || item.trackers.wounds || item.hasShaken),
@@ -1276,21 +1490,21 @@
           combatant.extraShaken.forEach((shaken,index)=>{
             const extraRow=document.createElement('div');extraRow.className='extra-status-row';
             const number=document.createElement('span');number.className='extra-status-number';number.textContent=`Extra ${index+1}`;
-            extraRow.append(number,makeShakenToggle(combatant,index));
+            extraRow.append(number,makeStatusBar(combatant,index));
             extras.append(extraRow);
           });
           resources.append(extras);
+          row.append(resources);
         }else{
           const trackerKeys=trackerKeysFor(combatant);
           trackerKeys.forEach(key=>{
             const label=key==='bennies'?'Bennies':key==='wounds'?'Wounds':'Count';
             const max=key==='wounds'?3:key==='count'?99:99;
-            if(combatant.entityType==='monster'&&resources.childElementCount===0)resources.append(makeShakenToggle(combatant));
-            if(combatant.entityType!=='monster'&&key==='wounds')resources.append(makeShakenToggle(combatant));
             resources.append(makeResourceCounter(combatant,key,label,0,max));
           });
+          resources.append(makeStatusBar(combatant));
+          row.append(resources);
         }
-        row.append(resources);
       }
       ui.list.append(row);
       if(combatant.cardOptions?.length){
@@ -1636,6 +1850,356 @@
       console.warn(`Could not update ${label} in ${combatant.name}'s note`,error);
     });
   }
+  function syncStatusesToOpenDocument(combatant){
+    const sidebar=parentGM()?.sidebarData;
+    if(!combatant?.documentPath||typeof sidebar?.updateInitiativeStatuses!=='function')return;
+    const list=normalizeStatusList(combatant.statuses);
+    Promise.resolve(sidebar.updateInitiativeStatuses(combatant.documentPath,list)).catch(error=>{
+      console.warn(`Could not update statuses in ${combatant.name}'s note`,error);
+    });
+  }
+  function applyNoteStatuses(path,statuses){
+    const normalizedPath=normalizedDocumentPath(path);
+    if(!normalizedPath)return false;
+    const combatant=state.combatants.find(item=>normalizedDocumentPath(item.documentPath)===normalizedPath);
+    if(!combatant)return false;
+    const next=normalizeStatusList(statuses);
+    combatant.statuses=next;
+    if(!(combatant.entityType==='monster'&&!combatant.wildcard)){
+      combatant.shaken=next.some(s=>s.id==='shaken');
+      combatant.noteShaken=combatant.shaken;
+    }
+    combatant.trackResources=true;
+    save();
+    render();
+    return true;
+  }
+  function getCombatantStatuses(combatant,extraIndex=null){
+    if(Number.isInteger(extraIndex)){
+      resizeExtraStates(combatant);
+      return normalizeStatusList(combatant.extraStatuses[extraIndex]);
+    }
+    return normalizeStatusList(combatant.statuses);
+  }
+  function setCombatantStatuses(combatant,nextList,extraIndex=null){
+    const normalized=normalizeStatusList(nextList);
+    if(Number.isInteger(extraIndex)){
+      resizeExtraStates(combatant);
+      combatant.extraStatuses[extraIndex]=normalized;
+      combatant.extraShaken[extraIndex]=normalized.some(s=>s.id==='shaken');
+      combatant.shaken=combatant.extraShaken.length>0&&combatant.extraShaken.every(Boolean);
+    }else{
+      combatant.statuses=normalized;
+      combatant.shaken=normalized.some(s=>s.id==='shaken');
+      combatant.noteShaken=combatant.shaken;
+      save();render();
+      syncStatusesToOpenDocument(combatant);
+      return;
+    }
+    save();render();
+  }
+  function makeStatusBar(combatant,extraIndex=null){
+    const isExtra=Number.isInteger(extraIndex);
+    const barKey=`${combatant.id}:${isExtra?extraIndex:'main'}`;
+    const bar=document.createElement('div');
+    bar.className=`status-bar${isExtra?' is-extra':''}`;
+
+    const activeList=sortStatuses(getCombatantStatuses(combatant,extraIndex));
+    const showAll=statusExpandedChips.has(barKey);
+    const hiddenCount=!showAll&&activeList.length>STATUS_VISIBLE_CAP?activeList.length-STATUS_VISIBLE_CAP:0;
+    const visibleList=hiddenCount>0?activeList.slice(0,STATUS_VISIBLE_CAP):activeList;
+    const chips=document.createElement('div');
+    chips.className='status-chips';
+
+    visibleList.forEach(entry=>{
+      const def=getStatusDef(entry.id);
+      const chip=document.createElement('div');
+      chip.className=`status-chip${entry.id==='shaken'?' is-shaken':''}${statusPickerState.key===barKey&&statusPickerState.expandedId===entry.id?' is-selected':''}`;
+
+      const mainBtn=document.createElement('button');
+      mainBtn.type='button';
+      mainBtn.className='status-chip-main';
+      mainBtn.title=def?.summary||def?.label||entry.id;
+      mainBtn.textContent=`${def?.icon||'•'} ${def?.label||entry.id}${!def?.stackable&&entry.count>1?` ×${entry.count}`:''}`;
+      mainBtn.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(statusPickerState.key===barKey&&statusPickerState.expandedId===entry.id){
+          statusPickerState.expandedId='';
+        }else{
+          statusPickerState.key=barKey;
+          statusPickerState.expandedId=entry.id;
+          statusPickerState.escalateKey='';
+        }
+        render();
+      });
+      chip.append(mainBtn);
+
+      if(def?.stackable){
+        const dec=document.createElement('button');
+        dec.type='button';dec.className='status-chip-step';dec.textContent='−';
+        dec.title=`Decrease ${def.label}`;
+        dec.addEventListener('click',e=>{
+          e.stopPropagation();
+          const next=activeList.map(s=>s.id===entry.id?{...s,count:s.count-1}:s).filter(s=>s.count>0);
+          setCombatantStatuses(combatant,next,extraIndex);
+        });
+        const cnt=document.createElement('span');cnt.className='status-chip-count';cnt.textContent=String(entry.count);
+        const inc=document.createElement('button');
+        inc.type='button';inc.className='status-chip-step';inc.textContent='+';
+        inc.title=`Stack ${def.label}`;
+        inc.addEventListener('click',e=>{
+          e.stopPropagation();
+          const next=activeList.map(s=>s.id===entry.id?{...s,count:s.count+1}:s);
+          setCombatantStatuses(combatant,next,extraIndex);
+        });
+        chip.append(dec,cnt,inc);
+      }
+
+      if(def?.defaultSource){
+        const ref=document.createElement('button');
+        ref.type='button';ref.className='status-chip-link';ref.textContent='↗';
+        ref.title=`Open ${def.label} in rulebook`;
+        ref.addEventListener('click',e=>{
+          e.stopPropagation();
+          openStatusRulebookSource(def.defaultSource);
+        });
+        chip.append(ref);
+      }
+
+      const rem=document.createElement('button');
+      rem.type='button';rem.className='status-chip-remove';rem.textContent='×';
+      rem.title=`Remove ${def?.label||entry.id}`;
+      rem.addEventListener('click',e=>{
+        e.stopPropagation();
+        const next=activeList.filter(s=>s.id!==entry.id);
+        if(statusPickerState.key===barKey&&statusPickerState.expandedId===entry.id)statusPickerState.expandedId='';
+        setCombatantStatuses(combatant,next,extraIndex);
+      });
+      chip.append(rem);
+      chips.append(chip);
+    });
+
+    if(hiddenCount>0){
+      const moreBtn=document.createElement('button');
+      moreBtn.type='button';
+      moreBtn.className='status-more-button';
+      moreBtn.textContent=`+${hiddenCount} more`;
+      moreBtn.title=activeList.slice(STATUS_VISIBLE_CAP).map(s=>getStatusDef(s.id)?.label||s.id).join(', ');
+      moreBtn.addEventListener('click',e=>{
+        e.stopPropagation();
+        statusExpandedChips.add(barKey);
+        render();
+      });
+      chips.append(moreBtn);
+    }else if(showAll&&activeList.length>STATUS_VISIBLE_CAP){
+      const lessBtn=document.createElement('button');
+      lessBtn.type='button';
+      lessBtn.className='status-more-button';
+      lessBtn.textContent='Show less';
+      lessBtn.addEventListener('click',e=>{
+        e.stopPropagation();
+        statusExpandedChips.delete(barKey);
+        render();
+      });
+      chips.append(lessBtn);
+    }
+
+    const pickerOpen=statusPickerState.key===barKey&&statusPickerState.expandedId==='__picker__';
+    const addBtn=document.createElement('button');
+    addBtn.type='button';
+    addBtn.className='status-add-button';
+    addBtn.textContent=pickerOpen?'Close':'+ Status';
+    addBtn.setAttribute('aria-expanded',String(pickerOpen));
+    addBtn.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(pickerOpen){
+        statusPickerState={key:'',query:'',expandedId:'',escalateKey:''};
+      }else{
+        statusPickerState={key:barKey,query:'',expandedId:'__picker__',escalateKey:''};
+      }
+      render();
+    });
+    chips.append(addBtn);
+
+    if(activeList.length>=2){
+      const clearBtn=document.createElement('button');
+      clearBtn.type='button';
+      clearBtn.className='status-clear-button';
+      clearBtn.textContent='Clear';
+      clearBtn.title='Clear all active statuses';
+      clearBtn.addEventListener('click',e=>{
+        e.stopPropagation();
+        statusExpandedChips.delete(barKey);
+        if(statusPickerState.key===barKey)statusPickerState={key:'',query:'',expandedId:'',escalateKey:''};
+        setCombatantStatuses(combatant,[],extraIndex);
+      });
+      chips.append(clearBtn);
+    }
+    bar.append(chips);
+
+    if(statusPickerState.key===barKey&&statusPickerState.expandedId&&statusPickerState.expandedId!=='__picker__'){
+      const entry=activeList.find(s=>s.id===statusPickerState.expandedId);
+      const def=entry?getStatusDef(entry.id):null;
+      if(entry){
+        const detail=document.createElement('div');
+        detail.className='status-detail-box';
+        const head=document.createElement('div');head.className='status-detail-head';
+        const title=document.createElement('strong');
+        title.textContent=`${def?.icon||'•'} ${def?.label||entry.id}${entry.count>1?` ×${entry.count}`:''}`;
+        const close=document.createElement('button');close.type='button';close.className='status-detail-close';close.textContent='×';
+        close.addEventListener('click',()=>{statusPickerState.expandedId='';render();});
+        head.append(title,close);
+        const summary=document.createElement('p');summary.className='status-detail-summary';
+        summary.textContent=def?.summary||'Active status condition.';
+        detail.append(head,summary);
+        const sources=Array.isArray(def?.sources)&&def.sources.length
+          ? def.sources
+          : (def?.defaultSource?[{book:def.defaultSource.split('/')[0],source:def.defaultSource}]:[]);
+        if(sources.length){
+          const links=document.createElement('div');links.className='status-detail-links';
+          sources.forEach(src=>{
+            const parsed=parseStatusSource(src.source);
+            if(!parsed)return;
+            const link=document.createElement('button');
+            link.type='button';link.className='status-source-link';
+            link.textContent=`${src.book||parsed.tab} p.${parsed.page} ↗`;
+            link.addEventListener('click',()=>openStatusRulebookSource(src.source));
+            links.append(link);
+          });
+          if(links.childElementCount)detail.append(links);
+        }
+        bar.append(detail);
+      }
+    }
+
+    if(statusPickerState.escalateKey===barKey&&!isExtra){
+      const prompt=document.createElement('div');
+      prompt.className='status-escalate-prompt';
+      const msg=document.createElement('span');
+      msg.textContent='Already Shaken — add +1 Wound?';
+      const addWoundBtn=document.createElement('button');
+      addWoundBtn.type='button';addWoundBtn.className='status-escalate-confirm';addWoundBtn.textContent='+1 Wound';
+      addWoundBtn.addEventListener('click',()=>{
+        combatant.wounds=Math.min(3,(Number(combatant.wounds)||0)+1);
+        syncGmTracker(combatant,'wounds');
+        statusPickerState.escalateKey='';
+        save();render();
+      });
+      const keepBtn=document.createElement('button');
+      keepBtn.type='button';keepBtn.className='status-escalate-cancel';keepBtn.textContent='Keep Shaken';
+      keepBtn.addEventListener('click',()=>{
+        statusPickerState.escalateKey='';
+        render();
+      });
+      prompt.append(msg,addWoundBtn,keepBtn);
+      bar.append(prompt);
+    }
+
+    if(pickerOpen){
+      const picker=document.createElement('div');
+      picker.className='status-picker-popover';
+      const search=document.createElement('input');
+      search.type='search';
+      search.className='status-picker-search';
+      search.placeholder='Search statuses…';
+      search.value=statusPickerState.query;
+      const list=document.createElement('div');
+      list.className='status-picker-list';
+
+      const renderOptions=()=>{
+        list.replaceChildren();
+        const q=statusPickerState.query.trim().toLowerCase();
+        const all=statusCatalogState.items;
+        const activeIds=new Map(activeList.map(s=>[s.id,s.count]));
+        const filtered=q
+          ? all.filter(item=>item.label.toLowerCase().includes(q)||item.summary.toLowerCase().includes(q)||item.category.toLowerCase().includes(q))
+          : all;
+        if(!filtered.length){
+          const empty=document.createElement('p');empty.className='status-picker-empty';
+          empty.textContent=statusCatalogState.loaded?'No matching statuses.':'Loading statuses…';
+          list.append(empty);
+          return;
+        }
+        const renderOption=(item)=>{
+          const count=activeIds.get(item.id)||0;
+          const opt=document.createElement('button');
+          opt.type='button';
+          opt.className=`status-picker-option${count>0?' is-active':''}${item.id==='shaken'?' is-pinned':''}`;
+          const top=document.createElement('div');top.className='status-picker-option-top';
+          const lbl=document.createElement('span');lbl.className='status-picker-option-label';
+          lbl.textContent=`${item.icon} ${item.label}`;
+          top.append(lbl);
+          if(count>0){
+            const badge=document.createElement('span');badge.className='status-picker-badge';
+            badge.textContent=item.stackable?`×${count} (+1)`:(item.id==='shaken'&&!isExtra?'Shaken (+Wound?)':'Active');
+            top.append(badge);
+          }else if(item.defaultSource){
+            const parsed=parseStatusSource(item.defaultSource);
+            if(parsed){
+              const ref=document.createElement('span');ref.className='status-picker-ref';
+              ref.textContent=`${parsed.tab.toUpperCase()} p.${parsed.page}`;
+              top.append(ref);
+            }
+          }
+          const desc=document.createElement('div');desc.className='status-picker-option-summary';
+          desc.textContent=item.summary;
+          opt.append(top,desc);
+          opt.addEventListener('click',()=>{
+            const existing=activeList.find(s=>s.id===item.id);
+            if(existing&&item.id==='shaken'&&!isExtra){
+              statusPickerState={key:barKey,query:'',expandedId:'shaken',escalateKey:barKey};
+              render();
+              return;
+            }
+            let next;
+            if(existing){
+              next=item.stackable
+                ? activeList.map(s=>s.id===item.id?{...s,count:s.count+1}:s)
+                : activeList;
+            }else{
+              next=[...activeList,{id:item.id,count:1}];
+            }
+            statusPickerState={key:barKey,query:'',expandedId:item.id,escalateKey:''};
+            setCombatantStatuses(combatant,next,extraIndex);
+          });
+          list.append(opt);
+        };
+        const pinned=filtered.filter(item=>item.id==='shaken');
+        const rest=filtered.filter(item=>item.id!=='shaken');
+        if(pinned.length){
+          const pinnedHead=document.createElement('div');pinnedHead.className='status-picker-group';
+          pinnedHead.textContent='Common';
+          list.append(pinnedHead);
+          pinned.forEach(renderOption);
+        }
+        const groups=new Map();
+        rest.forEach(item=>{
+          const key=item.category||'condition';
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(item);
+        });
+        groups.forEach((items,category)=>{
+          const heading=document.createElement('div');heading.className='status-picker-group';
+          heading.textContent=formatStatusCategoryLabel(category);
+          list.append(heading);
+          items.forEach(renderOption);
+        });
+      };
+      search.addEventListener('input',()=>{
+        statusPickerState.query=search.value;
+        renderOptions();
+      });
+      picker.append(search,list);
+      bar.append(picker);
+      renderOptions();
+      if(!statusCatalogState.loaded){
+        loadStatusCatalog().then(()=>render());
+      }
+      setTimeout(()=>search.focus(),0);
+    }
+
+    return bar;
+  }
   function makeShakenToggle(combatant,extraIndex=null){
     const isExtra=Number.isInteger(extraIndex);
     const isShaken=isExtra?Boolean(combatant.extraShaken?.[extraIndex]):Boolean(combatant.shaken);
@@ -1796,7 +2360,7 @@
     const isMonster=selection==='wildcard'||selection==='extra';
     const wildcard=selection==='wildcard';
     const count=selection==='extra'?Math.max(1,Math.min(99,Math.trunc(Number(ui.extraCount.value)||1))):1;
-    state.combatants.push({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,name,entityType:isMonster?'monster':'character',wildcard,card:null,bennies:0,wounds:0,count,shaken:false,noteShaken:null,extraShaken:Array.from({length:wildcard?0:count},()=>false),trackResources:isMonster});
+    state.combatants.push({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`,name,entityType:isMonster?'monster':'character',wildcard,card:null,bennies:0,wounds:0,count,shaken:false,noteShaken:null,extraShaken:Array.from({length:wildcard?0:count},()=>false),statuses:[],extraStatuses:Array.from({length:wildcard?0:count},()=>[]),trackResources:isMonster});
     ui.type.value='character';ui.extraCountControl.hidden=true;ui.extraCount.value='3';
     ui.name.value='';save();render();ui.name.focus();
   });
@@ -1826,6 +2390,14 @@
       window.WildCardTools.restoreSessionState(event.data.state);
       return;
     }
+    if(event.data?.type==='gm-status-catalog-updated'){
+      loadStatusCatalog(true).then(()=>render());
+      return;
+    }
+    if(event.data?.type==='gm-initiative-statuses-changed'){
+      applyNoteStatuses(event.data.path,event.data.statuses);
+      return;
+    }
     if(event.data?.type==='gm-initiative-task-changed'){
       const task=String(event.data.task||'').toLowerCase();
       if(task==='shaken')applyNoteShaken(event.data.path,event.data.name,event.data.checked);
@@ -1845,6 +2417,7 @@
     render();
     return true;
   };
+  window.WildCardTools.applyInitiativeStatuses = (path,statuses)=>applyNoteStatuses(path,statuses);
   window.WildCardTools.applyInitiativeNoteTask = (path,name,task,checked)=>{
     const normalizedTask=String(task||'').toLowerCase();
     if(normalizedTask==='shaken')return applyNoteShaken(path,name,checked);
@@ -2939,6 +3512,7 @@
   render();
   initializeDiceHistorySync();
   if(hostWindow()){
+    loadStatusCatalog().then(()=>{if(state.combatants.some(c=>(c.statuses&&c.statuses.length)||(c.extraStatuses&&c.extraStatuses.some(l=>l.length))))render();});
     window.WildCardToolsReady=true;
     postToHost({type:'gm-tools-ready'});
     syncOpenDocuments().then(refreshPortraitSources).catch(()=>{});

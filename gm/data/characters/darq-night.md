@@ -2,6 +2,7 @@
 type: character
 name: Darq Night
 portrait: images/darqnight.png
+statuses: [incapacitation, shaken]
 ---
 
 **Setting**: [[note:notes/starbreaker-setting.md|Starbreaker setting]]
@@ -26,7 +27,6 @@ portrait: images/darqnight.png
 | -------- | -------- |
 |  🔥 **Power Points:** {{counter:darq-night-power-points|15|15|true}}       |  🪙 **Bennies** {{counter:darq-night-bennies|3|3|false}}     |
 |  🩸**Wounds** {{counter:darq-night-wounds|0|4|true}}   |  🪫 **Fatigue** {{counter:darq-night-fatigue|0|4|true}} |
-| [ ] **Shaken** | |
 
 ### Weapons
 

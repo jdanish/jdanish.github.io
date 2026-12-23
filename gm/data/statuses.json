@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "generatedFrom": "data/index.json#entries.status_conditions",
+  "statuses": [
+    {
+      "id": "shaken",
+      "label": "Shaken",
+      "category": "condition",
+      "icon": "\u2726",
+      "stackable": false,
+      "summary": "Can only take free actions (like moving half Pace). Roll Spirit as a free action to recover (or spend a Benny); a second Shaken result causes a Wound (unless Hardy).",
+      "defaultSource": "swade/93?highlight=SHAKEN",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/93?highlight=SHAKEN"
+        }
+      ],
+      "escalatesTo": "wounds"
+    },
+    {
+      "id": "bleeding_out",
+      "label": "Bleeding Out",
+      "category": "damage",
+      "icon": "\ud83e\ude78",
+      "stackable": false,
+      "summary": "Incapacitated and dying; roll Vigor each round at the start of your turn (fail = death, success = repeat, raise = stabilize).",
+      "defaultSource": "swade/94?highlight=BLEEDING%20OUT",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/94?highlight=BLEEDING%20OUT"
+        }
+      ]
+    },
+    {
+      "id": "bound",
+      "label": "Bound",
+      "category": "restraint",
+      "icon": "\u26d3",
+      "stackable": false,
+      "summary": "Cannot move or take physical actions except trying to break free (Athletics or Strength \u22122); attackers treat you as Vulnerable and may make Finishing Moves.",
+      "defaultSource": "swade/97?highlight=BOUND",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/97?highlight=BOUND"
+        }
+      ]
+    },
+    {
+      "id": "breakdown",
+      "label": "Breakdown",
+      "category": "setting",
+      "icon": "\u26a1",
+      "stackable": false,
+      "summary": "Setting-specific condition (Doom Guard). See the linked rulebook entry for full trigger and recovery rules.",
+      "defaultSource": "doom_guard/39?highlight=BREAKDOWN",
+      "sources": [
+        {
+          "book": "doom_guard",
+          "source": "doom_guard/39?highlight=BREAKDOWN"
+        }
+      ]
+    },
+    {
+      "id": "distracted",
+      "label": "Distracted",
+      "category": "condition",
+      "icon": "\ud83d\udcab",
+      "stackable": false,
+      "summary": "\u22122 to all Trait rolls until the end of your next turn.",
+      "defaultSource": "swade/99?highlight=DISTRACTED",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/99?highlight=DISTRACTED"
+        }
+      ]
+    },
+    {
+      "id": "entangled",
+      "label": "Entangled",
+      "category": "restraint",
+      "icon": "\ud83d\udd78",
+      "stackable": false,
+      "summary": "Cannot move and are Vulnerable; escape with an Athletics or Strength roll (action). A raise on the attack upgrades it to Bound.",
+      "defaultSource": "swade/97?highlight=ENTANGLED",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/97?highlight=ENTANGLED"
+        }
+      ]
+    },
+    {
+      "id": "exhausted",
+      "label": "Exhausted",
+      "category": "fatigue",
+      "icon": "\ud83d\ude2b",
+      "stackable": false,
+      "summary": "\u22122 to all Trait rolls (replaces Fatigued). Another level of Fatigue causes Incapacitation.",
+      "defaultSource": "swade/99?highlight=EXHAUSTED",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/99?highlight=EXHAUSTED"
+        }
+      ]
+    },
+    {
+      "id": "incapacitation",
+      "label": "Incapacitation",
+      "category": "damage",
+      "icon": "\ud83d\udc80",
+      "stackable": false,
+      "summary": "Cannot take actions and falls prone; make a Vigor roll immediately (and apply Bleeding Out / Injury table as needed).",
+      "defaultSource": "swade/94?highlight=INCAPACITATION",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/94?highlight=INCAPACITATION"
+        }
+      ]
+    },
+    {
+      "id": "panicked",
+      "label": "Panicked",
+      "category": "fear",
+      "icon": "\ud83d\ude31",
+      "stackable": false,
+      "summary": "Must flee the source of fear at full Pace plus running die; Distracted (\u22122 to Trait rolls) until able to stop.",
+      "defaultSource": "swade/123?highlight=PANICKED",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/123?highlight=PANICKED"
+        }
+      ]
+    },
+    {
+      "id": "prone",
+      "label": "Prone",
+      "category": "condition",
+      "icon": "\ud83d\udecc",
+      "stackable": false,
+      "summary": "\u22122 Fighting and Parry vs. melee attacks; ranged attacks from over 3\" away suffer \u22124 (Medium Cover). Costs 2\" of Pace to stand.",
+      "defaultSource": "swade/92?highlight=PRONE",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/92?highlight=PRONE"
+        }
+      ]
+    },
+    {
+      "id": "stunned",
+      "label": "Stunned",
+      "category": "condition",
+      "icon": "\ud83d\ude35",
+      "stackable": false,
+      "summary": "Distracted, Vulnerable, falls prone, and cannot act until recovering with a free Vigor roll (success recovers next turn; raise acts normally).",
+      "defaultSource": "swade/105?highlight=Stunned",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/105?highlight=Stunned"
+        }
+      ]
+    },
+    {
+      "id": "vulnerable",
+      "label": "Vulnerable",
+      "category": "condition",
+      "icon": "\ud83c\udfaf",
+      "stackable": false,
+      "summary": "Actions and attacks against you are made at +2 until the end of your next turn.",
+      "defaultSource": "swade/99?highlight=VULNERABLE",
+      "sources": [
+        {
+          "book": "swade",
+          "source": "swade/99?highlight=VULNERABLE"
+        }
+      ]
+    }
+  ]
+}

@@ -1936,7 +1936,7 @@
       '|  |  |  |',
       '| --- | --- | --- |',
       `| 🔥 **Power Points:** {{counter:${characterSlug}-power-points|${powerPointsCurrent}|${powerPointsMaximum}|true}} | 🪙 **Bennies** {{counter:${characterSlug}-bennies|${benniesCurrent}|3|false}} |  |`,
-      `| 🩸 **Wounds** {{counter:${characterSlug}-wounds|${woundsCurrent}|4|true}} | 🪫 **Fatigue** {{counter:${characterSlug}-fatigue|${fatigueCurrent}|4|true}} | **Shaken** [ ] |`,
+      `| 🩸 **Wounds** {{counter:${characterSlug}-wounds|${woundsCurrent}|4|true}} | 🪫 **Fatigue** {{counter:${characterSlug}-fatigue|${fatigueCurrent}|4|true}} |  |`,
       '',
     );
 
@@ -2525,6 +2525,403 @@
     return tabs;
   }
 
+  function formatStatusCategoryLabel(category) {
+    const map = {
+      condition: 'Conditions',
+      damage: 'Damage & Incapacitation',
+      restraint: 'Restraints',
+      fatigue: 'Fatigue',
+      fear: 'Fear',
+      setting: 'Setting-Specific',
+    };
+    return map[category] || (category ? category.charAt(0).toUpperCase() + category.slice(1) : 'Statuses');
+  }
+
+  function renderCurrentDocumentStatusStrip(activeDocument) {
+    const docPath = String(activeDocument?.path || '').trim();
+    if (!/^(?:characters|monsters)\//i.test(docPath)) return null;
+
+    const strip = document.createElement('section');
+    strip.className = 'doc-status-strip';
+    strip.dataset.documentPath = docPath;
+
+    const getStatuses = () => {
+      const liveDoc = window.GM.sidebarData?.getActiveDocument?.();
+      const raw = liveDoc && liveDoc.path === docPath
+        ? (Array.isArray(liveDoc.statuses) ? liveDoc.statuses : window.GM.sidebarData?.parseDocumentStatuses?.(liveDoc.markdown || '') || [])
+        : (Array.isArray(activeDocument?.statuses) ? activeDocument.statuses : []);
+      return raw.filter((entry) => entry && entry.id && !['wounds', 'fatigued', 'fatigue'].includes(String(entry.id).toLowerCase()));
+    };
+
+    const STATUS_PRIORITY = ['shaken', 'incapacitation', 'bleeding_out', 'stunned', 'bound', 'entangled', 'panicked', 'exhausted', 'distracted', 'vulnerable', 'prone', 'breakdown'];
+    const STATUS_VISIBLE_CAP = 3;
+    const statusPriorityRank = (id) => {
+      const idx = STATUS_PRIORITY.indexOf(String(id || '').toLowerCase());
+      return idx >= 0 ? idx : STATUS_PRIORITY.length;
+    };
+    const sortStatuses = (list) => list.slice().sort((a, b) => statusPriorityRank(a.id) - statusPriorityRank(b.id));
+
+    let selectedId = '';
+    let pickerOpen = false;
+    let searchQuery = '';
+    let showAllChips = false;
+
+    const chipsRow = document.createElement('div');
+    chipsRow.className = 'doc-status-chips';
+
+    const detailBox = document.createElement('div');
+    detailBox.className = 'doc-status-detail';
+    detailBox.hidden = true;
+
+    const pickerBox = document.createElement('div');
+    pickerBox.className = 'doc-status-picker';
+    pickerBox.hidden = true;
+
+    strip.append(chipsRow, detailBox, pickerBox);
+
+    const persistStatuses = async (nextStatuses) => {
+      try {
+        await window.GM.sidebarData?.updateInitiativeStatuses?.(docPath, nextStatuses);
+      } catch (err) {
+        console.warn('Failed to save document statuses', err);
+        showToast?.('Could not save status changes.');
+      }
+      sendToolsMessage({
+        type: 'gm-initiative-statuses-changed',
+        path: docPath,
+        statuses: nextStatuses,
+      });
+      renderContents();
+    };
+
+    const setStatusCount = (id, delta) => {
+      const current = getStatuses().map((s) => ({ id: s.id, count: Math.max(1, Number(s.count) || 1) }));
+      const idx = current.findIndex((s) => s.id === id);
+      if (idx < 0 && delta > 0) {
+        current.push({ id, count: delta });
+      } else if (idx >= 0) {
+        const nextCount = current[idx].count + delta;
+        if (nextCount <= 0) current.splice(idx, 1);
+        else current[idx].count = nextCount;
+      }
+      if (!current.some((s) => s.id === selectedId)) selectedId = '';
+      void persistStatuses(current);
+    };
+
+    const addStatus = (id) => {
+      const def = window.GM.statuses?.getById?.(id);
+      const current = getStatuses().map((s) => ({ id: s.id, count: Math.max(1, Number(s.count) || 1) }));
+      const existing = current.find((s) => s.id === id);
+      if (existing) {
+        if (def?.stackable) {
+          existing.count += 1;
+        } else {
+          selectedId = id;
+          pickerOpen = false;
+          renderContents();
+          return;
+        }
+      } else {
+        current.push({ id, count: 1 });
+      }
+      selectedId = id;
+      pickerOpen = false;
+      searchQuery = '';
+      void persistStatuses(current);
+    };
+
+    const renderDetail = (activeList) => {
+      detailBox.replaceChildren();
+      if (!selectedId) {
+        detailBox.hidden = true;
+        return;
+      }
+      const entry = activeList.find((s) => s.id === selectedId);
+      if (!entry) {
+        detailBox.hidden = true;
+        return;
+      }
+      const def = window.GM.statuses?.getById?.(entry.id);
+      detailBox.hidden = false;
+
+      const head = document.createElement('div');
+      head.className = 'doc-status-detail-head';
+      const title = document.createElement('strong');
+      title.textContent = `${def?.icon || '•'} ${def?.label || entry.id}${entry.count > 1 ? ` ×${entry.count}` : ''}`;
+      head.appendChild(title);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'doc-status-detail-close';
+      closeBtn.textContent = '×';
+      closeBtn.title = 'Close summary';
+      closeBtn.addEventListener('click', () => {
+        selectedId = '';
+        renderDetail(activeList);
+      });
+      head.appendChild(closeBtn);
+      detailBox.appendChild(head);
+
+      const summary = document.createElement('p');
+      summary.className = 'doc-status-detail-summary';
+      summary.textContent = def?.summary || 'Active status condition.';
+      detailBox.appendChild(summary);
+
+      const sources = Array.isArray(def?.sources) && def.sources.length
+        ? def.sources
+        : (def?.defaultSource ? [{ book: def.defaultSource.split('/')[0], source: def.defaultSource }] : []);
+      if (sources.length) {
+        const links = document.createElement('div');
+        links.className = 'doc-status-detail-links';
+        sources.forEach((src) => {
+          const parsed = window.GM.statuses?.parseSource?.(src.source);
+          if (!parsed) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'doc-status-source-link';
+          btn.textContent = `${src.book || parsed.tab} p.${parsed.page} ↗`;
+          btn.addEventListener('click', () => window.GM.statuses?.openSource?.(src.source));
+          links.appendChild(btn);
+        });
+        if (links.childElementCount) detailBox.appendChild(links);
+      }
+    };
+
+    const renderPicker = () => {
+      pickerBox.replaceChildren();
+      pickerBox.hidden = !pickerOpen;
+      if (!pickerOpen) return;
+
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'doc-status-search';
+      searchInput.placeholder = 'Search statuses…';
+      searchInput.value = searchQuery;
+      searchInput.setAttribute('aria-label', 'Search statuses');
+      pickerBox.appendChild(searchInput);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'doc-status-picker-list';
+      pickerBox.appendChild(listEl);
+
+      const renderOptions = () => {
+        listEl.replaceChildren();
+        const q = searchQuery.trim().toLowerCase();
+        const all = window.GM.statuses?.getAll?.() || [];
+        const activeIds = new Map(getStatuses().map((s) => [s.id, Number(s.count) || 1]));
+        const filtered = q
+          ? all.filter((item) => item.label.toLowerCase().includes(q) || item.summary.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
+          : all;
+        if (!filtered.length) {
+          const empty = document.createElement('p');
+          empty.className = 'doc-status-empty';
+          empty.textContent = 'No matching statuses.';
+          listEl.appendChild(empty);
+          return;
+        }
+        const renderOptionRow = (item) => {
+          const count = activeIds.get(item.id) || 0;
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'doc-status-option';
+          if (count > 0) row.classList.add('is-active');
+          if (item.id === 'shaken') row.classList.add('is-pinned');
+          const top = document.createElement('div');
+          top.className = 'doc-status-option-top';
+          const label = document.createElement('span');
+          label.className = 'doc-status-option-label';
+          label.textContent = `${item.icon} ${item.label}`;
+          top.appendChild(label);
+          if (count > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'doc-status-option-badge';
+            badge.textContent = item.stackable ? `×${count} (+1)` : 'Active';
+            top.appendChild(badge);
+          } else if (item.defaultSource) {
+            const parsed = window.GM.statuses?.parseSource?.(item.defaultSource);
+            if (parsed) {
+              const ref = document.createElement('span');
+              ref.className = 'doc-status-option-ref';
+              ref.textContent = `${parsed.tab.toUpperCase()} p.${parsed.page}`;
+              top.appendChild(ref);
+            }
+          }
+          const desc = document.createElement('div');
+          desc.className = 'doc-status-option-summary';
+          desc.textContent = item.summary;
+          row.append(top, desc);
+          row.addEventListener('click', () => addStatus(item.id));
+          listEl.appendChild(row);
+        };
+        const pinned = filtered.filter((item) => item.id === 'shaken');
+        const rest = filtered.filter((item) => item.id !== 'shaken');
+        if (pinned.length) {
+          const pinnedLabel = document.createElement('div');
+          pinnedLabel.className = 'doc-status-group-label';
+          pinnedLabel.textContent = 'Common';
+          listEl.appendChild(pinnedLabel);
+          pinned.forEach(renderOptionRow);
+        }
+        const groups = new Map();
+        rest.forEach((item) => {
+          const key = item.category || 'condition';
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(item);
+        });
+        groups.forEach((items, category) => {
+          const groupLabel = document.createElement('div');
+          groupLabel.className = 'doc-status-group-label';
+          groupLabel.textContent = formatStatusCategoryLabel(category);
+          listEl.appendChild(groupLabel);
+          items.forEach(renderOptionRow);
+        });
+      };
+
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        renderOptions();
+      });
+      renderOptions();
+      setTimeout(() => searchInput.focus(), 0);
+    };
+
+    const renderContents = () => {
+      const activeList = sortStatuses(getStatuses());
+      const hiddenCount = !showAllChips && activeList.length > STATUS_VISIBLE_CAP ? activeList.length - STATUS_VISIBLE_CAP : 0;
+      const visibleList = hiddenCount > 0 ? activeList.slice(0, STATUS_VISIBLE_CAP) : activeList;
+      chipsRow.replaceChildren();
+
+      const labelEl = document.createElement('span');
+      labelEl.className = 'doc-status-label';
+      labelEl.textContent = 'Statuses';
+      chipsRow.appendChild(labelEl);
+
+      visibleList.forEach((entry) => {
+        const def = window.GM.statuses?.getById?.(entry.id);
+        const chip = document.createElement('div');
+        chip.className = 'doc-status-chip';
+        if (selectedId === entry.id) chip.classList.add('is-selected');
+        if (entry.id === 'shaken') chip.classList.add('is-shaken');
+
+        const mainBtn = document.createElement('button');
+        mainBtn.type = 'button';
+        mainBtn.className = 'doc-status-chip-main';
+        mainBtn.title = def?.summary || def?.label || entry.id;
+        mainBtn.textContent = `${def?.icon || '•'} ${def?.label || entry.id}${!def?.stackable && entry.count > 1 ? ` ×${entry.count}` : ''}`;
+        mainBtn.addEventListener('click', () => {
+          selectedId = selectedId === entry.id ? '' : entry.id;
+          renderContents();
+        });
+        chip.appendChild(mainBtn);
+
+        if (def?.stackable) {
+          const decBtn = document.createElement('button');
+          decBtn.type = 'button';
+          decBtn.className = 'doc-status-chip-step';
+          decBtn.textContent = '−';
+          decBtn.title = `Decrease ${def.label}`;
+          decBtn.addEventListener('click', (e) => { e.stopPropagation(); setStatusCount(entry.id, -1); });
+          const countEl = document.createElement('span');
+          countEl.className = 'doc-status-chip-count';
+          countEl.textContent = String(entry.count);
+          const incBtn = document.createElement('button');
+          incBtn.type = 'button';
+          incBtn.className = 'doc-status-chip-step';
+          incBtn.textContent = '+';
+          incBtn.title = `Stack ${def.label}`;
+          incBtn.addEventListener('click', (e) => { e.stopPropagation(); setStatusCount(entry.id, 1); });
+          chip.append(decBtn, countEl, incBtn);
+        }
+
+        if (def?.defaultSource) {
+          const linkBtn = document.createElement('button');
+          linkBtn.type = 'button';
+          linkBtn.className = 'doc-status-chip-link';
+          linkBtn.textContent = '↗';
+          linkBtn.title = `Open ${def.label} in rulebook`;
+          linkBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.GM.statuses?.openSource?.(def.defaultSource);
+          });
+          chip.appendChild(linkBtn);
+        }
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'doc-status-chip-remove';
+        removeBtn.textContent = '×';
+        removeBtn.title = `Remove ${def?.label || entry.id}`;
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setStatusCount(entry.id, -entry.count);
+        });
+        chip.appendChild(removeBtn);
+
+        chipsRow.appendChild(chip);
+      });
+
+      if (hiddenCount > 0) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'doc-status-more-btn';
+        moreBtn.textContent = `+${hiddenCount} more`;
+        moreBtn.title = activeList.slice(STATUS_VISIBLE_CAP).map((s) => window.GM.statuses?.getById?.(s.id)?.label || s.id).join(', ');
+        moreBtn.addEventListener('click', () => {
+          showAllChips = true;
+          renderContents();
+        });
+        chipsRow.appendChild(moreBtn);
+      } else if (showAllChips && activeList.length > STATUS_VISIBLE_CAP) {
+        const lessBtn = document.createElement('button');
+        lessBtn.type = 'button';
+        lessBtn.className = 'doc-status-more-btn';
+        lessBtn.textContent = 'Show less';
+        lessBtn.addEventListener('click', () => {
+          showAllChips = false;
+          renderContents();
+        });
+        chipsRow.appendChild(lessBtn);
+      }
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'doc-status-add-btn';
+      addBtn.textContent = pickerOpen ? 'Close' : '+ Status';
+      addBtn.setAttribute('aria-expanded', String(pickerOpen));
+      addBtn.addEventListener('click', () => {
+        pickerOpen = !pickerOpen;
+        renderContents();
+      });
+      chipsRow.appendChild(addBtn);
+
+      if (activeList.length >= 2) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'doc-status-clear-btn';
+        clearBtn.textContent = 'Clear';
+        clearBtn.title = 'Clear all active statuses';
+        clearBtn.addEventListener('click', () => {
+          selectedId = '';
+          showAllChips = false;
+          void persistStatuses([]);
+        });
+        chipsRow.appendChild(clearBtn);
+      }
+
+      renderDetail(activeList);
+      renderPicker();
+    };
+
+    renderContents();
+    if (!statusRegistryState.loaded) {
+      window.GM.statuses?.readyPromise?.then(() => {
+        if (strip.isConnected) renderContents();
+      });
+    }
+
+    return strip;
+  }
+
   function renderCurrentPanel() {
     const panelBody = dom.sidebarCurrentPanelBodyEl;
     if (!panelBody || panelBody.dataset.rendered === 'true') return;
@@ -2629,6 +3026,8 @@
     });
 
     panelBody.appendChild(tabs);
+    const statusStrip = renderCurrentDocumentStatusStrip(activeDocument);
+    if (statusStrip) panelBody.appendChild(statusStrip);
     panelBody.appendChild(panels);
     panelBody.dataset.rendered = 'true';
 
@@ -5367,6 +5766,7 @@
       }
     });
     const indexBtn = document.createElement('button'); indexBtn.type='button'; indexBtn.textContent='Open Reference Index'; indexBtn.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
+    const statusIndexBtn = document.createElement('button'); statusIndexBtn.type='button'; statusIndexBtn.textContent='Edit Status Index'; statusIndexBtn.addEventListener('click', () => { window.GM.popup?.hide?.(); window.setTimeout(() => openStatusIndexManager(), 0); });
     const indexSaveBtn = document.createElement('button'); indexSaveBtn.type='button'; indexSaveBtn.textContent='Save Index to Data Folder';
     { const status = window.GM.data?.getStatus?.() || {}; indexSaveBtn.disabled = !status.connected || status.readOnly; }
     indexSaveBtn.addEventListener('click', async () => {
@@ -5388,7 +5788,7 @@
     };
 
     folderActions.append(connectBtn, serverBtn, newFolderBtn, downloadFolderBtn, generateServerDataBtn, docsBtn, updateAppBtn);
-    indexSection.body.append(indexBtn, indexSaveBtn);
+    indexSection.body.append(indexBtn, statusIndexBtn, indexSaveBtn);
     dataSection.body.appendChild(folderActions);
 
     const makeGroup = (title, kind) => {
@@ -5482,6 +5882,346 @@
 
     rulesSection.body.appendChild(makeGroup('Rules', 'rules'));
     return wrap;
+  }
+
+  function openStatusIndexManager() {
+    const loadDraft = async () => {
+      await window.GM.statuses?.readyPromise;
+      return (window.GM.statuses?.getAll?.() || []).map((item) => ({
+        ...item,
+        sources: Array.isArray(item.sources) ? item.sources.map((s) => ({ ...s })) : [],
+      }));
+    };
+
+    const wrap = document.createElement('div');
+    wrap.className = 'status-manager';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'status-manager-toolbar';
+    const newBtn = document.createElement('button');
+    newBtn.type = 'button';
+    newBtn.className = 'status-mgr-btn';
+    newBtn.textContent = '+ New Status';
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'status-mgr-btn is-primary';
+    saveBtn.textContent = 'Save statuses.json';
+    const downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.className = 'status-mgr-btn';
+    downloadBtn.textContent = 'Download JSON';
+    const stateNote = document.createElement('span');
+    stateNote.className = 'status-manager-note';
+    toolbar.append(newBtn, saveBtn, downloadBtn, stateNote);
+
+    const layout = document.createElement('div');
+    layout.className = 'status-manager-layout';
+    const listPane = document.createElement('div');
+    listPane.className = 'status-manager-list';
+    const formPane = document.createElement('div');
+    formPane.className = 'status-manager-form';
+    layout.append(listPane, formPane);
+    wrap.append(toolbar, layout);
+
+    let items = [];
+    let selectedIndex = 0;
+    let dirty = false;
+
+    const updateStateNote = () => {
+      const status = window.GM.data?.getStatus?.() || {};
+      const writable = Boolean(status.connected && !status.readOnly);
+      saveBtn.disabled = !writable;
+      stateNote.textContent = !writable
+        ? 'Read-only / disconnected — use Download JSON'
+        : (dirty ? 'Unsaved changes' : `${items.length} statuses`);
+    };
+
+    const slugify = (val) => String(val || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+    const buildPayload = () => ({
+      version: 1,
+      generatedFrom: 'data/index.json#entries.status_conditions',
+      statuses: items.map((item) => {
+        const cleanSources = (Array.isArray(item.sources) ? item.sources : [])
+          .map((s) => {
+            const src = String(s?.source || '').trim();
+            if (!src) return null;
+            const book = String(s?.book || src.split('/')[0] || '').trim();
+            return { book, source: src };
+          })
+          .filter(Boolean);
+        const primary = String(item.defaultSource || cleanSources[0]?.source || '').trim();
+        const out = {
+          id: slugify(item.id || item.label) || 'status',
+          label: String(item.label || item.id || 'Status').trim(),
+          category: String(item.category || 'condition').trim().toLowerCase(),
+          icon: String(item.icon || '•').trim(),
+          stackable: Boolean(item.stackable),
+          summary: String(item.summary || '').trim(),
+          defaultSource: primary,
+          sources: cleanSources.length ? cleanSources : (primary ? [{ book: primary.split('/')[0], source: primary }] : []),
+        };
+        if (item.escalatesTo) out.escalatesTo = item.escalatesTo;
+        return out;
+      }),
+    });
+
+    const renderList = () => {
+      listPane.replaceChildren();
+      items.forEach((item, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `status-mgr-row${idx === selectedIndex ? ' is-selected' : ''}`;
+        const title = document.createElement('span');
+        title.className = 'status-mgr-row-title';
+        title.textContent = `${item.icon || '•'} ${item.label || item.id}`;
+        const meta = document.createElement('span');
+        meta.className = 'status-mgr-row-meta';
+        meta.textContent = item.id === 'shaken' ? 'Pinned' : (item.category || 'condition');
+        row.append(title, meta);
+        row.addEventListener('click', () => {
+          selectedIndex = idx;
+          renderList();
+          renderForm();
+        });
+        listPane.appendChild(row);
+      });
+    };
+
+    const renderForm = () => {
+      formPane.replaceChildren();
+      const item = items[selectedIndex];
+      if (!item) {
+        const empty = document.createElement('p');
+        empty.className = 'status-mgr-empty';
+        empty.textContent = 'Select a status to edit or click "+ New Status".';
+        formPane.appendChild(empty);
+        return;
+      }
+
+      const makeField = (labelText, inputEl) => {
+        const field = document.createElement('label');
+        field.className = 'status-mgr-field';
+        const span = document.createElement('span');
+        span.textContent = labelText;
+        field.append(span, inputEl);
+        return field;
+      };
+
+      const labelInput = document.createElement('input');
+      labelInput.type = 'text';
+      labelInput.value = item.label || '';
+      labelInput.addEventListener('input', () => {
+        item.label = labelInput.value;
+        if (!item._idEdited) item.id = slugify(labelInput.value);
+        dirty = true;
+        renderList();
+        updateStateNote();
+      });
+
+      const idInput = document.createElement('input');
+      idInput.type = 'text';
+      idInput.value = item.id || '';
+      idInput.addEventListener('input', () => {
+        item._idEdited = true;
+        item.id = slugify(idInput.value);
+        dirty = true;
+        updateStateNote();
+      });
+
+      const iconInput = document.createElement('input');
+      iconInput.type = 'text';
+      iconInput.value = item.icon || '•';
+      iconInput.addEventListener('input', () => {
+        item.icon = iconInput.value || '•';
+        dirty = true;
+        renderList();
+        updateStateNote();
+      });
+
+      const categoryInput = document.createElement('input');
+      categoryInput.type = 'text';
+      categoryInput.setAttribute('list', 'statusManagerCategories');
+      categoryInput.value = item.category || 'condition';
+      const datalist = document.createElement('datalist');
+      datalist.id = 'statusManagerCategories';
+      ['condition', 'damage', 'restraint', 'fatigue', 'fear', 'setting'].forEach((cat) => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        datalist.appendChild(opt);
+      });
+      categoryInput.addEventListener('input', () => {
+        item.category = categoryInput.value.trim().toLowerCase() || 'condition';
+        dirty = true;
+        renderList();
+        updateStateNote();
+      });
+
+      const stackWrap = document.createElement('label');
+      stackWrap.className = 'status-mgr-checkbox';
+      const stackInput = document.createElement('input');
+      stackInput.type = 'checkbox';
+      stackInput.checked = Boolean(item.stackable);
+      stackInput.addEventListener('change', () => {
+        item.stackable = stackInput.checked;
+        dirty = true;
+        updateStateNote();
+      });
+      stackWrap.append(stackInput, document.createTextNode(' Stackable (shows − / + count controls)'));
+
+      const summaryInput = document.createElement('textarea');
+      summaryInput.rows = 3;
+      summaryInput.value = item.summary || '';
+      summaryInput.addEventListener('input', () => {
+        item.summary = summaryInput.value;
+        dirty = true;
+        updateStateNote();
+      });
+
+      const sourceInput = document.createElement('textarea');
+      sourceInput.rows = 2;
+      sourceInput.placeholder = 'swade/93?highlight=SHAKEN (one per line for extra books)';
+      const initialSources = (Array.isArray(item.sources) && item.sources.length)
+        ? item.sources.map((s) => s.source)
+        : (item.defaultSource ? [item.defaultSource] : []);
+      sourceInput.value = initialSources.join('
+');
+      sourceInput.addEventListener('input', () => {
+        const lines = sourceInput.value.split(/?
+/).map((l) => l.trim()).filter(Boolean);
+        item.defaultSource = lines[0] || '';
+        item.sources = lines.map((src) => ({ book: src.split('/')[0] || '', source: src }));
+        dirty = true;
+        updateStateNote();
+      });
+
+      const rowActions = document.createElement('div');
+      rowActions.className = 'status-mgr-row-actions';
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'status-mgr-btn'; upBtn.textContent = 'Move Up';
+      upBtn.disabled = selectedIndex <= 0;
+      upBtn.addEventListener('click', () => {
+        if (selectedIndex <= 0) return;
+        const tmp = items[selectedIndex - 1];
+        items[selectedIndex - 1] = items[selectedIndex];
+        items[selectedIndex] = tmp;
+        selectedIndex -= 1;
+        dirty = true;
+        renderList(); renderForm(); updateStateNote();
+      });
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button'; downBtn.className = 'status-mgr-btn'; downBtn.textContent = 'Move Down';
+      downBtn.disabled = selectedIndex >= items.length - 1;
+      downBtn.addEventListener('click', () => {
+        if (selectedIndex >= items.length - 1) return;
+        const tmp = items[selectedIndex + 1];
+        items[selectedIndex + 1] = items[selectedIndex];
+        items[selectedIndex] = tmp;
+        selectedIndex += 1;
+        dirty = true;
+        renderList(); renderForm(); updateStateNote();
+      });
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button'; deleteBtn.className = 'status-mgr-btn is-danger'; deleteBtn.textContent = 'Delete';
+      deleteBtn.addEventListener('click', () => {
+        if (!window.confirm(`Delete status "${item.label || item.id}"?`)) return;
+        items.splice(selectedIndex, 1);
+        selectedIndex = Math.max(0, Math.min(selectedIndex, items.length - 1));
+        dirty = true;
+        renderList(); renderForm(); updateStateNote();
+      });
+      rowActions.append(upBtn, downBtn, deleteBtn);
+
+      const grid = document.createElement('div');
+      grid.className = 'status-mgr-grid';
+      grid.append(
+        makeField('Label', labelInput),
+        makeField('ID', idInput),
+        makeField('Icon', iconInput),
+        makeField('Category', categoryInput),
+      );
+      formPane.append(
+        grid,
+        datalist,
+        stackWrap,
+        makeField('1–2 Line Summary', summaryInput),
+        makeField('Rulebook Source(s) — first is default', sourceInput),
+        rowActions,
+      );
+    };
+
+    newBtn.addEventListener('click', () => {
+      const next = {
+        id: `custom_status_${items.length + 1}`,
+        label: 'New Status',
+        category: 'condition',
+        icon: '•',
+        stackable: false,
+        summary: '',
+        defaultSource: '',
+        sources: [],
+        _idEdited: false,
+      };
+      items.push(next);
+      selectedIndex = items.length - 1;
+      dirty = true;
+      renderList(); renderForm(); updateStateNote();
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const text = `${JSON.stringify(buildPayload(), null, 2)}
+`;
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'statuses.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      const status = window.GM.data?.getStatus?.() || {};
+      if (!status.connected || status.readOnly) {
+        window.alert('Connect a writable data folder first, or use Download JSON.');
+        return;
+      }
+      saveBtn.disabled = true;
+      try {
+        const text = `${JSON.stringify(buildPayload(), null, 2)}
+`;
+        await window.GM.data.writeFile('statuses.json', text);
+        await window.GM.statuses?.reload?.();
+        sendToolsMessage({ type: 'gm-status-catalog-updated' });
+        const panelBody = dom.sidebarCurrentPanelBodyEl;
+        if (panelBody) { panelBody.dataset.rendered = 'false'; renderCurrentPanel(); }
+        dirty = false;
+        showToast?.('Saved statuses.json');
+      } catch (err) {
+        window.alert(`Could not save statuses.json: ${err?.message || err}`);
+      } finally {
+        updateStateNote();
+      }
+    });
+
+    window.GM.popup?.show?.({
+      title: 'Status Index Manager',
+      content: wrap,
+      className: 'status-manager-popup',
+      width: 720,
+      y: 12,
+      rootClass: 'status-manager-root',
+    });
+
+    loadDraft().then((loaded) => {
+      items = loaded;
+      selectedIndex = items.length ? 0 : -1;
+      renderList();
+      renderForm();
+      updateStateNote();
+    });
   }
 
   function toggleSidebarDataPopup() {
@@ -5959,6 +6699,99 @@
     const savedWorkspaceMode = ['tools', 'map', 'sessions', 'chat'].includes(getState().workspaceMode) ? getState().workspaceMode : 'rulebooks';
     if (savedWorkspaceMode !== 'chat' || window.GM.lan?.me) setWorkspaceMode(savedWorkspaceMode);
   }
+
+  const statusRegistryState = {
+    version: 1,
+    statuses: [],
+    byId: new Map(),
+    loaded: false,
+    loadingPromise: null,
+  };
+
+  function parseStatusSource(sourceStr) {
+    const raw = String(sourceStr || '').trim();
+    if (!raw) return null;
+    const [pathPart, queryPart = ''] = raw.split('?');
+    const match = pathPart.match(/^([^/]+)\/(\d+)$/);
+    if (!match) return null;
+    const params = new URLSearchParams(queryPart);
+    return {
+      tab: match[1],
+      page: Number(match[2]),
+      highlightText: params.get('highlight') || '',
+    };
+  }
+
+  function applyLoadedStatusesPayload(payload) {
+    const rawItems = Array.isArray(payload) ? payload : (Array.isArray(payload?.statuses) ? payload.statuses : []);
+    const items = rawItems
+      .filter((item) => item && item.id)
+      .map((item) => ({
+        ...item,
+        id: String(item.id).trim().toLowerCase(),
+        label: String(item.label || item.id).trim(),
+        category: String(item.category || 'condition').trim().toLowerCase(),
+        icon: String(item.icon || '•').trim(),
+        stackable: Boolean(item.stackable),
+        summary: String(item.summary || '').trim(),
+        defaultSource: String(item.defaultSource || '').trim(),
+        sources: Array.isArray(item.sources) ? item.sources.filter((s) => s && s.source) : [],
+      }))
+      .filter((item) => !['wounds', 'fatigued', 'fatigue'].includes(item.id));
+    statusRegistryState.version = Number(payload?.version) || 1;
+    statusRegistryState.statuses = items;
+    statusRegistryState.byId = new Map(items.map((item) => [item.id, item]));
+    statusRegistryState.loaded = true;
+    return items;
+  }
+
+  async function loadStatusRegistry(force = false) {
+    if (statusRegistryState.loaded && !force) return statusRegistryState.statuses;
+    if (statusRegistryState.loadingPromise && !force) return statusRegistryState.loadingPromise;
+    statusRegistryState.loadingPromise = (async () => {
+      let text = '';
+      try {
+        if (window.GM.data?.getStatus?.().connected && window.GM.data?.readFile) {
+          text = await window.GM.data.readFile('statuses.json');
+        }
+      } catch {}
+      if (!text) {
+        try {
+          const response = await fetch(`data/statuses.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (response.ok) text = await response.text();
+        } catch {}
+      }
+      if (!text) return statusRegistryState.statuses;
+      try {
+        const parsed = JSON.parse(text);
+        return applyLoadedStatusesPayload(parsed);
+      } catch (err) {
+        console.warn('Failed to parse statuses.json', err);
+        return statusRegistryState.statuses;
+      } finally {
+        statusRegistryState.loadingPromise = null;
+      }
+    })();
+    return statusRegistryState.loadingPromise;
+  }
+
+  function openStatusRulebookSource(sourceStr) {
+    const parsed = parseStatusSource(sourceStr);
+    if (!parsed) return false;
+    if (!getBooks()[parsed.tab] || !Number.isFinite(parsed.page) || parsed.page < 1) return false;
+    setWorkspaceMode('rulebooks', { skipViewerRestore: true });
+    Promise.resolve(window.GM.pdfviewer?.setTabAndPage?.(parsed.tab, parsed.page, { highlightText: parsed.highlightText })).catch(() => {});
+    return true;
+  }
+
+  window.GM.statuses = {
+    get readyPromise() { return loadStatusRegistry(false); },
+    getAll: () => statusRegistryState.statuses.slice(),
+    getById: (id) => statusRegistryState.byId.get(String(id || '').trim().toLowerCase()) || null,
+    parseSource: parseStatusSource,
+    openSource: openStatusRulebookSource,
+    reload: () => loadStatusRegistry(true),
+  };
 
   window.GM.tools = {
     sendMessage: sendToolsMessage,
