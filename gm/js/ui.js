@@ -2715,7 +2715,7 @@
         if (!filtered.length) {
           const empty = document.createElement('p');
           empty.className = 'doc-status-empty';
-          empty.textContent = 'No matching statuses.';
+          empty.textContent = all.length ? 'No matching statuses.' : 'Loading statuses…';
           listEl.appendChild(empty);
           return;
         }
@@ -2782,7 +2782,13 @@
         renderOptions();
       });
       renderOptions();
-      setTimeout(() => searchInput.focus(), 0);
+      if (!(window.GM.statuses?.getAll?.() || []).length) {
+        window.GM.statuses?.reload?.().then(() => {
+          if (pickerOpen && pickerBox.isConnected) renderOptions();
+        }).catch(() => {});
+      }
+      const isTouch = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      if (!isTouch) setTimeout(() => searchInput.focus(), 0);
     };
 
     const renderContents = () => {
@@ -6215,7 +6221,8 @@
       title: 'Status Index Manager',
       content: wrap,
       className: 'status-manager-popup',
-      width: 720,
+      width: 920,
+      resizable: true,
       y: 12,
       rootClass: 'status-manager-root',
     });

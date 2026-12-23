@@ -2,6 +2,7 @@
 type: character
 name: Darq Night
 portrait: images/darqnight.png
+statuses: [shaken, bleeding_out]
 ---
 
 **Setting**: [[note:notes/starbreaker-setting.md|Starbreaker setting]]

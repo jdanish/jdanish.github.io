@@ -911,3 +911,8 @@ body.light-mode .status-picker-popover {
   border-color: rgba(245, 158, 11, 0.45);
   background: rgba(245, 158, 11, 0.1);
 }
+
+@media (pointer: coarse) {
+  .status-picker-search { font-size: 16px; }
+  .status-picker-list { -webkit-overflow-scrolling: touch; max-height: 50vh; }
+}

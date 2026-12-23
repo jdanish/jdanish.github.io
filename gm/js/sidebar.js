@@ -1199,7 +1199,7 @@ window.SIDEBAR_SECTIONS = [];
     const normalized = normalizeStatusList(statuses);
     const formatted = normalized.length
       ? `statuses: [${normalized.map(({ id, count }) => (count > 1 ? `${id}:${count}` : id)).join(', ')}]`
-      : '';
+      : 'statuses: []';
     const blockMatch = text.match(/^---\s*\n([\s\S]*?)\n---(\s*\n?)/);
     if (!blockMatch) {
       if (!formatted) return text;

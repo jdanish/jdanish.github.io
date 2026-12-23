@@ -1030,15 +1030,16 @@
           if(combatant[key]!==tracker.value){combatant[key]=tracker.value;changed=true;}
         }
         if(entry.type==='monster'&&!entry.wildcard)resizeExtraStates(combatant);
-        if(entry.hasStatuses){
-          const nextSig=statusesSignature(entry.statuses);
+        {
+          const nextStatuses=entry.hasStatuses?normalizeStatusList(entry.statuses):[];
+          const nextSig=statusesSignature(nextStatuses);
           if(entry.type==='monster'&&!entry.wildcard){
             const curSig=statusesSignature(combatant.statuses);
-            if(curSig!==nextSig){combatant.statuses=normalizeStatusList(entry.statuses);changed=true;}
+            if(curSig!==nextSig){combatant.statuses=nextStatuses;changed=true;}
           }else{
             if(statusesSignature(combatant.statuses)!==nextSig){
-              combatant.statuses=normalizeStatusList(entry.statuses);
-              combatant.shaken=combatant.statuses.some(s=>s.id==='shaken');
+              combatant.statuses=nextStatuses;
+              combatant.shaken=nextStatuses.some(s=>s.id==='shaken');
               combatant.noteShaken=combatant.shaken;
               changed=true;
             }
@@ -1160,8 +1161,8 @@
             current.trackResources = true;
             current.gmTrackers = item.trackers;
           }
-          if(item.hasStatuses){
-            current.statuses=normalizeStatusList(item.statuses);
+          {
+            current.statuses=item.hasStatuses?normalizeStatusList(item.statuses):[];
             if(!(item.type==='monster'&&!item.wildcard)){
               current.shaken=current.statuses.some(s=>s.id==='shaken');
               current.noteShaken=current.shaken;
@@ -2192,10 +2193,11 @@
       picker.append(search,list);
       bar.append(picker);
       renderOptions();
-      if(!statusCatalogState.loaded){
-        loadStatusCatalog().then(()=>render());
+      if(!statusCatalogState.loaded||!statusCatalogState.items.length){
+        loadStatusCatalog(true).then(()=>render());
       }
-      setTimeout(()=>search.focus(),0);
+      const isTouch=Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      if(!isTouch)setTimeout(()=>search.focus(),0);
     }
 
     return bar;

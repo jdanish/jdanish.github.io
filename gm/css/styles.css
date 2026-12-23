@@ -6040,3 +6040,21 @@ body.dark-mode .status-mgr-field textarea,
   font-size: 0.82rem;
   opacity: 0.7;
 }
+
+.status-manager-popup {
+  width: min(920px, 94vw);
+  min-width: min(560px, 92vw);
+  max-width: 96vw;
+  min-height: 440px;
+  max-height: 90vh;
+  resize: both;
+  overflow: auto;
+}
+.status-manager-popup .status-manager-layout {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+@media (pointer: coarse) {
+  .doc-status-search { font-size: 16px; }
+  .doc-status-picker-list { -webkit-overflow-scrolling: touch; max-height: 50vh; }
+}
