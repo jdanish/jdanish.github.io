@@ -59,13 +59,14 @@
     return { updated: false };
   }
 
-  function debounce(fn, delay) {
+  // Reuse shared debounce helper from js/utils.js instead of duplicating it here.
+  const debounce = window.GM.utils?.debounce || function debounceFallback(fn, delay) {
     let timer = null;
     return function debounced(...args) {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => fn.apply(this, args), delay);
     };
-  }
+  };
 
   function hasStylesheet(hrefPart) {
     return Array.from(document.styleSheets).some((sheet) => {
@@ -92,6 +93,7 @@
     }
   }
 
+  // Lightweight client-side privacy veil for static hosting (not real authentication).
   const GM_PAGE_PASSWORD = 'gm';
   const GM_UNLOCK_COOKIE = 'gm_access_week';
   const GM_UNLOCK_COOKIE_AGE = 7 * 24 * 60 * 60;

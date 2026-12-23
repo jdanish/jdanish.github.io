@@ -10,6 +10,9 @@
   let saveState = 'idle';
   let presenceUsers = [];
   let hasConnectedOnce = false;
+  const escapeHtml = (value) => (window.GM?.utils?.escapeHtml
+    ? window.GM.utils.escapeHtml(value)
+    : String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
   function renderStatus() {
     const status = document.querySelector('.gm-lan-status');
     if (!status) return;
@@ -68,24 +71,79 @@
   function addStyles() {
     if (document.getElementById('gm-lan-style')) return;
     const style = document.createElement('style'); style.id = 'gm-lan-style';
-    style.textContent = `.gm-lan-screen{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;background:#11151bee;color:#f4f5f7;font:15px system-ui}.gm-lan-card{width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid #404650;border-radius:16px;background:#20242b;box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:#bec4ce;line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:#dbe1ea}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #505967;border-radius:8px;background:#15191f;color:#fff}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid #667085;border-radius:8px;background:#394354;color:white;cursor:pointer}.gm-lan-error{min-height:20px;color:#ffaaa6}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;align-items:center;gap:8px}.gm-lan-top button{padding:7px 10px;border:1px solid #777;border-radius:8px;background:#222d;color:#fff;cursor:pointer}.gm-lan-status{max-width:min(55vw,360px);padding:7px 10px;border:1px solid #427550;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui}.gm-lan-status.is-offline{border-color:#a84747;background:#351b1bdc;color:#ffd8d5}.gm-lan-status.is-saving{border-color:#8b7736;color:#fff0b0}.gm-lan-status.is-save-error{border-color:#b74747;color:#ffd0cc}.gm-lan-presence{padding:7px 9px;border:1px solid #55715e;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap}.gm-lan-presence-list{display:flex;flex-wrap:wrap;gap:8px}.gm-lan-presence-user{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #506552;border-radius:999px;background:#17251b}.gm-lan-presence-dot{width:8px;height:8px;border-radius:50%;background:#75d68b;box-shadow:0 0 8px #75d68b88}.gm-lan-admin{position:fixed;inset:0;z-index:999998;display:grid;place-items:center;background:#0009;font:14px system-ui;color:#f5f6f8}.gm-lan-admin-card{box-sizing:border-box;width:min(720px,calc(100vw - 28px));height:min(640px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(300px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;resize:both;padding:20px;border:1px solid #48505c;border-radius:14px;background:#20242b}.gm-lan-admin h2{margin-top:0}.gm-lan-grid{display:grid;overflow:auto;max-width:100%;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:7px;align-items:center}.gm-lan-grid>div{padding:6px;border-bottom:1px solid #ffffff18}.gm-lan-grid label{text-align:center}.gm-lan-grid input{width:auto}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-close{float:right}`;
+    style.textContent = `.gm-lan-dialog{padding:0;border:0;background:transparent;color:var(--text,#f4f5f7);max-width:none;max-height:none;font:15px system-ui}.gm-lan-dialog::backdrop{background:#090d14cc;backdrop-filter:blur(2px)}.gm-lan-card{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid var(--line,#404650);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:var(--muted,#aab3c5);line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:var(--text,#e9edf5)}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--bg,#0f1115);color:var(--text,#e9edf5)}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid var(--accent-strong,rgba(124,196,255,.45));border-radius:8px;background:var(--accent,rgba(124,196,255,.18));color:var(--text,#e9edf5);cursor:pointer}.gm-lan-card button:hover,.gm-lan-admin button:hover{filter:brightness(1.1)}.gm-lan-card-actions{display:flex;gap:8px;justify-content:flex-end}.gm-lan-card-actions .gm-lan-cancel{border-color:var(--line,#323949);background:var(--panel-2,#202635)}.gm-lan-error{min-height:20px;color:#ffaaa6;margin-top:8px;font-size:13px}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gm-lan-top button{padding:6px 10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--panel,#171b22dd);color:var(--text,#e9edf5);font:12px system-ui;cursor:pointer;white-space:nowrap}.gm-lan-top button:hover{border-color:var(--accent-strong,rgba(124,196,255,.45));background:var(--panel-2,#202635)}.gm-lan-status{max-width:min(55vw,360px);padding:6px 9px;border:1px solid #427550;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gm-lan-status.is-offline{border-color:#a84747;background:#351b1bdc;color:#ffd8d5}.gm-lan-status.is-saving{border-color:#8b7736;color:#fff0b0}.gm-lan-status.is-save-error{border-color:#b74747;color:#ffd0cc}.gm-lan-presence{padding:6px 9px;border:1px solid #55715e;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap}:root[data-theme="light"] .gm-lan-status,:root[data-theme="light"] .gm-lan-presence{border-color:#86efac;background:#f0fdf4;color:#166534}:root[data-theme="light"] .gm-lan-status.is-offline,:root[data-theme="light"] .gm-lan-status.is-save-error{border-color:#fca5a5;background:#fef2f2;color:#991b1b}:root[data-theme="light"] .gm-lan-status.is-saving{border-color:#fcd34d;background:#fffbeb;color:#92400e}.gm-lan-presence-list{display:flex;flex-wrap:wrap;gap:8px}.gm-lan-presence-user{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #506552;border-radius:999px;background:#17251b}.gm-lan-presence-dot{width:8px;height:8px;border-radius:50%;background:#75d68b;box-shadow:0 0 8px #75d68b88}.gm-lan-admin{padding:0;border:0;background:transparent;font:14px system-ui;color:var(--text,#e9edf5);max-width:none;max-height:none}.gm-lan-admin::backdrop{background:#0009}.gm-lan-admin-card{box-sizing:border-box;width:min(720px,calc(100vw - 28px));height:min(640px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(300px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;resize:both;padding:20px;border:1px solid var(--line,#323949);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-admin h2{margin-top:0}.gm-lan-grid{display:grid;overflow:auto;max-width:100%;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:7px;align-items:center}.gm-lan-grid>div{padding:6px;border-bottom:1px solid #ffffff18}.gm-lan-grid label{text-align:center}.gm-lan-grid input{width:auto}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-close{float:right;margin-top:0}`;
     document.head.appendChild(style);
   }
-  function showForm({ title, intro, fields, submitLabel, onSubmit }) {
+  function showForm({ title, intro, fields, submitLabel, cancelable = false, onSubmit }) {
     addStyles();
     return new Promise((resolve) => {
-      const screen = document.createElement('div'); screen.className = 'gm-lan-screen';
-      const card = document.createElement('form'); card.className = 'gm-lan-card';
-      card.innerHTML = `<h1>${title}</h1><p>${intro}</p>`;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'gm-lan-dialog';
+      const card = document.createElement('form');
+      card.className = 'gm-lan-card';
+      const heading = document.createElement('h1');
+      heading.textContent = String(title ?? '');
+      const copy = document.createElement('p');
+      copy.textContent = String(intro ?? '');
+      card.append(heading, copy);
       const inputs = {};
       for (const field of fields) {
-        const label = document.createElement('label'); label.textContent = field.label; card.appendChild(label);
-        const input = document.createElement('input'); input.type = field.type || 'text'; input.autocomplete = field.autocomplete || 'off'; input.required = field.required !== false; input.placeholder = field.placeholder || ''; if (field.value != null) input.value = field.value; card.appendChild(input); inputs[field.key] = input;
+        const label = document.createElement('label');
+        label.textContent = field.label;
+        const input = document.createElement('input');
+        input.type = field.type || 'text';
+        input.autocomplete = field.autocomplete || 'off';
+        input.required = field.required !== false;
+        input.placeholder = field.placeholder || '';
+        if (field.value != null) input.value = field.value;
+        card.append(label, input);
+        inputs[field.key] = input;
       }
-      const error = document.createElement('div'); error.className = 'gm-lan-error'; card.appendChild(error);
-      const button = document.createElement('button'); button.type = 'submit'; button.textContent = submitLabel; card.appendChild(button);
-      card.addEventListener('submit', async (event) => { event.preventDefault(); error.textContent = ''; button.disabled = true; try { const values = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])); await onSubmit(values); screen.remove(); resolve(true); } catch (err) { error.textContent = err.message || String(err); button.disabled = false; } });
-      screen.appendChild(card); document.body.appendChild(screen); inputs[fields[0].key]?.focus();
+      const error = document.createElement('div');
+      error.className = 'gm-lan-error';
+      error.setAttribute('aria-live', 'polite');
+      card.appendChild(error);
+      const actions = document.createElement('div');
+      actions.className = 'gm-lan-card-actions';
+      const closeDialog = (result) => {
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      if (cancelable) {
+        const cancelButton = document.createElement('button');
+        cancelButton.type = 'button';
+        cancelButton.className = 'gm-lan-cancel';
+        cancelButton.textContent = 'Cancel';
+        cancelButton.addEventListener('click', () => closeDialog(false));
+        actions.appendChild(cancelButton);
+      }
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.textContent = submitLabel;
+      actions.appendChild(button);
+      card.appendChild(actions);
+      dialog.addEventListener('cancel', (event) => {
+        if (!cancelable) { event.preventDefault(); return; }
+        closeDialog(false);
+      });
+      card.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        error.textContent = '';
+        button.disabled = true;
+        try {
+          const values = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
+          await onSubmit(values);
+          closeDialog(true);
+        } catch (err) {
+          error.textContent = err.message || String(err);
+          button.disabled = false;
+        }
+      });
+      dialog.appendChild(card);
+      document.body.appendChild(dialog);
+      dialog.showModal();
+      inputs[fields[0].key]?.focus();
     });
   }
   async function ensureLogin() {
@@ -101,69 +159,78 @@
     const me = await api('/api/me'); revision = me.revision || 0; currentMe = me;
     startPolling(); addControls(me); return me;
   }
+  function applyPresence(users) {
+    presenceUsers = Array.isArray(users) ? users : [];
+    const names = presenceUsers.map((user) => `${user.name}${user.role === 'gm' ? ' (GM)' : ''}`);
+    document.querySelectorAll('.gm-lan-presence').forEach((element) => {
+      element.textContent = `${presenceUsers.length} online`;
+      element.title = names.length ? `Online now: ${names.join(', ')}` : 'No users online';
+    });
+    document.querySelectorAll('[data-presence-list]').forEach((list) => {
+      list.replaceChildren();
+      if (!presenceUsers.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No one is online right now.';
+        list.appendChild(empty);
+        return;
+      }
+      presenceUsers.forEach((user) => {
+        const item = document.createElement('div');
+        item.className = 'gm-lan-presence-user';
+        const dot = document.createElement('span');
+        dot.className = 'gm-lan-presence-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = `${user.name}${user.role === 'gm' ? ' (GM)' : ''}`;
+        item.append(dot, label);
+        list.appendChild(item);
+      });
+    });
+  }
+  async function syncSessionState() {
+    try {
+      // Single combined poll returns revision changes, edit locks, and online presence together.
+      const state = await api(`/api/changes?since=${revision}&include=locks,presence`);
+      if (state.locks) window.GM.ui?.updateDocumentEditLocks?.(state.locks);
+      if (Array.isArray(state.users)) applyPresence(state.users);
+      if (state.changed && state.revision !== revision) {
+        revision = state.revision;
+        window.dispatchEvent(new CustomEvent('gm-lan-changed', { detail: { revision } }));
+      }
+    } catch (error) {
+      if (/log in/i.test(error.message)) {
+        token = '';
+        sessionStorage.removeItem(TOKEN_KEY);
+        window.location.reload();
+      }
+    }
+  }
   function startPolling() {
-    startLockPolling();
-    startPresencePolling();
     if (window.GM.lan.polling) return;
     window.GM.lan.polling = true;
-    window.setInterval(async () => {
-      try {
-        const changed = await api(`/api/changes?since=${revision}`);
-        if (!changed.changed || changed.revision === revision) return;
-        revision = changed.revision;
-        window.dispatchEvent(new CustomEvent('gm-lan-changed', { detail: { revision } }));
-      } catch (error) { if (/log in/i.test(error.message)) { token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); } }
-    }, 1800);
-  }
-  async function refreshEditLocks() {
-    try {
-      const result = await api('/api/locks');
-      window.GM.ui?.updateDocumentEditLocks?.(result.locks || {});
-    } catch {}
-  }
-  function startLockPolling() {
-    refreshEditLocks();
-    if (window.GM.lan.lockPolling) return;
-    window.GM.lan.lockPolling = true;
-    window.setInterval(refreshEditLocks, 1800);
+    syncSessionState();
+    window.setInterval(syncSessionState, 1800);
   }
   async function refreshPresence() {
     try {
       const result = await api('/api/presence');
-      presenceUsers = Array.isArray(result.users) ? result.users : [];
-      const names = presenceUsers.map((user) => `${user.name}${user.role === 'gm' ? ' (GM)' : ''}`);
-      document.querySelectorAll('.gm-lan-presence').forEach((element) => {
-        element.textContent = `${presenceUsers.length} online`;
-        element.title = names.length ? `Online now: ${names.join(', ')}` : 'No users online';
-      });
-      document.querySelectorAll('[data-presence-list]').forEach((list) => {
-        list.replaceChildren();
-        if (!presenceUsers.length) {
-          const empty = document.createElement('p'); empty.textContent = 'No one is online right now.'; list.appendChild(empty); return;
-        }
-        presenceUsers.forEach((user) => {
-          const item = document.createElement('div'); item.className = 'gm-lan-presence-user';
-          const dot = document.createElement('span'); dot.className = 'gm-lan-presence-dot'; dot.setAttribute('aria-hidden', 'true');
-          const label = document.createElement('span'); label.textContent = `${user.name}${user.role === 'gm' ? ' (GM)' : ''}`;
-          item.append(dot, label); list.appendChild(item);
-        });
-      });
+      applyPresence(result.users);
     } catch {}
-  }
-  function startPresencePolling() {
-    refreshPresence();
-    if (window.GM.lan.presencePolling) return;
-    window.GM.lan.presencePolling = true;
-    window.setInterval(refreshPresence, 5000);
   }
   async function adminPanel() {
     const data = await api('/api/admin'); addStyles();
-    const overlay = document.createElement('div'); overlay.className = 'gm-lan-admin';
-    const card = document.createElement('div'); card.className = 'gm-lan-admin-card';
+    const overlay = document.createElement('dialog');
+    overlay.className = 'gm-lan-admin';
+    const card = document.createElement('div');
+    card.className = 'gm-lan-admin-card';
     card.innerHTML = '<button class="gm-lan-close" type="button">Close</button><h2>LAN session</h2><p data-data-folder></p><h3>Online now</h3><div data-presence-list class="gm-lan-presence-list"></div><h3>Add player</h3><div class="gm-lan-row"><input data-name placeholder="Player name"><input data-password type="password" placeholder="Player password"><button data-add type="button">Add</button></div><h3>Document visibility</h3><p>Set category defaults for everyone, then choose per-document defaults or player overrides below. “Use default” follows the document default.</p><div data-bulk></div><button data-apply-defaults type="button">Apply category defaults to every document and player</button><div class="gm-lan-grid" data-grid></div><div data-status role="status"></div><button data-save type="button">Save visibility</button>';
     card.querySelector('[data-data-folder]').textContent = `Edits save directly to: ${data.dataFolder}`;
-    overlay.appendChild(card); document.body.appendChild(overlay);
-    card.querySelector('.gm-lan-close').onclick = () => overlay.remove();
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    const closeAdmin = () => { if (overlay.open) overlay.close(); overlay.remove(); };
+    overlay.addEventListener('cancel', (event) => { event.preventDefault(); closeAdmin(); });
+    card.querySelector('.gm-lan-close').onclick = closeAdmin;
+    overlay.showModal();
     refreshPresence();
     const grid = card.querySelector('[data-grid]');
     const categories = ['characters', 'notes', 'monsters']; const labels = { characters: 'Characters', notes: 'Notes', monsters: 'Monsters' };
@@ -176,10 +243,10 @@
     grid.style.gridTemplateColumns = `minmax(220px,2fr) minmax(150px,1fr) repeat(${Math.max(1, players.length)}, minmax(185px,1fr))`;
     const cell = (html) => { const element = document.createElement('div'); element.innerHTML = html; grid.appendChild(element); return element; };
     cell('<strong>Document</strong>'); cell('<strong>Default visibility</strong>');
-    const playerHeaderHtml = (player, pi) => `<strong>${player.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</strong><br><button type="button" data-pass-index="${pi}">Set password</button> <button type="button" data-rename-index="${pi}">Rename</button> <button type="button" data-remove-index="${pi}">Remove</button>`;
+    const playerHeaderHtml = (player, pi) => `<strong>${escapeHtml(player.name)}</strong><br><button type="button" data-pass-index="${pi}">Set password</button> <button type="button" data-rename-index="${pi}">Rename</button> <button type="button" data-remove-index="${pi}">Remove</button>`;
     players.forEach((player, pi) => { const header = cell(playerHeaderHtml(player, pi)); header.dataset.playerHeader = String(pi); });
     (data.documents || []).forEach((doc, di) => {
-      const safePath = doc.path.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const safePath = escapeHtml(doc.path);
       cell(`<strong>${safePath.split('/').pop()}</strong><br><small>${safePath}</small>`);
       const hasDocDefault = Object.prototype.hasOwnProperty.call(docDefaults, doc.path);
       const defaultCell = cell('');
@@ -204,20 +271,21 @@
       const [di] = select.dataset.playerMode.split(':'); const doc = data.documents[Number(di)];
       grid.querySelector(`[data-player-value="${select.dataset.playerMode}"]`).checked = grid.querySelector(`[data-doc-default-value="${di}"]`).checked;
     }));
-    card.querySelectorAll('[data-remove-index]').forEach((button) => button.onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: players[Number(button.dataset.removeIndex)].name }) }); overlay.remove(); adminPanel(); });
+    card.querySelectorAll('[data-remove-index]').forEach((button) => button.onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: players[Number(button.dataset.removeIndex)].name }) }); closeAdmin(); adminPanel(); });
     const bindPasswordButton = (button, player) => { button.onclick = async () => {
       try {
-        await showForm({ title: `Set password for ${player.name}`, intro: 'Enter a new password (at least 6 characters).', fields: [{ key: 'password', label: 'New password', type: 'password' }], submitLabel: 'Update password', onSubmit: (value) => api('/api/admin/player', { method: 'POST', body: JSON.stringify({ name: player.name, password: value.password }) }) });
-        card.querySelector('[data-status]').textContent = `Password updated for ${player.name}.`;
+        const submitted = await showForm({ title: `Set password for ${player.name}`, intro: 'Enter a new password (at least 6 characters).', fields: [{ key: 'password', label: 'New password', type: 'password' }], submitLabel: 'Update password', cancelable: true, onSubmit: (value) => api('/api/admin/player', { method: 'POST', body: JSON.stringify({ name: player.name, password: value.password }) }) });
+        if (submitted) card.querySelector('[data-status]').textContent = `Password updated for ${player.name}.`;
       } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
     }; };
     const bindRenameButton = (button, player, playerIndex) => { button.onclick = async () => {
       let renamed = player.name;
       try {
-        await showForm({ title: `Rename ${player.name}`, intro: 'Choose the name this player will use to log in.', fields: [{ key: 'newName', label: 'Player name', value: player.name }], submitLabel: 'Rename player', onSubmit: async (value) => {
+        const submitted = await showForm({ title: `Rename ${player.name}`, intro: 'Choose the name this player will use to log in.', fields: [{ key: 'newName', label: 'Player name', value: player.name }], submitLabel: 'Rename player', cancelable: true, onSubmit: async (value) => {
           const result = await api('/api/admin/rename-player', { method: 'POST', body: JSON.stringify({ name: player.name, newName: value.newName }) });
           renamed = result.name;
         } });
+        if (!submitted) return;
         const previousName = player.name;
         if (previousName !== renamed) {
           if (overrides[previousName]) { overrides[renamed] = overrides[previousName]; delete overrides[previousName]; }
@@ -227,7 +295,7 @@
             header.innerHTML = playerHeaderHtml(player, playerIndex);
             bindPasswordButton(header.querySelector('[data-pass-index]'), player);
             bindRenameButton(header.querySelector('[data-rename-index]'), player, playerIndex);
-            header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); overlay.remove(); adminPanel(); };
+            header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); closeAdmin(); adminPanel(); };
           }
           card.querySelector('[data-status]').textContent = `${previousName} is now named ${renamed}.`;
         }
@@ -274,7 +342,7 @@
           players.push(player);
           bindPasswordButton(header.querySelector('[data-pass-index]'), player);
           bindRenameButton(header.querySelector('[data-rename-index]'), player, players.length - 1);
-          header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); overlay.remove(); adminPanel(); };
+          header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); closeAdmin(); adminPanel(); };
         }
         card.querySelector('[data-status]').textContent = existingIndex < 0 ? `Added ${name}; the visibility grid is updated.` : `Password updated for ${players[existingIndex].name}.`;
         card.querySelector('[data-name]').value = ''; card.querySelector('[data-password]').value = '';
@@ -305,7 +373,9 @@
     const presence = document.createElement('span'); presence.className = 'gm-lan-presence'; presence.textContent = 'Checking players…';
     bar.appendChild(presence);
     if (me.role === 'gm') { const admin = document.createElement('button'); admin.textContent = 'LAN session'; admin.onclick = () => adminPanel().catch((e) => alert(e.message)); bar.appendChild(admin); }
-    const who = document.createElement('button'); who.textContent = me.name; who.title = 'Log out'; who.onclick = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {} token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); }; bar.appendChild(who); document.body.appendChild(bar);
+    const who = document.createElement('button'); who.textContent = me.name; who.title = 'Log out'; who.onclick = async () => { try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {} token = ''; sessionStorage.removeItem(TOKEN_KEY); window.location.reload(); }; bar.appendChild(who);
+    // Keep LAN status and presence pinned cleanly in the bottom-right corner.
+    document.body.appendChild(bar);
     setConnection(true);
     setSave('idle', 'No recent saves');
   }

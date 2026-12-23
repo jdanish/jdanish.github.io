@@ -1,0 +1,62 @@
+/* Shared design tokens for Rulebooks, Table Tools, Map, and LAN UI.
+ * Standardized on the blue accent palette across dark and light themes.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #171b22;
+  --panel-2: #202635;
+  --panel2: var(--panel-2);
+  --line: #323949;
+  --text: #e9edf5;
+  --muted: #aab3c5;
+
+  /* Blue accent scale */
+  --accent: rgba(124, 196, 255, 0.18);
+  --accent-strong: rgba(124, 196, 255, 0.45);
+  --accent-solid: #7cc4ff;
+  --accent-ink: #0f172a;
+  --acid: var(--accent-solid);
+  --accent2: var(--accent-solid);
+
+  /* Semantic colors */
+  --danger: #eb766d;
+  --warning: #f1c876;
+  --success: #65d58d;
+
+  /* Radii & elevation */
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --panel: #ffffff;
+  --panel-2: #edf2f7;
+  --panel2: var(--panel-2);
+  --line: #cbd5e1;
+  --text: #1f2937;
+  --muted: #5b6472;
+
+  /* Blue accent scale (light mode) */
+  --accent: rgba(59, 130, 246, 0.16);
+  --accent-strong: rgba(59, 130, 246, 0.34);
+  --accent-solid: #2563eb;
+  --accent-ink: #ffffff;
+  --acid: #3b82f6;
+  --accent2: var(--accent-solid);
+
+  /* Semantic colors */
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #15803d;
+
+  --shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-solid);
+  outline-offset: 2px;
+}

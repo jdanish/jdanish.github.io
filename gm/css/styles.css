@@ -1,14 +1,5 @@
+/* Core dark/light tokens are inherited from css/theme.css; keep only layout-specific vars here. */
 :root {
-  --bg: #0f1115;
-  --panel: #171b22;
-  --panel-2: #202635;
-  --line: #323949;
-  --text: #e9edf5;
-  --muted: #aab3c5;
-  --accent: rgba(124, 196, 255, 0.18);
-  --accent-strong: rgba(124, 196, 255, 0.45);
-  --radius: 14px;
-  --shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
   --sidebar-width: 460px;
 }
 
@@ -288,7 +279,6 @@ a.btn:hover {
   align-content: start;
 }
 
-
 .sidebar-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -322,7 +312,6 @@ a.btn:hover {
   align-content: start;
   min-height: 0;
 }
-
 
 .current-subtabs {
   display: flex;
@@ -745,126 +734,6 @@ iframe.pdf-frame {
   bottom: 0;
   z-index: 3;
   box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.18);
-}
-.sidebar-notes-header {
-  padding: 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  justify-content: flex-start;
-}
-.sidebar-notes-header-row {
-  padding: 0 14px 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: space-between;
-}
-.sidebar-notes-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-.sidebar-notes-meta {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  text-align: right;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-.sidebar-notes-header::before {
-  content: '';
-  display: none;
-}
-.sidebar-notes[open] .sidebar-notes-header::before {
-  transform: none;
-}
-.sidebar-notes-body {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-}
-.sidebar-notes-textarea {
-  width: 100%;
-  min-height: 92px;
-  resize: vertical;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #0f131b;
-  color: var(--text);
-  padding: 10px 11px;
-  font: inherit;
-  line-height: 1.4;
-  outline: none;
-  box-sizing: border-box;
-}
-.sidebar-notes-textarea:focus {
-  border-color: rgba(124, 196, 255, 0.5);
-  box-shadow: 0 0 0 2px rgba(124, 196, 255, 0.12);
-}
-
-.sidebar-notes.sidebar-md-editor-root {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.sidebar-notes-body.sidebar-md-editor {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.sidebar-notes-body .sidebar-md-editor-frame,
-.sidebar-notes-frame {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.sidebar-notes-body .sidebar-md-editor-frame .EasyMDEContainer,
-.sidebar-notes-body .sidebar-md-editor-frame .CodeMirror,
-.sidebar-notes-frame .EasyMDEContainer,
-.sidebar-notes-frame .CodeMirror {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100% !important;
-}
-
-.sidebar-notes-body .sidebar-md-editor-frame .CodeMirror-scroll,
-.sidebar-notes-frame .CodeMirror-scroll {
-  min-height: 0;
-  height: 100% !important;
-  max-height: none !important;
-  overflow-y: auto !important;
-}
-
-.sidebar-notes-body .sidebar-md-editor-frame .editor-toolbar,
-.sidebar-notes-frame .editor-toolbar {
-  flex: 0 0 auto;
-}
-
-.sidebar-notes-body .sidebar-md-editor-frame .CodeMirror,
-.sidebar-notes-frame .CodeMirror {
-  background: #0f131b !important;
-  color: var(--text) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 12px;
 }
 
 @media (max-width: 980px) {
@@ -1629,30 +1498,6 @@ a.linkicon:hover::before {
   overflow: hidden;
 }
 
-.sidebar-md-editor-popup .sidebar-md-editor-frame .toastui-editor-defaultUI,
-.sidebar-md-editor-root .sidebar-md-editor-frame .toastui-editor-defaultUI {
-  height: 100%;
-}
-
-.sidebar-data-popup .sidebar-data-panel > button,
-.sidebar-data-popup .book-visibility-list > button {
-  width: 100%;
-}
-
-.sidebar-md-editor-popup .sidebar-md-editor-actions > button,
-.sidebar-md-editor-root .sidebar-md-editor-actions > button {
-  width: auto;
-  min-width: 110px;
-}
-
-.sidebar-md-editor-popup .toastui-editor-toolbar button,
-.sidebar-md-editor-root .toastui-editor-toolbar button {
-  width: auto;
-  min-width: 0;
-}
-
-
-
 /* Popup interaction fixes for markdown data manager */
 .sidebar-data-popup.gm-popup,
 .sidebar-data-root .gm-popup,
@@ -1726,7 +1571,6 @@ a.linkicon:hover::before {
   min-width: 110px;
 }
 
-
 /* CodeMirror markdown editor */
 .sidebar-md-editor-popup .sidebar-md-editor,
 .sidebar-md-editor-root .sidebar-md-editor {
@@ -1787,7 +1631,6 @@ a.linkicon:hover::before {
 .sidebar-md-editor-root .CodeMirror-selected {
   background: rgba(124, 196, 255, 0.22) !important;
 }
-
 
 /* CodeMirror selected text in editor mode */
 .sidebar-md-editor-popup .CodeMirror .CodeMirror-selectedtext,
@@ -1888,7 +1731,6 @@ a.linkicon:hover::before {
   color: #000000 !important;
 }
 
-
 .library-warning-banner {
   position: sticky;
   top: 0;
@@ -1905,7 +1747,6 @@ a.linkicon:hover::before {
   margin-bottom: 4px;
   font-size: 14px;
 }
-
 
 /* EasyMDE editor scroll fix */
 .sidebar-md-editor-root .sidebar-md-editor-frame,
@@ -1940,7 +1781,6 @@ a.linkicon:hover::before {
   overflow-y: auto !important;
   max-height: none !important;
 }
-
 
 .search-inline-highlight {
   background: rgba(255, 214, 102, 0.26);
@@ -2016,7 +1856,6 @@ a.linkicon:hover::before {
   color: var(--text) !important;
 }
 
-
 .sidebar-md-editor-popup .editor-toolbar button.easy-checkbox-toolbar::before,
 .sidebar-md-editor-root .editor-toolbar button.easy-checkbox-toolbar::before,
 .sidebar-notes .editor-toolbar button.easy-checkbox-toolbar::before,
@@ -2065,7 +1904,7 @@ a.linkicon:hover::before {
   flex: 0 0 auto !important;
   min-height: 0 !important;
   overflow: hidden !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 
 .sidebar-notes-frame {
@@ -2074,7 +1913,7 @@ a.linkicon:hover::before {
   flex: 1 1 auto !important;
   min-height: 0 !important;
   overflow: hidden !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 
 .sidebar-notes .EasyMDEContainer {
@@ -2084,7 +1923,7 @@ a.linkicon:hover::before {
   min-height: 0 !important;
   height: 100% !important;
   overflow: hidden !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 
 .sidebar-notes .EasyMDEContainer .editor-toolbar,
@@ -2099,7 +1938,7 @@ a.linkicon:hover::before {
   min-height: 0 !important;
   height: 100% !important;
   overflow: hidden !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 
 .sidebar-notes .EasyMDEContainer .CodeMirror-scroll {
@@ -2107,7 +1946,7 @@ a.linkicon:hover::before {
   height: 100% !important;
   max-height: none !important;
   overflow-y: auto !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 
 .sidebar-notes .EasyMDEContainer .CodeMirror,
@@ -2158,7 +1997,6 @@ a.linkicon:hover::before {
   color: #000000 !important;
 }
 
-
 /* Notes header toggle target and caret */
 .sidebar-notes-header {
   cursor: default !important;
@@ -2187,7 +2025,6 @@ a.linkicon:hover::before {
 .sidebar-notes-toggle:hover .sidebar-notes-caret {
   border-left-color: var(--text);
 }
-
 
 /* --------------------------------------------------------------------------
    Theme support
@@ -2280,7 +2117,6 @@ html[data-theme="light"] input::placeholder,
 html[data-theme="light"] textarea::placeholder {
   color: #7c8595 !important;
 }
-
 
 /* Workspace controls need explicit contrast in light mode. */
 html[data-theme="light"] .gm-workspace-tabs {
@@ -2453,7 +2289,6 @@ html[data-theme="light"] .sidebar-notes-codemirror .CodeMirror .CodeMirror-line 
   text-shadow: none !important;
 }
 
-
 /* --------------------------------------------------------------------------
    Light theme polish
    -------------------------------------------------------------------------- */
@@ -2552,7 +2387,6 @@ html[data-theme="light"] .sidebar-notes .editor-toolbar button::before,
 html[data-theme="light"] .sidebar-notes .editor-toolbar a::before {
   color: #111827 !important;
 }
-
 
 html[data-theme="light"] .sidebar-content a[href]:not(.page-link):not(.sidebar-tab-button):not(.current-subtab-button):not(.icon-button):not(.bookmark-link):not(.linkicon),
 html[data-theme="light"] .sidebar-sections a[href]:not(.page-link):not(.sidebar-tab-button):not(.current-subtab-button):not(.icon-button):not(.bookmark-link):not(.linkicon),
@@ -2673,8 +2507,6 @@ html[data-theme="dark"] .editor-preview-side pre {
   opacity: 1;
 }
 
-
-
 /* Imported current character sections */
 .current-subtab-panel .nested-block.subsection {
   margin-bottom: 10px;
@@ -2709,7 +2541,6 @@ html[data-theme="dark"] .editor-preview-side pre {
 .current-subtab-panel .subsection-body li > div {
   font-size: 12px;
 }
-
 
 /* Reference Index Builder */
 .reference-index-dialog {
@@ -3418,7 +3249,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   opacity: 0.75;
 }
 
-
 /* Mobile / iPhone layout */
 .mobile-sidebar-toggle { display: none; }
 .mobile-sidebar-backdrop { display: none; pointer-events: none; }
@@ -3609,10 +3439,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   flex: 0 0 auto;
 }
 
-.bookmark-mobile-toggle {
-  display: none;
-}
-
 @media (max-width: 760px) {
   .bookmark-ui {
     display: inline-flex;
@@ -3648,7 +3474,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
     justify-content: flex-start;
   }
 }
-
 
 .bookmark-mobile-toggle {
   display: none;
@@ -3692,7 +3517,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 @media (max-width: 760px) {
   .page-links.mobile-pages-collapsed > .page-link {
     display: none !important;
@@ -3716,7 +3540,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
     display: inline-flex !important;
   }
 }
-
 
 .bookmark-mobile-toggle {
   display: inline-flex;
@@ -3773,7 +3596,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 /* Combined books / pages / bookmarks navigation strip */
 .page-links {
   min-width: 0;
@@ -3804,7 +3626,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 .bookmark-mobile-toggle {
   width: 42px;
   min-width: 42px;
@@ -3824,7 +3645,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
 .bookmark-mobile-toggle.is-expanded {
   background: var(--panel-3, var(--panel-2));
 }
-
 
 /* Keep the combined navigation strip within the available width. */
 .page-links {
@@ -3874,7 +3694,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 .rulebooks-state-icon {
   display: inline-block;
   margin-right: 5px;
@@ -3916,7 +3735,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   filter: grayscale(1);
   color: var(--text);
 }
-
 
 /* Phone landscape: keep the sidebar beside the book rather than overlaying it. */
 @media (max-width: 900px) and (orientation: landscape) {
@@ -4061,7 +3879,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   vector-effect: non-scaling-stroke;
 }
 
-
 @media (max-width: 760px) {
   .page-links .bookmark-link,
   .page-links .bookmark-edit,
@@ -4140,7 +3957,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 /* Final mobile navigation flow override: keep book tabs, page buttons, and bookmarks
    in the same wrapping flow on narrow portrait screens. */
 @media (max-width: 760px) and (orientation: portrait) {
@@ -4205,7 +4021,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 /* Mobile document tabs: allow the sidebar workspace tabs to wrap onto new rows. */
 @media (max-width: 760px) and (orientation: portrait) {
   .gm-workspace-tabs {
@@ -4243,7 +4058,6 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
   }
 }
 
-
 /* Document-tab edit pencil: theme-aware monochrome icon. */
 .gm-workspace-tab-edit::before {
   background-image: none !important;
@@ -4263,7 +4077,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   opacity: .38 !important;
   cursor: not-allowed !important;
 }
-
 
 /* Sidebar Data popup: consistent three-section layout. */
 .sidebar-data-panel {
@@ -4327,7 +4140,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Rules section uses the same two-column action layout as Data management. */
 .sidebar-data-section-rules .book-visibility-list {
   display: grid;
@@ -4353,7 +4165,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     grid-column: auto;
   }
 }
-
 
 /* Mobile entity documents (characters, monsters, notes): full-screen reader. */
 .mobile-document-close { display:none; }
@@ -4422,7 +4233,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Mobile entity-document reader close control. */
 .mobile-document-close {
   display: none;
@@ -4450,17 +4260,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     font: inherit;
     font-size: 22px;
     line-height: 1;
-  }
-
-  .app.mobile-entity-document-open .sidebar {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    max-width: none !important;
-    height: 100dvh !important;
-    z-index: 1200 !important;
-    transform: none !important;
-    border-radius: 0 !important;
   }
 }
 
@@ -4541,7 +4340,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Mobile sidebar full-reader close button and larger Details hit targets. */
 .mobile-document-reader-close {
   display: none;
@@ -4611,7 +4409,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Final mobile reader polish. */
 @media (max-width: 760px) and (orientation: portrait) {
   .mobile-document-reader-close:not([hidden]) {
@@ -4664,7 +4461,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Final mobile control positioning/alignment. */
 @media (max-width: 760px) and (orientation: portrait) {
   .mobile-document-reader-close:not([hidden]) {
@@ -4691,7 +4487,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     padding: 12px 14px !important;
     text-align: left !important;
     text-align-last: left !important;
-    box-sizing: border-box !important;
+    box-sizing: border-box;
     flex-direction: row !important;
   }
 
@@ -4713,7 +4509,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 @media (max-width: 760px) and (orientation: portrait) {
   /* Notes header: Notes | drag handle | chars | Saved */
   .app.mobile-entity-document-open .sidebar-notes-header {
@@ -4731,7 +4526,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     min-height: 48px !important;
     padding: 0 12px !important;
     gap: 10px !important;
-    box-sizing: border-box !important;
+    box-sizing: border-box;
   }
 
   .app.mobile-entity-document-open .sidebar-notes-toggle {
@@ -4769,7 +4564,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 @media (max-width: 760px) and (orientation: portrait) {
   .app.mobile-entity-document-open .sidebar-notes-header {
     position: relative !important;
@@ -4791,7 +4585,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     min-height: 48px !important;
     padding: 0 12px !important;
     gap: 0 !important;
-    box-sizing: border-box !important;
+    box-sizing: border-box;
   }
 
   .app.mobile-entity-document-open .sidebar-notes-toggle {
@@ -4832,7 +4626,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   }
 }
 
-
 /* Desktop Notes header: left title, centered drag handle, right metadata. */
 @media (min-width: 761px) {
   .sidebar-notes-header-row {
@@ -4842,7 +4635,7 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     align-items: center !important;
     width: 100% !important;
     gap: 0 !important;
-    box-sizing: border-box !important;
+    box-sizing: border-box;
   }
 
   .sidebar-notes-toggle {
@@ -4864,7 +4657,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     text-align: right !important;
   }
 }
-
 
 @media (max-width: 760px) and (orientation: portrait) {
   /* Wide tables should make their reader surface feel intentional rather than
@@ -4894,7 +4686,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     min-width: 720px;
   }
 }
-
 
 /* Mobile Reference Index: fit the popup to the viewport while allowing the
    wide table to scroll horizontally instead of forcing the popup itself wide. */
@@ -4934,7 +4725,6 @@ html[data-theme="light"] .gm-workspace-tab-edit {
     overflow: visible !important;
   }
 }
-
 
 .fg-import-reference-choice {
   display: flex;
@@ -4995,19 +4785,12 @@ html[data-theme="light"] .gm-workspace-tab-edit {
 .sidebar-data-actions > button { min-width: 0; }
 @media (max-width: 760px) { .sidebar-data-actions > button { width: 100%; } }
 
-
 .sidebar-markdown-image {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 0.5rem 0;
   border-radius: 4px;
-}
-
-.sidebar-md-save-hint {
-  font-size: 0.78rem;
-  opacity: 0.72;
-  align-self: center;
 }
 
 .sidebar-md-editor-actions .is-disabled-state {
@@ -5075,47 +4858,11 @@ html.gm-password-locked .gm-password-overlay { visibility: visible; }
 .sidebar-md-editor .fullscreen {
   display: none !important;
 }
-
-.gm-standalone-preview-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2vh 2vw;
-  box-sizing: border-box;
-  background: rgba(0,0,0,.72);
-}
-.gm-standalone-preview {
-  width: min(1000px, 96vw);
-  height: 96vh;
-  border-radius: 12px;
-  background: var(--sidebar-bg, #222);
-  color: var(--sidebar-text, #fff);
-  box-shadow: 0 20px 60px rgba(0,0,0,.55);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.gm-standalone-preview-header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: .7rem .9rem;
-  border-bottom: 1px solid rgba(127,127,127,.3);
-}
 .gm-standalone-preview-close {
   border: 0;
   background: transparent;
   font-size: 1.5rem;
   cursor: pointer;
-}
-.gm-standalone-preview-body {
-  flex: 1 1 auto;
-  overflow: auto;
-  padding: 1rem;
 }
 .saved-preview-button {
   pointer-events: auto !important;
@@ -5216,13 +4963,13 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 /* Final saved-preview sizing: keep the panel fully inside the visible viewport. */
 .gm-standalone-preview-overlay {
   padding: 16px !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 .gm-standalone-preview {
   height: calc(100dvh - 32px) !important;
   max-height: calc(100dvh - 32px) !important;
   width: min(1000px, calc(100vw - 32px)) !important;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
 }
 @media (max-width: 760px) {
   .gm-standalone-preview-overlay {

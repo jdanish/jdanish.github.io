@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261222-lan-live-pointer-pollfix-20261222';
+const CACHE_NAME = 'gm-reference-shell-v20261223-phase3-css-lan';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

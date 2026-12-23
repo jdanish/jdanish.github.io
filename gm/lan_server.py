@@ -15,10 +15,12 @@ import json
 import math
 import mimetypes
 import os
+import posixpath
 import re
 import secrets
 import socket
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -43,7 +45,24 @@ SESSIONS = {}
 EDIT_LOCKS = {}
 MAP_PINGS = []
 MAP_PING_LAST = {}
-REVISION = 0
+# Seed revision with millisecond epoch so open browser tabs see a change after a server restart.
+REVISION = int(time.time() * 1000)
+
+
+def atomic_write_text(target: Path, text: str, mode: Optional[int] = None) -> None:
+    """Write UTF-8 text atomically using a unique temp file in the target folder."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        if mode is not None:
+            os.chmod(temp_path, mode)
+        temp_path.replace(target)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
 
 
 def clean_path(value: str) -> str:
@@ -124,18 +143,15 @@ def load_config() -> dict:
 
 
 def save_config(config: dict) -> None:
-    HOME_STATE.mkdir(parents=True, exist_ok=True)
-    temp = CONFIG_FILE.with_suffix(".tmp")
-    temp.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    os.chmod(temp, 0o600)
-    temp.replace(CONFIG_FILE)
+    atomic_write_text(CONFIG_FILE, json.dumps(config, indent=2) + "\n", mode=0o600)
 
 
 CONFIG = load_config()
 
 
 def public_players() -> List[dict]:
-    return [{"name": name} for name in sorted(CONFIG["players"], key=str.casefold)]
+    with STATE_LOCK:
+        return [{"name": name} for name in sorted(CONFIG["players"], key=str.casefold)]
 
 
 def read_chat_history() -> list[dict]:
@@ -147,10 +163,7 @@ def read_chat_history() -> list[dict]:
 
 
 def write_chat_history(history: list[dict]) -> None:
-    HOME_STATE.mkdir(parents=True, exist_ok=True)
-    temp = CHAT_HISTORY_FILE.with_name(CHAT_HISTORY_FILE.name + ".lan-tmp")
-    temp.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(CHAT_HISTORY_FILE)
+    atomic_write_text(CHAT_HISTORY_FILE, json.dumps(history, ensure_ascii=False, indent=2) + "\n")
 
 
 def chat_message_visible(message: dict, user: dict) -> bool:
@@ -173,19 +186,21 @@ def visible_to(user: dict, path: str) -> bool:
     category = path.split("/", 1)[0].lower()
     if category not in {"characters", "notes", "monsters"}:
         return True
-    defaults = CONFIG["visibilityDefaults"]
-    overrides = CONFIG["visibilityOverrides"].get(user["name"], {})
-    document_default = CONFIG["documentVisibilityDefaults"].get(path, defaults.get(category, True))
+    with STATE_LOCK:
+        defaults = CONFIG["visibilityDefaults"]
+        overrides = CONFIG["visibilityOverrides"].get(user["name"], {})
+        document_default = CONFIG["documentVisibilityDefaults"].get(path, defaults.get(category, True))
     return bool(overrides.get(path, document_default))
 
 
 def valid_session(token: str) -> Optional[dict]:
-    session = SESSIONS.get(token)
-    if not session or session["expires"] < time.time():
-        SESSIONS.pop(token, None)
-        return None
-    session["expires"] = time.time() + SESSION_TTL
-    return session
+    with STATE_LOCK:
+        session = SESSIONS.get(token)
+        if not session or session["expires"] < time.time():
+            SESSIONS.pop(token, None)
+            return None
+        session["expires"] = time.time() + SESSION_TTL
+        return session
 
 
 def list_data_files() -> list[str]:
@@ -196,8 +211,7 @@ def write_manifest() -> None:
     paths = set(list_data_files())
     paths.add("manifest.json")
     manifest = {"version": 1, "files": sorted(paths)}
-    target = DATA_ROOT / "manifest.json"
-    target.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    atomic_write_text(DATA_ROOT / "manifest.json", json.dumps(manifest, indent=2) + "\n")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -206,10 +220,31 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP_ROOT), **kwargs)
 
+    _QUIET_POLL_PATHS = frozenset({
+        "/api/changes",
+        "/api/locks",
+        "/api/presence",
+        "/api/map-pings",
+        "/api/chat",
+        "/api/me",
+        "/api/status",
+    })
+
     def log_message(self, fmt, *args):
-        # Avoid logging tokens or passwords; standard access logs include URLs.
-        message = re.sub(r"(GET|POST|PUT|DELETE) [^ ]+", r"\1", fmt % args)
-        print(f"{self.client_address[0]} - {message}")
+        # Suppress routine 200/304 polling noise; for everything else, log the
+        # route path without query strings so tokens/passwords are never printed.
+        message = fmt % args
+        match = re.search(r'"(GET|POST|PUT|DELETE|HEAD|OPTIONS) ([^ ]+) HTTP/[^"]+" (\d{3})', message)
+        if match:
+            method, raw_target, status_str = match.groups()
+            status = int(status_str)
+            safe_path = urllib.parse.urlparse(raw_target).path
+            if method == "GET" and status in (200, 304) and safe_path in self._QUIET_POLL_PATHS:
+                return
+            print(f"{self.client_address[0]} - \"{method} {safe_path}\" {status}")
+            return
+        safe_message = re.sub(r"(GET|POST|PUT|DELETE|HEAD|OPTIONS) ([^ ?]+)[^ ]*", r"\1 \2", message)
+        print(f"{self.client_address[0]} - {safe_message}")
 
     def send_json(self, status: int, value: dict | list):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
@@ -232,8 +267,27 @@ class Handler(SimpleHTTPRequestHandler):
 
     def user(self) -> dict | None:
         header = self.headers.get("Authorization", "")
-        token = header[7:] if header.startswith("Bearer ") else urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("token", [""])[0]
-        return valid_session(token)
+        if header.startswith("Bearer "):
+            return valid_session(header[7:])
+        # Allow query-string tokens only on /api/asset so <img> tags can load protected images.
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/asset":
+            token = urllib.parse.parse_qs(parsed.query).get("token", [""])[0]
+            return valid_session(token)
+        return None
+
+    def collect_presence(self, touch_token: str = "") -> list[dict]:
+        now = time.time()
+        with STATE_LOCK:
+            if touch_token:
+                session = SESSIONS.get(touch_token)
+                if session:
+                    session["presenceAt"] = now
+            online = {}
+            for active in SESSIONS.values():
+                if active.get("presenceAt", 0) >= now - PRESENCE_TTL:
+                    online[(active["role"], active["name"])] = {"name": active["name"], "role": active["role"], "lastSeen": int(active["presenceAt"] * 1000)}
+        return sorted(online.values(), key=lambda item: (item["role"] != "gm", item["name"].casefold()))
 
     def require_user(self) -> Optional[dict]:
         user = self.user()
@@ -246,26 +300,23 @@ class Handler(SimpleHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
         if path == "/api/status":
-            self.send_json(200, {"configured": bool(CONFIG.get("gm")), "revision": REVISION})
+            with STATE_LOCK:
+                configured = bool(CONFIG.get("gm"))
+                rev = REVISION
+            self.send_json(200, {"configured": configured, "revision": rev})
             return
         if path.startswith("/api/"):
             user = self.require_user()
             if not user: return
             if path == "/api/me":
-                self.send_json(200, {"name": user["name"], "role": user["role"], "players": public_players(), "revision": REVISION})
+                with STATE_LOCK:
+                    rev = REVISION
+                self.send_json(200, {"name": user["name"], "role": user["role"], "players": public_players(), "revision": rev})
                 return
             if path == "/api/presence":
-                now = time.time()
-                token = self.headers.get("Authorization", "")[7:]
-                with STATE_LOCK:
-                    session = SESSIONS.get(token)
-                    if session:
-                        session["presenceAt"] = now
-                    online = {}
-                    for active in SESSIONS.values():
-                        if active.get("presenceAt", 0) >= now - PRESENCE_TTL:
-                            online[(active["role"], active["name"])] = {"name": active["name"], "role": active["role"], "lastSeen": int(active["presenceAt"] * 1000)}
-                users = sorted(online.values(), key=lambda item: (item["role"] != "gm", item["name"].casefold()))
+                header = self.headers.get("Authorization", "")
+                bearer = header[7:] if header.startswith("Bearer ") else ""
+                users = self.collect_presence(bearer)
                 self.send_json(200, {"users": users, "ttl": PRESENCE_TTL})
                 return
             if path == "/api/chat":
@@ -311,14 +362,19 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(payload))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(payload)
                 return
             if path == "/api/locks":
-                self.cleanup_locks(); self.send_json(200, {"locks": EDIT_LOCKS}); return
+                with STATE_LOCK:
+                    self.cleanup_locks()
+                    locks = {name: dict(info) for name, info in EDIT_LOCKS.items()}
+                self.send_json(200, {"locks": locks}); return
             if path == "/api/map":
                 target = system_state_path("maps/lan-active.json", "maps/lan-active.json")
-                if target.is_file():
-                    try: scene = json.loads(target.read_text(encoding="utf-8"))
-                    except ValueError: scene = {}
-                else: scene = {}
-                self.send_json(200, {"scene": scene, "revision": REVISION}); return
+                with STATE_LOCK:
+                    rev = REVISION
+                    if target.is_file():
+                        try: scene = json.loads(target.read_text(encoding="utf-8"))
+                        except ValueError: scene = {}
+                    else: scene = {}
+                self.send_json(200, {"scene": scene, "revision": rev}); return
             if path == "/api/map-pings":
                 now = time.time()
                 with STATE_LOCK:
@@ -340,26 +396,54 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/changes":
                 try: since = int(query.get("since", ["0"])[0])
                 except ValueError: since = 0
-                self.send_json(200, {"revision": REVISION, "changed": REVISION != since}); return
+                include = {item.strip() for item in query.get("include", [""])[0].split(",") if item.strip()}
+                with STATE_LOCK:
+                    rev = REVISION
+                    payload = {"revision": rev, "changed": rev != since}
+                    if "locks" in include:
+                        self.cleanup_locks()
+                        payload["locks"] = {name: dict(info) for name, info in EDIT_LOCKS.items()}
+                if "presence" in include:
+                    header = self.headers.get("Authorization", "")
+                    bearer = header[7:] if header.startswith("Bearer ") else ""
+                    payload["users"] = self.collect_presence(bearer)
+                    payload["ttl"] = PRESENCE_TTL
+                self.send_json(200, payload); return
             self.send_json(404, {"error": "Unknown API route."}); return
 
+        # Decode and normalize static paths before checking /data/ so encoded URLs cannot bypass API permissions.
+        decoded_path = urllib.parse.unquote(path).replace("\\", "/")
+        if "\x00" in decoded_path:
+            self.send_error(400)
+            return
+        normalized_path = posixpath.normpath(decoded_path)
+        if not normalized_path.startswith("/"):
+            normalized_path = "/" + normalized_path
         # The data tree is only available through permission-checked APIs.
-        if path == "/data/config.js":
+        if normalized_path == "/data/config.js":
             target = APP_ROOT / "data" / "config.js"
             if not target.is_file(): self.send_error(404); return
             payload = target.read_bytes()
             self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8"); self.send_header("Content-Length", str(len(payload))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(payload)
             return
-        if path == "/data" or path.startswith("/data/"):
+        if normalized_path == "/data" or normalized_path.startswith("/data/"):
             self.send_error(404)
             return
         super().do_GET()
 
+    def end_headers(self):
+        path = urllib.parse.urlparse(self.path).path.lower()
+        if path.endswith((".html", ".js", ".css", "/")):
+            if not any(h.lower().startswith(b"cache-control:") for h in getattr(self, "_headers_buffer", [])):
+                self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def cleanup_locks(self):
         now = time.time()
-        for name, lock in list(EDIT_LOCKS.items()):
-            if lock["expires"] < now:
-                EDIT_LOCKS.pop(name, None)
+        with STATE_LOCK:
+            for name, lock in list(EDIT_LOCKS.items()):
+                if lock["expires"] < now:
+                    EDIT_LOCKS.pop(name, None)
 
     def do_POST(self):
         global REVISION
@@ -379,22 +463,25 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True}); return
         if path == "/api/login":
             name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
-            gm = CONFIG.get("gm", {})
-            if name.casefold() == "gm" and gm and password_matches(password, gm.get("password", {})):
-                account = {"name": "GM", "role": "gm"}
-            else:
-                player = next((v for k, v in CONFIG["players"].items() if k.casefold() == name.casefold()), None)
-                if not player or not password_matches(password, player.get("password", {})):
-                    self.send_json(401, {"error": "Name or password is incorrect."}); return
-                account = {"name": player["name"], "role": "player"}
-            token = secrets.token_urlsafe(32)
-            SESSIONS[token] = {**account, "expires": time.time() + SESSION_TTL}
+            with STATE_LOCK:
+                gm = CONFIG.get("gm", {})
+                if name.casefold() == "gm" and gm and password_matches(password, gm.get("password", {})):
+                    account = {"name": "GM", "role": "gm"}
+                else:
+                    player = next((v for k, v in CONFIG["players"].items() if k.casefold() == name.casefold()), None)
+                    if not player or not password_matches(password, player.get("password", {})):
+                        self.send_json(401, {"error": "Name or password is incorrect."}); return
+                    account = {"name": player["name"], "role": "player"}
+                token = secrets.token_urlsafe(32)
+                SESSIONS[token] = {**account, "expires": time.time() + SESSION_TTL, "presenceAt": time.time()}
             self.send_json(200, {"token": token, "name": account["name"], "role": account["role"]}); return
         user = self.require_user()
         if not user: return
         if path == "/api/logout":
             token = self.headers.get("Authorization", "")[7:]
-            SESSIONS.pop(token, None); self.send_json(200, {"ok": True}); return
+            with STATE_LOCK:
+                SESSIONS.pop(token, None)
+            self.send_json(200, {"ok": True}); return
         if path == "/api/map-pings":
             try:
                 x = float(body.get("x")); y = float(body.get("y"))
@@ -434,9 +521,7 @@ class Handler(SimpleHTTPRequestHandler):
                     except (OSError, ValueError): history = []
                     if not isinstance(history, list): history = []
                     history.insert(0, {"id": secrets.token_urlsafe(9), "timestamp": int(time.time() * 1000), "name": user["name"], "markup": markup})
-                    temp = target.with_name(target.name + ".lan-tmp")
-                    temp.write_text(json.dumps({"version": 1, "history": history}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                    temp.replace(target)
+                    atomic_write_text(target, json.dumps({"version": 1, "history": history}, ensure_ascii=False, indent=2) + "\n")
                     data_path("tools/lan-dice-history.json").unlink(missing_ok=True)
                     write_manifest()
                     REVISION += 1
@@ -488,43 +573,51 @@ class Handler(SimpleHTTPRequestHandler):
             name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
             if not name or name.casefold() == "gm" or len(name) > 50: self.send_json(400, {"error": "Enter a player name (not GM)."}); return
             if len(password) < 6: self.send_json(400, {"error": "Player passwords need at least 6 characters."}); return
-            duplicate = next((existing for existing in CONFIG["players"] if existing.casefold() == name.casefold() and existing != name), None)
-            if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
-            CONFIG["players"][name] = {"name": name, "password": password_record(password)}
-            CONFIG["visibilityOverrides"].setdefault(name, {})
-            save_config(CONFIG)
-            with STATE_LOCK: REVISION += 1
+            with STATE_LOCK:
+                duplicate = next((existing for existing in CONFIG["players"] if existing.casefold() == name.casefold() and existing != name), None)
+                if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
+                CONFIG["players"][name] = {"name": name, "password": password_record(password)}
+                CONFIG["visibilityOverrides"].setdefault(name, {})
+                save_config(CONFIG)
+                REVISION += 1
             self.send_json(200, {"players": public_players()}); return
         if path == "/api/admin/rename-player":
             old_name = str(body.get("name", "")).strip()
             new_name = str(body.get("newName", "")).strip()
-            current_key = next((key for key in CONFIG["players"] if key.casefold() == old_name.casefold()), None)
-            if not current_key: self.send_json(404, {"error": "Player not found."}); return
-            if not new_name or new_name.casefold() == "gm" or len(new_name) > 50:
-                self.send_json(400, {"error": "Enter a player name (not GM) with at most 50 characters."}); return
-            duplicate = next((key for key in CONFIG["players"] if key.casefold() == new_name.casefold() and key != current_key), None)
-            if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
-            if new_name != current_key:
-                account = CONFIG["players"].pop(current_key)
-                account["name"] = new_name
-                CONFIG["players"][new_name] = account
-                if current_key in CONFIG["visibilityOverrides"]:
-                    CONFIG["visibilityOverrides"][new_name] = CONFIG["visibilityOverrides"].pop(current_key)
-                for session in SESSIONS.values():
-                    if session["role"] == "player" and session["name"] == current_key:
-                        session["name"] = new_name
-                for lock in EDIT_LOCKS.values():
-                    if lock["name"] == current_key:
-                        lock["name"] = new_name
-                save_config(CONFIG)
-                with STATE_LOCK: REVISION += 1
+            with STATE_LOCK:
+                current_key = next((key for key in CONFIG["players"] if key.casefold() == old_name.casefold()), None)
+                if not current_key: self.send_json(404, {"error": "Player not found."}); return
+                if not new_name or new_name.casefold() == "gm" or len(new_name) > 50:
+                    self.send_json(400, {"error": "Enter a player name (not GM) with at most 50 characters."}); return
+                duplicate = next((key for key in CONFIG["players"] if key.casefold() == new_name.casefold() and key != current_key), None)
+                if duplicate: self.send_json(409, {"error": "A player with that name already exists, ignoring capitalization."}); return
+                if new_name != current_key:
+                    account = CONFIG["players"].pop(current_key)
+                    account["name"] = new_name
+                    CONFIG["players"][new_name] = account
+                    if current_key in CONFIG["visibilityOverrides"]:
+                        CONFIG["visibilityOverrides"][new_name] = CONFIG["visibilityOverrides"].pop(current_key)
+                    for session in SESSIONS.values():
+                        if session["role"] == "player" and session["name"] == current_key:
+                            session["name"] = new_name
+                    for lock in EDIT_LOCKS.values():
+                        if lock["name"] == current_key:
+                            lock["name"] = new_name
+                    save_config(CONFIG)
+                    REVISION += 1
             self.send_json(200, {"name": new_name, "players": public_players()}); return
         if path == "/api/admin/remove-player":
-            name = str(body.get("name", ""))
-            CONFIG["players"].pop(name, None); CONFIG["visibilityOverrides"].pop(name, None); save_config(CONFIG)
-            for token, session in list(SESSIONS.items()):
-                if session["name"] == name: SESSIONS.pop(token, None)
-            with STATE_LOCK: REVISION += 1
+            requested = str(body.get("name", "")).strip()
+            with STATE_LOCK:
+                current_key = next((key for key in CONFIG["players"] if key.casefold() == requested.casefold()), None)
+                if current_key:
+                    CONFIG["players"].pop(current_key, None)
+                    CONFIG["visibilityOverrides"].pop(current_key, None)
+                    save_config(CONFIG)
+                    for token, session in list(SESSIONS.items()):
+                        if session["name"].casefold() == current_key.casefold():
+                            SESSIONS.pop(token, None)
+                    REVISION += 1
             self.send_json(200, {"players": public_players()}); return
         if path == "/api/admin/visibility":
             defaults = body.get("defaults", {}); document_defaults = body.get("documentDefaults", {}); overrides = body.get("overrides", {})
@@ -557,11 +650,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"error": "Only character and note documents can be locked."}); return
             if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
             if not data_path(name).is_file(): self.send_json(404, {"error": "Character file not found."}); return
-            self.cleanup_locks()
-            lock = EDIT_LOCKS.get(name)
-            if lock and lock["name"] != user["name"]:
-                self.send_json(409, {"error": f"{lock['name']} is editing this character."}); return
-            EDIT_LOCKS[name] = {"name": user["name"], "expires": time.time() + LOCK_TTL}
+            with STATE_LOCK:
+                self.cleanup_locks()
+                lock = EDIT_LOCKS.get(name)
+                if lock and lock["name"] != user["name"]:
+                    self.send_json(409, {"error": f"{lock['name']} is editing this character."}); return
+                EDIT_LOCKS[name] = {"name": user["name"], "expires": time.time() + LOCK_TTL}
             self.send_json(200, {"ok": True, "expiresIn": LOCK_TTL}); return
         if path == "/api/file":
             try: name = clean_path(body.get("path", "")); target = data_path(name)
@@ -586,8 +680,7 @@ class Handler(SimpleHTTPRequestHandler):
                         self.send_json(500, {"error": f"Could not verify document before saving: {error}"}); return
                     if current_text != str(body.get("expectedText", "")):
                         self.send_json(409, {"error": "This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.", "code": "DOCUMENT_CONFLICT"}); return
-                temp = target.with_name(target.name + ".lan-tmp")
-                temp.write_text(text, encoding="utf-8"); temp.replace(target)
+                atomic_write_text(target, text)
                 write_manifest()
                 REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
@@ -595,58 +688,58 @@ class Handler(SimpleHTTPRequestHandler):
             scene = body.get("scene")
             if not isinstance(scene, dict): self.send_json(400, {"error": "Invalid map scene."}); return
             target = data_path("system/maps/lan-active.json")
-            previous = {}
-            previous_target = system_state_path("maps/lan-active.json", "maps/lan-active.json")
-            if previous_target.is_file():
-                try: previous = json.loads(previous_target.read_text(encoding="utf-8"))
-                except ValueError: previous = {}
-            if user["role"] != "gm":
-                old_markers = previous.get("markers", []); new_markers = scene.get("markers", [])
-                def marker_without_position(marker):
-                    return {key: value for key, value in marker.items() if key not in {"x", "y"}}
-                def player_marker_update(old, new):
-                    if old.get("kind") == "token":
-                        return marker_without_position(old) == marker_without_position(new)
-                    return old == new
-                old_fixed = [marker for marker in old_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(old_markers, list) else []
-                new_fixed = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(new_markers, list) else []
-                new_templates = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") == "template"] if isinstance(new_markers, list) else []
-                def valid_template(marker):
-                    if not isinstance(marker.get("id"), str) or len(marker["id"]) > 100: return False
-                    if marker.get("templateType") not in {"blast", "cone"}: return False
-                    inches = marker.get("inches")
-                    if not isinstance(inches, (int, float)) or inches not in {2, 4, 6, 9}: return False
-                    try: x, y, angle = float(marker.get("x", -1)), float(marker.get("y", -1)), float(marker.get("angle", 0))
-                    except (TypeError, ValueError): return False
-                    return math.isfinite(x) and -400 <= x <= 2200 and math.isfinite(y) and -400 <= y <= 1600 and math.isfinite(angle)
-                templates_valid = len(new_templates) <= 200 and all(valid_template(marker) for marker in new_templates)
-                template_ids = [marker.get("id") for marker in new_templates]
-                allowed = (set(scene) == set(previous)
-                    and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "strokes", "zoom"})
-                    and isinstance(scene.get("strokes"), list)
-                    and isinstance(old_markers, list) and isinstance(new_markers, list)
-                    and all(isinstance(marker, dict) for marker in old_markers + new_markers)
-                    and len(old_fixed) == len(new_fixed)
-                    and all(player_marker_update(old, new) for old, new in zip(old_fixed, new_fixed))
-                    and templates_valid and len(template_ids) == len(set(template_ids)))
-                if not allowed:
-                    self.send_json(403, {"error": "Players can draw, move existing tokens, and manage blast templates. Fog and other map changes are GM-only."}); return
-                merged_markers = []
-                for old_marker, new_marker in zip(old_fixed, new_fixed):
-                    merged = dict(old_marker)
-                    if old_marker.get("kind") == "token" and (old_marker.get("x") != new_marker.get("x") or old_marker.get("y") != new_marker.get("y")):
-                        merged["x"] = new_marker.get("x")
-                        merged["y"] = new_marker.get("y")
-                    merged_markers.append(merged)
-                merged_markers.extend(new_templates)
-                scene = {**previous, "markers": merged_markers, "strokes": scene["strokes"]}
-            target.parent.mkdir(parents=True, exist_ok=True)
-            temp = target.with_name(target.name + ".lan-tmp")
-            temp.write_text(json.dumps(scene, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"); temp.replace(target)
-            data_path("maps/lan-active.json").unlink(missing_ok=True)
-            write_manifest()
-            with STATE_LOCK: REVISION += 1
-            self.send_json(200, {"ok": True, "revision": REVISION}); return
+            with STATE_LOCK:
+                previous = {}
+                previous_target = system_state_path("maps/lan-active.json", "maps/lan-active.json")
+                if previous_target.is_file():
+                    try: previous = json.loads(previous_target.read_text(encoding="utf-8"))
+                    except ValueError: previous = {}
+                if user["role"] != "gm":
+                    old_markers = previous.get("markers", []); new_markers = scene.get("markers", [])
+                    def marker_without_position(marker):
+                        return {key: value for key, value in marker.items() if key not in {"x", "y"}}
+                    def player_marker_update(old, new):
+                        if old.get("kind") == "token":
+                            return marker_without_position(old) == marker_without_position(new)
+                        return old == new
+                    old_fixed = [marker for marker in old_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(old_markers, list) else []
+                    new_fixed = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") != "template"] if isinstance(new_markers, list) else []
+                    new_templates = [marker for marker in new_markers if isinstance(marker, dict) and marker.get("kind") == "template"] if isinstance(new_markers, list) else []
+                    def valid_template(marker):
+                        if not isinstance(marker.get("id"), str) or len(marker["id"]) > 100: return False
+                        if marker.get("templateType") not in {"blast", "cone"}: return False
+                        inches = marker.get("inches")
+                        if not isinstance(inches, (int, float)) or inches not in {2, 4, 6, 9}: return False
+                        try: x, y, angle = float(marker.get("x", -1)), float(marker.get("y", -1)), float(marker.get("angle", 0))
+                        except (TypeError, ValueError): return False
+                        return math.isfinite(x) and -400 <= x <= 2200 and math.isfinite(y) and -400 <= y <= 1600 and math.isfinite(angle)
+                    templates_valid = len(new_templates) <= 200 and all(valid_template(marker) for marker in new_templates)
+                    template_ids = [marker.get("id") for marker in new_templates]
+                    allowed = (set(scene) == set(previous)
+                        and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "strokes", "zoom"})
+                        and isinstance(scene.get("strokes"), list)
+                        and isinstance(old_markers, list) and isinstance(new_markers, list)
+                        and all(isinstance(marker, dict) for marker in old_markers + new_markers)
+                        and len(old_fixed) == len(new_fixed)
+                        and all(player_marker_update(old, new) for old, new in zip(old_fixed, new_fixed))
+                        and templates_valid and len(template_ids) == len(set(template_ids)))
+                    if not allowed:
+                        self.send_json(403, {"error": "Players can draw, move existing tokens, and manage blast templates. Fog and other map changes are GM-only."}); return
+                    merged_markers = []
+                    for old_marker, new_marker in zip(old_fixed, new_fixed):
+                        merged = dict(old_marker)
+                        if old_marker.get("kind") == "token" and (old_marker.get("x") != new_marker.get("x") or old_marker.get("y") != new_marker.get("y")):
+                            merged["x"] = new_marker.get("x")
+                            merged["y"] = new_marker.get("y")
+                        merged_markers.append(merged)
+                    merged_markers.extend(new_templates)
+                    scene = {**previous, "markers": merged_markers, "strokes": scene["strokes"]}
+                atomic_write_text(target, json.dumps(scene, ensure_ascii=False, indent=2) + "\n")
+                data_path("maps/lan-active.json").unlink(missing_ok=True)
+                write_manifest()
+                REVISION += 1
+                rev = REVISION
+            self.send_json(200, {"ok": True, "revision": rev}); return
         if path == "/api/tools":
             target = data_path("system/tools/lan-active.json")
             if user["role"] != "gm":
@@ -655,15 +748,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(state, dict): self.send_json(400, {"error": "Invalid tools state."}); return
             try:
                 serialized = json.dumps(state, ensure_ascii=False, indent=2) + "\n"
-                target.parent.mkdir(parents=True, exist_ok=True)
-                temp = target.with_name(target.name + ".lan-tmp")
-                temp.write_text(serialized, encoding="utf-8"); temp.replace(target)
-                data_path("tools/lan-active.json").unlink(missing_ok=True)
-                write_manifest()
+                with STATE_LOCK:
+                    atomic_write_text(target, serialized)
+                    data_path("tools/lan-active.json").unlink(missing_ok=True)
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save shared table tools: {error}"}); return
-            with STATE_LOCK: REVISION += 1
-            self.send_json(200, {"ok": True, "revision": REVISION}); return
+            self.send_json(200, {"ok": True, "revision": rev}); return
         self.send_json(404, {"error": "Unknown API route."})
 
     def do_DELETE(self):
@@ -678,9 +771,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with STATE_LOCK:
-                    temp = target.with_name(target.name + ".lan-tmp")
-                    temp.write_text('{"version": 1, "history": []}\n', encoding="utf-8")
-                    temp.replace(target)
+                    atomic_write_text(target, '{"version": 1, "history": []}\n')
                     write_manifest()
                     REVISION += 1
             except OSError as error:
@@ -707,8 +798,10 @@ class Handler(SimpleHTTPRequestHandler):
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: name = clean_path(query.get("path", [""])[0])
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
-            lock = EDIT_LOCKS.get(name)
-            if lock and (user["role"] == "gm" or lock["name"] == user["name"]): EDIT_LOCKS.pop(name, None)
+            with STATE_LOCK:
+                lock = EDIT_LOCKS.get(name)
+                if lock and (user["role"] == "gm" or lock["name"] == user["name"]):
+                    EDIT_LOCKS.pop(name, None)
             self.send_json(200, {"ok": True}); return
         if path == "/api/file":
             if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return

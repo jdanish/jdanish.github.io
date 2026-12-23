@@ -353,12 +353,19 @@
   }
   function drawToken(marker) {
     const size = marker.size || scene.grid.spacing, x = marker.x, y = marker.y;
-    ctx.save(); ctx.fillStyle = marker.color || '#497fb9'; ctx.strokeStyle = selectedId === marker.id ? '#fff' : '#e7e9ed'; ctx.lineWidth = selectedId === marker.id ? 4 : 2;
-    const outerRadius = Math.max(2, size / 2 - ctx.lineWidth / 2);
-    ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.fill(); ctx.save(); ctx.beginPath(); ctx.arc(x, y, outerRadius - 1, 0, Math.PI * 2); ctx.clip();
+    const tokenColor = marker.color || '#497fb9';
+    const isSelected = selectedId === marker.id;
     const image = marker.image ? imgFor(marker.image) : null;
-    if (image?.complete && image.naturalWidth) {
-      const portraitSize = outerRadius * 2;
+    const hasPortrait = Boolean(image?.complete && image.naturalWidth);
+    const outerWidth = isSelected ? 4 : hasPortrait ? 3.5 : 2;
+    const outerRadius = Math.max(2, size / 2 - outerWidth / 2);
+    const clipRadius = Math.max(1, outerRadius - (isSelected && hasPortrait ? 4 : 1));
+    ctx.save();
+    ctx.fillStyle = tokenColor;
+    ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, clipRadius, 0, Math.PI * 2); ctx.clip();
+    if (hasPortrait) {
+      const portraitSize = clipRadius * 2;
       const ratio = Math.max(portraitSize / image.naturalWidth, portraitSize / image.naturalHeight);
       const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
       ctx.drawImage(image, x - width / 2, y - height / 2, width, height);
@@ -367,7 +374,19 @@
       ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.min(42, Math.max(12, size * .46))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label.trim().split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), x, y + 1);
     }
-    ctx.restore(); ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.restore();
+    // Draw the token color ring so color changes remain visible on portrait tokens.
+    if (isSelected) {
+      if (hasPortrait) {
+        ctx.strokeStyle = tokenColor; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, outerRadius - 3), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = outerWidth;
+    } else {
+      ctx.strokeStyle = tokenColor; ctx.lineWidth = outerWidth;
+    }
+    ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
     drawLabel(marker, x, y + size / 2 + 7);
   }
   function drawLabel(marker, x, y) {
@@ -955,14 +974,25 @@
   function updateSelectedColorControl() {
     const marker = scene.markers.find((item) => item.id === selectedId);
     const input = $('selectedMarkerColor');
-    const editable = marker && (marker.kind === 'shape' || marker.kind === 'object' || marker.kind === 'pin');
+    const label = input.closest('label');
+    const editable = marker && ['token', 'shape', 'object', 'pin'].includes(marker.kind);
     input.disabled = !editable;
-    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff';
+    if (label) label.title = editable
+      ? `Change the selected ${marker.kind} color`
+      : 'Select a token, shape, object, or pin on the map first';
+    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'token' ? '#497fb9' : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff';
   }
-  $('selectedMarkerColor').addEventListener('input', (event) => {
+  function applySelectedMarkerColor(event) {
     const marker = scene.markers.find((item) => item.id === selectedId);
-    if (!marker || !['shape', 'object', 'pin'].includes(marker.kind)) return;
+    if (!marker || !['token', 'shape', 'object', 'pin'].includes(marker.kind)) return;
     marker.color = event.target.value; render(); saveSoon();
+  }
+  $('selectedMarkerColor').addEventListener('input', applySelectedMarkerColor);
+  $('selectedMarkerColor').addEventListener('change', applySelectedMarkerColor);
+  $('selectedMarkerColor').closest('label')?.addEventListener('click', () => {
+    if ($('selectedMarkerColor').disabled) {
+      status('Select a token, shape, object, or pin on the map first (in Select mode), then change Selected color.');
+    }
   });
   function removeSelectedMarker() {
     scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveImmediately();
