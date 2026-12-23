@@ -118,3 +118,17 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 
 .map-shapes-group{display:flex;flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:4px;min-width:max-content}
 .map-shapes-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* Persistent quick bar keeps active tool mode and Undo/Redo visible on every sub-tab. */
+.map-toolbar-heading{flex-wrap:wrap}
+.map-quick-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto}
+.map-quick-bar .tool-button{min-height:32px;padding:5px 9px;font-size:12px}
+.map-quick-divider{height:20px;margin:0 2px;border-left:1px solid var(--line)}
+.tool-button.danger-action{color:#f3aaa5;border-color:rgba(217,107,107,.35)}
+.tool-button.danger-action:hover:not(:disabled){border-color:#d96b6b;background:rgba(217,107,107,.14);color:#ffd2ce}
+html[data-theme=light] .tool-button.danger-action{color:#b91c1c;border-color:#fecaca}
+html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-color:#dc2626;background:#fef2f2;color:#991b1b}
+@media(max-width:760px){
+  .map-quick-bar{width:100%;margin-left:0;gap:4px}
+  .map-quick-bar .tool-button{min-height:34px;padding:5px 8px;font-size:11px}
+}

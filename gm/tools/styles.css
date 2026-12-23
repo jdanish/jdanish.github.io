@@ -624,3 +624,10 @@ html[data-theme="light"] .chat-message-link{color:#1765a8}
   .chat-only .chat-messages{flex:1 1 auto;min-height:120px;max-height:none}
   .chat-only .chat-compose{flex:0 0 auto;margin-top:10px}
 }
+/* Distinguish destructive reset/new-task buttons from refresh (↻) icons. */
+.tool-reset-action{flex:0 0 auto!important;width:auto!important;height:auto!important;min-height:36px;padding:7px 11px!important;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);font:600 11px var(--sans)!important;line-height:1.1;white-space:nowrap;cursor:pointer}
+.tool-tab-refresh-button.tool-reset-action{min-height:40px}
+.tool-reset-action:hover{border-color:#d96b6b!important;background:rgba(217,107,107,.12)!important;color:#ffaaa6!important}
+html[data-theme="light"] .tool-reset-action{background:#fff;border-color:#cbd5e1;color:#475569}
+html[data-theme="light"] .tool-reset-action:hover{border-color:#dc2626!important;background:#fef2f2!important;color:#b91c1c!important}
+@media(max-width:760px){.tool-tab-refresh-button.tool-reset-action{min-height:38px;padding:6px 10px!important}}

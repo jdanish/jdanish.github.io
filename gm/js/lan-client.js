@@ -71,7 +71,7 @@
   function addStyles() {
     if (document.getElementById('gm-lan-style')) return;
     const style = document.createElement('style'); style.id = 'gm-lan-style';
-    style.textContent = `.gm-lan-dialog{padding:0;border:0;background:transparent;color:var(--text,#f4f5f7);max-width:none;max-height:none;font:15px system-ui}.gm-lan-dialog::backdrop{background:#090d14cc;backdrop-filter:blur(2px)}.gm-lan-card{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid var(--line,#404650);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:var(--muted,#aab3c5);line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:var(--text,#e9edf5)}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--bg,#0f1115);color:var(--text,#e9edf5)}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid var(--accent-strong,rgba(124,196,255,.45));border-radius:8px;background:var(--accent,rgba(124,196,255,.18));color:var(--text,#e9edf5);cursor:pointer}.gm-lan-card button:hover,.gm-lan-admin button:hover{filter:brightness(1.1)}.gm-lan-card-actions{display:flex;gap:8px;justify-content:flex-end}.gm-lan-card-actions .gm-lan-cancel{border-color:var(--line,#323949);background:var(--panel-2,#202635)}.gm-lan-error{min-height:20px;color:#ffaaa6;margin-top:8px;font-size:13px}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gm-lan-top button{padding:6px 10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--panel,#171b22dd);color:var(--text,#e9edf5);font:12px system-ui;cursor:pointer;white-space:nowrap}.gm-lan-top button:hover{border-color:var(--accent-strong,rgba(124,196,255,.45));background:var(--panel-2,#202635)}.gm-lan-status{max-width:min(55vw,360px);padding:6px 9px;border:1px solid #427550;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gm-lan-status.is-offline{border-color:#a84747;background:#351b1bdc;color:#ffd8d5}.gm-lan-status.is-saving{border-color:#8b7736;color:#fff0b0}.gm-lan-status.is-save-error{border-color:#b74747;color:#ffd0cc}.gm-lan-presence{padding:6px 9px;border:1px solid #55715e;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap}@media(max-width:760px){.gm-lan-top{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));justify-content:flex-end;flex-wrap:nowrap;gap:4px}.gm-lan-top button,.gm-lan-status,.gm-lan-presence{padding:4px 7px;font-size:11px}.gm-lan-status{flex:0 1 auto;min-width:0;max-width:48vw}}:root[data-theme="light"] .gm-lan-status,:root[data-theme="light"] .gm-lan-presence{border-color:#86efac;background:#f0fdf4;color:#166534}:root[data-theme="light"] .gm-lan-status.is-offline,:root[data-theme="light"] .gm-lan-status.is-save-error{border-color:#fca5a5;background:#fef2f2;color:#991b1b}:root[data-theme="light"] .gm-lan-status.is-saving{border-color:#fcd34d;background:#fffbeb;color:#92400e}.gm-lan-presence-list{display:flex;flex-wrap:wrap;gap:8px}.gm-lan-presence-user{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #506552;border-radius:999px;background:#17251b}.gm-lan-presence-dot{width:8px;height:8px;border-radius:50%;background:#75d68b;box-shadow:0 0 8px #75d68b88}.gm-lan-admin{padding:0;border:0;background:transparent;font:14px system-ui;color:var(--text,#e9edf5);max-width:none;max-height:none}.gm-lan-admin::backdrop{background:#0009}.gm-lan-admin-card{box-sizing:border-box;width:min(720px,calc(100vw - 28px));height:min(640px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(300px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;resize:both;padding:20px;border:1px solid var(--line,#323949);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-admin h2{margin-top:0}.gm-lan-grid{display:grid;overflow:auto;max-width:100%;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:7px;align-items:center}.gm-lan-grid>div{padding:6px;border-bottom:1px solid #ffffff18}.gm-lan-grid label{text-align:center}.gm-lan-grid input{width:auto}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-close{float:right;margin-top:0}`;
+    style.textContent = `.gm-lan-dialog{padding:0;border:0;background:transparent;color:var(--text,#f4f5f7);max-width:none;max-height:none;font:15px system-ui}.gm-lan-dialog::backdrop{background:#090d14cc;backdrop-filter:blur(2px)}.gm-lan-card{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:24px;border:1px solid var(--line,#404650);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-card h1{margin:0 0 8px;font-size:23px}.gm-lan-card p{color:var(--muted,#aab3c5);line-height:1.5}.gm-lan-card label{display:block;margin:14px 0 5px;font-size:13px;color:var(--text,#e9edf5)}.gm-lan-card input,.gm-lan-admin input,.gm-lan-admin select{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--bg,#0f1115);color:var(--text,#e9edf5)}.gm-lan-card button,.gm-lan-admin button{margin-top:14px;padding:9px 14px;border:1px solid var(--accent-strong,rgba(124,196,255,.45));border-radius:8px;background:var(--accent,rgba(124,196,255,.18));color:var(--text,#e9edf5);cursor:pointer}.gm-lan-card button:hover,.gm-lan-admin button:hover{filter:brightness(1.1)}.gm-lan-card-actions{display:flex;gap:8px;justify-content:flex-end}.gm-lan-card-actions .gm-lan-cancel{border-color:var(--line,#323949);background:var(--panel-2,#202635)}.gm-lan-error{min-height:20px;color:#ffaaa6;margin-top:8px;font-size:13px}.gm-lan-top{position:fixed;z-index:6000;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gm-lan-top button{padding:6px 10px;border:1px solid var(--line,#323949);border-radius:8px;background:var(--panel,#171b22dd);color:var(--text,#e9edf5);font:12px system-ui;cursor:pointer;white-space:nowrap}.gm-lan-top button:hover{border-color:var(--accent-strong,rgba(124,196,255,.45));background:var(--panel-2,#202635)}.gm-lan-status{max-width:min(55vw,360px);padding:6px 9px;border:1px solid #427550;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gm-lan-status.is-offline{border-color:#a84747;background:#351b1bdc;color:#ffd8d5}.gm-lan-status.is-saving{border-color:#8b7736;color:#fff0b0}.gm-lan-status.is-save-error{border-color:#b74747;color:#ffd0cc}.gm-lan-presence{padding:6px 9px;border:1px solid #55715e;border-radius:8px;background:#15271dcc;color:#d6f4df;font:12px system-ui;white-space:nowrap}@media(max-width:760px){.gm-lan-top{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));justify-content:flex-end;flex-wrap:nowrap;gap:4px}.gm-lan-top button,.gm-lan-status,.gm-lan-presence{padding:4px 7px;font-size:11px}.gm-lan-status{flex:0 1 auto;min-width:0;max-width:48vw}}:root[data-theme="light"] .gm-lan-status,:root[data-theme="light"] .gm-lan-presence{border-color:#86efac;background:#f0fdf4;color:#166534}:root[data-theme="light"] .gm-lan-status.is-offline,:root[data-theme="light"] .gm-lan-status.is-save-error{border-color:#fca5a5;background:#fef2f2;color:#991b1b}:root[data-theme="light"] .gm-lan-status.is-saving{border-color:#fcd34d;background:#fffbeb;color:#92400e}.gm-lan-presence-list{display:flex;flex-wrap:wrap;gap:8px}.gm-lan-presence-user{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid #506552;border-radius:999px;background:#17251b}.gm-lan-presence-dot{width:8px;height:8px;border-radius:50%;background:#75d68b;box-shadow:0 0 8px #75d68b88}.gm-lan-admin{padding:0;border:0;background:transparent;font:14px system-ui;color:var(--text,#e9edf5);max-width:none;max-height:none}.gm-lan-admin::backdrop{background:#0009}.gm-lan-admin-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(820px,calc(100vw - 28px));height:min(680px,calc(100vh - 28px));min-width:min(500px,calc(100vw - 28px));min-height:min(320px,calc(100vh - 28px));max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:hidden;resize:both;border:1px solid var(--line,#323949);border-radius:14px;background:var(--panel,#171b22);box-shadow:0 22px 80px #0009}.gm-lan-admin-body{flex:1 1 auto;min-height:0;overflow:auto;padding:20px 20px 12px}.gm-lan-admin-footer{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:1px solid var(--line,#323949);background:var(--panel,#171b22)}.gm-lan-admin-footer button{margin-top:0;white-space:nowrap}.gm-lan-admin-footer [data-status]{font-size:13px;color:var(--muted,#aab3c5)}.gm-lan-admin-footer [data-status].is-dirty{color:#f0ce77;font-weight:600}.gm-lan-admin h2{margin-top:0}.gm-lan-grid-wrap{overflow:auto;max-width:100%;max-height:42vh;margin-top:10px;border:1px solid var(--line,#323949);border-radius:8px}.gm-lan-grid{display:grid;min-width:max-content;grid-template-columns:1fr repeat(3,minmax(92px,1fr));gap:0;align-items:stretch}.gm-lan-grid>div{padding:7px 9px;border-bottom:1px solid #ffffff18;background:var(--panel,#171b22)}.gm-lan-grid>div.gm-lan-grid-head{position:sticky;top:0;z-index:2;background:var(--panel-2,#202635);border-bottom:1px solid var(--line,#323949)}.gm-lan-grid>div.gm-lan-grid-doc{position:sticky;left:0;z-index:1;border-right:1px solid #ffffff18}.gm-lan-grid>div.gm-lan-grid-head.gm-lan-grid-doc{z-index:3}.gm-lan-grid>div.is-filtered-out{display:none}.gm-lan-grid label{display:inline-flex;align-items:center;gap:5px;text-align:center}.gm-lan-grid input{width:auto}.gm-lan-grid select{margin-top:4px;padding:4px 6px;font-size:12px}.gm-lan-admin .gm-lan-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.gm-lan-admin .gm-lan-filter-row{display:flex;align-items:center;gap:8px;margin-top:10px}.gm-lan-admin .gm-lan-filter-row input{flex:1 1 auto;min-width:0}.gm-lan-admin .gm-lan-filter-row button{margin-top:0;white-space:nowrap}.gm-lan-admin .gm-lan-close{float:right;margin-top:0}.gm-lan-admin [data-remove-index]:hover,.gm-lan-admin [data-remove]:hover{border-color:#d96b6b;background:rgba(217,107,107,.16);color:#ffd2ce}`;
     document.head.appendChild(style);
   }
   function showForm({ title, intro, fields, submitLabel, cancelable = false, onSubmit }) {
@@ -223,7 +223,7 @@
     overlay.className = 'gm-lan-admin';
     const card = document.createElement('div');
     card.className = 'gm-lan-admin-card';
-    card.innerHTML = '<button class="gm-lan-close" type="button">Close</button><h2>LAN session</h2><p data-data-folder></p><h3>Online now</h3><div data-presence-list class="gm-lan-presence-list"></div><h3>Add player</h3><div class="gm-lan-row"><input data-name placeholder="Player name"><input data-password type="password" placeholder="Player password"><button data-add type="button">Add</button></div><h3>Document visibility</h3><p>Set category defaults for everyone, then choose per-document defaults or player overrides below. “Use default” follows the document default.</p><div data-bulk></div><button data-apply-defaults type="button">Apply category defaults to every document and player</button><div class="gm-lan-grid" data-grid></div><div data-status role="status"></div><button data-save type="button">Save visibility</button>';
+    card.innerHTML = '<div class="gm-lan-admin-body"><button class="gm-lan-close" type="button">Close</button><h2>LAN session</h2><p data-data-folder></p><h3>Online now</h3><div data-presence-list class="gm-lan-presence-list"></div><h3>Add player</h3><div class="gm-lan-row"><input data-name placeholder="Player name"><input data-password type="password" placeholder="Player password"><button data-add type="button">Add</button></div><h3>Document visibility</h3><p>Set category defaults for everyone, then choose per-document defaults or player overrides below. “Use default” follows the document default.</p><div data-bulk></div><div class="gm-lan-filter-row"><input data-doc-filter type="search" placeholder="Filter documents by name or folder…" aria-label="Filter documents"><button data-apply-defaults type="button">Apply category defaults to all</button></div><div class="gm-lan-grid-wrap"><div class="gm-lan-grid" data-grid></div></div></div><div class="gm-lan-admin-footer"><div data-status role="status"></div><button data-save type="button">Save visibility</button></div>';
     card.querySelector('[data-data-folder]').textContent = `Edits save directly to: ${data.dataFolder}`;
     overlay.appendChild(card);
     document.body.appendChild(overlay);
@@ -241,37 +241,63 @@
     bulk.innerHTML = categories.map((category) => `<label style="display:inline-flex;align-items:center;gap:6px;margin:8px 12px 8px 0"><input type="checkbox" data-default="${category}" ${defaults[category] ? 'checked' : ''}> All ${labels[category]}</label>`).join('');
     const players = data.players;
     grid.style.gridTemplateColumns = `minmax(220px,2fr) minmax(150px,1fr) repeat(${Math.max(1, players.length)}, minmax(185px,1fr))`;
-    const cell = (html) => { const element = document.createElement('div'); element.innerHTML = html; grid.appendChild(element); return element; };
-    cell('<strong>Document</strong>'); cell('<strong>Default visibility</strong>');
+    const statusEl = card.querySelector('[data-status]');
+    const markDirty = () => { statusEl.textContent = 'Unsaved visibility changes — click Save visibility.'; statusEl.classList.add('is-dirty'); };
+    const clearDirty = (msg = '') => { statusEl.textContent = msg; statusEl.classList.remove('is-dirty'); };
+    const cell = (html, className = '') => { const element = document.createElement('div'); if (className) element.className = className; element.innerHTML = html; grid.appendChild(element); return element; };
+    cell('<strong>Document</strong>', 'gm-lan-grid-head gm-lan-grid-doc'); cell('<strong>Default visibility</strong>', 'gm-lan-grid-head');
     const playerHeaderHtml = (player, pi) => `<strong>${escapeHtml(player.name)}</strong><br><button type="button" data-pass-index="${pi}">Set password</button> <button type="button" data-rename-index="${pi}">Rename</button> <button type="button" data-remove-index="${pi}">Remove</button>`;
-    players.forEach((player, pi) => { const header = cell(playerHeaderHtml(player, pi)); header.dataset.playerHeader = String(pi); });
+    players.forEach((player, pi) => { const header = cell(playerHeaderHtml(player, pi), 'gm-lan-grid-head'); header.dataset.playerHeader = String(pi); });
     (data.documents || []).forEach((doc, di) => {
       const safePath = escapeHtml(doc.path);
-      cell(`<strong>${safePath.split('/').pop()}</strong><br><small>${safePath}</small>`);
+      const docCell = cell(`<strong>${safePath.split('/').pop()}</strong><br><small>${safePath}</small>`, 'gm-lan-grid-doc');
+      docCell.dataset.docRow = String(di);
+      docCell.dataset.docPath = doc.path.toLowerCase();
       const hasDocDefault = Object.prototype.hasOwnProperty.call(docDefaults, doc.path);
       const defaultCell = cell('');
+      defaultCell.dataset.docRow = String(di);
       defaultCell.innerHTML = `<label><input type="checkbox" data-doc-default-value="${di}" ${documentDefault(doc.path) ? 'checked' : ''}> Visible</label><select data-doc-default-mode="${di}"><option value="category" ${hasDocDefault ? '' : 'selected'}>category default</option><option value="custom" ${hasDocDefault ? 'selected' : ''}>custom default</option></select>`;
       players.forEach((player, pi) => {
         const playerOverrides = overrides[player.name] || {};
         const hasOverride = Object.prototype.hasOwnProperty.call(playerOverrides, doc.path);
         const value = hasOverride ? playerOverrides[doc.path] : documentDefault(doc.path);
         const playerCell = cell('');
+        playerCell.dataset.docRow = String(di);
         playerCell.innerHTML = `<label><input type="checkbox" data-player-value="${di}:${pi}" ${value ? 'checked' : ''}> Visible</label><select data-player-mode="${di}:${pi}"><option value="default" ${hasOverride ? '' : 'selected'}>use default</option><option value="override" ${hasOverride ? 'selected' : ''}>override</option></select>`;
       });
     });
-    grid.querySelectorAll('[data-doc-default-value]').forEach((input) => input.addEventListener('change', () => { grid.querySelector(`[data-doc-default-mode="${input.dataset.docDefaultValue}"]`).value = 'custom'; }));
-    grid.querySelectorAll('[data-player-value]').forEach((input) => input.addEventListener('change', () => { grid.querySelector(`[data-player-mode="${input.dataset.playerValue}"]`).value = 'override'; }));
+    const filterInput = card.querySelector('[data-doc-filter]');
+    const applyDocFilter = () => {
+      const term = filterInput.value.trim().toLowerCase();
+      (data.documents || []).forEach((doc, di) => {
+        const hide = Boolean(term) && !doc.path.toLowerCase().includes(term);
+        grid.querySelectorAll(`[data-doc-row="${di}"]`).forEach((el) => el.classList.toggle('is-filtered-out', hide));
+      });
+    };
+    filterInput.addEventListener('input', applyDocFilter);
+    bulk.querySelectorAll('[data-default]').forEach((input) => input.addEventListener('change', markDirty));
+    grid.querySelectorAll('[data-doc-default-value]').forEach((input) => input.addEventListener('change', () => { grid.querySelector(`[data-doc-default-mode="${input.dataset.docDefaultValue}"]`).value = 'custom'; markDirty(); }));
+    grid.querySelectorAll('[data-player-value]').forEach((input) => input.addEventListener('change', () => { grid.querySelector(`[data-player-mode="${input.dataset.playerValue}"]`).value = 'override'; markDirty(); }));
     grid.querySelectorAll('[data-doc-default-mode]').forEach((select) => select.addEventListener('change', () => {
-      if (select.value !== 'category') return;
-      const doc = data.documents[Number(select.dataset.docDefaultMode)];
-      grid.querySelector(`[data-doc-default-value="${select.dataset.docDefaultMode}"]`).checked = bulk.querySelector(`[data-default="${doc.category}"]`).checked;
+      if (select.value === 'category') {
+        const doc = data.documents[Number(select.dataset.docDefaultMode)];
+        grid.querySelector(`[data-doc-default-value="${select.dataset.docDefaultMode}"]`).checked = bulk.querySelector(`[data-default="${doc.category}"]`).checked;
+      }
+      markDirty();
     }));
     grid.querySelectorAll('[data-player-mode]').forEach((select) => select.addEventListener('change', () => {
-      if (select.value !== 'default') return;
-      const [di] = select.dataset.playerMode.split(':'); const doc = data.documents[Number(di)];
-      grid.querySelector(`[data-player-value="${select.dataset.playerMode}"]`).checked = grid.querySelector(`[data-doc-default-value="${di}"]`).checked;
+      if (select.value === 'default') {
+        const [di] = select.dataset.playerMode.split(':');
+        grid.querySelector(`[data-player-value="${select.dataset.playerMode}"]`).checked = grid.querySelector(`[data-doc-default-value="${di}"]`).checked;
+      }
+      markDirty();
     }));
-    card.querySelectorAll('[data-remove-index]').forEach((button) => button.onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: players[Number(button.dataset.removeIndex)].name }) }); closeAdmin(); adminPanel(); });
+    const removePlayerWithConfirm = async (playerName) => {
+      if (!window.confirm(`Remove player "${playerName}"? This will delete their login, clear their visibility overrides, and sign them out.`)) return;
+      await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: playerName }) });
+      closeAdmin(); adminPanel();
+    };
+    card.querySelectorAll('[data-remove-index]').forEach((button) => button.onclick = () => removePlayerWithConfirm(players[Number(button.dataset.removeIndex)].name));
     const bindPasswordButton = (button, player) => { button.onclick = async () => {
       try {
         const submitted = await showForm({ title: `Set password for ${player.name}`, intro: 'Enter a new password (at least 6 characters).', fields: [{ key: 'password', label: 'New password', type: 'password' }], submitLabel: 'Update password', cancelable: true, onSubmit: (value) => api('/api/admin/player', { method: 'POST', body: JSON.stringify({ name: player.name, password: value.password }) }) });
@@ -295,7 +321,7 @@
             header.innerHTML = playerHeaderHtml(player, playerIndex);
             bindPasswordButton(header.querySelector('[data-pass-index]'), player);
             bindRenameButton(header.querySelector('[data-rename-index]'), player, playerIndex);
-            header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); closeAdmin(); adminPanel(); };
+            header.querySelector('[data-remove-index]').onclick = () => removePlayerWithConfirm(player.name);
           }
           card.querySelector('[data-status]').textContent = `${previousName} is now named ${renamed}.`;
         }
@@ -310,6 +336,7 @@
         grid.querySelector(`[data-doc-default-value="${di}"]`).checked = visible;
         players.forEach((_, pi) => { grid.querySelector(`[data-player-mode="${di}:${pi}"]`).value = 'default'; grid.querySelector(`[data-player-value="${di}:${pi}"]`).checked = visible; });
       }
+      markDirty();
     };
     card.querySelector('[data-add]').onclick = async () => {
       const name = card.querySelector('[data-name]').value.trim(); const password = card.querySelector('[data-password]').value;
@@ -327,6 +354,7 @@
           grid.style.gridTemplateColumns = `minmax(220px,2fr) minmax(150px,1fr) repeat(${players.length + 1}, minmax(185px,1fr))`;
           appendExistingRow(0);
           const header = document.createElement('div');
+          header.className = 'gm-lan-grid-head';
           header.dataset.playerHeader = String(players.length);
           header.innerHTML = playerHeaderHtml(player, players.length);
           grid.appendChild(header);
@@ -334,15 +362,17 @@
             appendExistingRow((di + 1) * oldColumns);
             const pi = players.length;
             const playerCell = document.createElement('div');
+            playerCell.dataset.docRow = String(di);
             playerCell.innerHTML = `<label><input type="checkbox" data-player-value="${di}:${pi}" ${documentDefault(doc.path) ? 'checked' : ''}> Visible</label><select data-player-mode="${di}:${pi}"><option value="default" selected>use default</option><option value="override">override</option></select>`;
             grid.appendChild(playerCell);
-            playerCell.querySelector('[data-player-value]').addEventListener('change', (event) => { grid.querySelector(`[data-player-mode="${event.target.dataset.playerValue}"]`).value = 'override'; });
-            playerCell.querySelector('[data-player-mode]').addEventListener('change', (event) => { if (event.target.value === 'default') event.target.parentElement.querySelector('[data-player-value]').checked = documentDefault(doc.path); });
+            playerCell.querySelector('[data-player-value]').addEventListener('change', (event) => { grid.querySelector(`[data-player-mode="${event.target.dataset.playerValue}"]`).value = 'override'; markDirty(); });
+            playerCell.querySelector('[data-player-mode]').addEventListener('change', (event) => { if (event.target.value === 'default') event.target.parentElement.querySelector('[data-player-value]').checked = documentDefault(doc.path); markDirty(); });
           });
+          applyDocFilter();
           players.push(player);
           bindPasswordButton(header.querySelector('[data-pass-index]'), player);
           bindRenameButton(header.querySelector('[data-rename-index]'), player, players.length - 1);
-          header.querySelector('[data-remove-index]').onclick = async () => { await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: player.name }) }); closeAdmin(); adminPanel(); };
+          header.querySelector('[data-remove-index]').onclick = () => removePlayerWithConfirm(player.name);
         }
         card.querySelector('[data-status]').textContent = existingIndex < 0 ? `Added ${name}; the visibility grid is updated.` : `Password updated for ${players[existingIndex].name}.`;
         card.querySelector('[data-name]').value = ''; card.querySelector('[data-password]').value = '';
@@ -360,7 +390,7 @@
           }
         });
       }
-      try { await api('/api/admin/visibility', { method: 'POST', body: JSON.stringify({ defaults: nextDefaults, documentDefaults: nextDocDefaults, overrides: nextOverrides }) }); card.querySelector('[data-status]').textContent = 'Visibility saved.'; } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
+      try { await api('/api/admin/visibility', { method: 'POST', body: JSON.stringify({ defaults: nextDefaults, documentDefaults: nextDocDefaults, overrides: nextOverrides }) }); clearDirty('Visibility saved.'); } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
     };
   }
   function addControls(me) {

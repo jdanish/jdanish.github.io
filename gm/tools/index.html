@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=mobile-chat-lan-bar-20261223">
+  <link rel="stylesheet" href="styles.css?v=reset-clarity-20261223">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -77,14 +77,14 @@
     <button type="button" class="tool-tab" id="chaseTab" role="tab" aria-selected="false" aria-controls="chasePanel" data-tool-panel="chase">Chase</button>
     <button type="button" class="tool-tab" id="dramaticTab" role="tab" aria-selected="false" aria-controls="dramaticPanel" data-tool-panel="dramatic">Dramatic Task</button>
     <button type="button" class="tool-tab" id="externalLinksTab" role="tab" aria-selected="false" aria-controls="externalLinksPanel" data-tool-panel="external-links">External Links</button>
-    <button type="button" class="tool-tab-refresh-button" id="resetToolsTabButton" title="Reset table tools" aria-label="Reset table tools">↻</button>
+    <button type="button" class="tool-tab-refresh-button tool-reset-action" id="resetToolsTabButton" title="Reset table tools" aria-label="Reset table tools">Reset</button>
   </nav>
 
   <main class="layout">
     <section class="panel initiative-panel" id="initiativePanel" role="tabpanel" aria-labelledby="initiativeTab initiativeTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">THE ACTION DECK</div><h1 id="initiativeTitle">Initiative</h1></div>
-        <div class="panel-heading-actions"><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button" id="resetAll" title="Clear saved table data" aria-label="Clear saved table data">↻</button></div>
+        <div class="panel-heading-actions"><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button tool-reset-action" id="resetAll" title="Clear saved table data" aria-label="Clear saved table data">Reset</button></div>
       </div>
       <div class="deck-strip">
         <div class="deck-stack" aria-hidden="true"><span>♠</span><span>♦</span><span>♣</span></div>
@@ -102,7 +102,7 @@
 
     <aside class="right-column">
       <section class="panel dice-panel" id="dicePanel" role="tabpanel" aria-labelledby="diceTab diceTitle">
-        <div class="panel-heading compact"><div><div class="eyebrow">LET THE DICE FLY</div><h2 id="diceTitle">Quick Roll</h2></div><div class="panel-heading-actions"><button class="icon-button" id="resetDiceTray" type="button" title="Reset dice pool and clear result" aria-label="Reset dice pool and clear result">↻</button><div class="die-glyph">⚄</div></div></div>
+        <div class="panel-heading compact"><div><div class="eyebrow">LET THE DICE FLY</div><h2 id="diceTitle">Quick Roll</h2></div><div class="panel-heading-actions"><button class="icon-button tool-reset-action" id="resetDiceTray" type="button" title="Reset dice pool and clear result" aria-label="Reset dice pool and clear result">Reset pool</button><div class="die-glyph">⚄</div></div></div>
         <div class="field-label">ADD DICE</div>
         <div class="die-palette" id="diePalette" aria-label="Add a die to the pool">
           <button type="button" class="die-palette-button" data-add-die="4" aria-label="Add a d4"><span class="pool-die-shape d4"><strong>4</strong></span><small>d4</small></button>
@@ -148,7 +148,7 @@
     <section class="panel chase-panel" id="chasePanel" role="tabpanel" aria-labelledby="chaseTab chaseTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">THE PURSUIT</div><h1 id="chaseTitle">Chase</h1></div>
-        <div class="panel-heading-actions"><button type="button" class="tool-rules-reference" data-rules-reference-tab="swade" data-rules-reference-page="112" data-rules-reference-highlight="Chases &amp; Vehicles in SWADE">Rules reference</button><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="chaseRound">00</strong></div><button class="icon-button" id="resetChase" title="Reset this chase" aria-label="Reset this chase">↻</button></div>
+        <div class="panel-heading-actions"><button type="button" class="tool-rules-reference" data-rules-reference-tab="swade" data-rules-reference-page="112" data-rules-reference-highlight="Chases &amp; Vehicles in SWADE">Rules reference</button><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="chaseRound">00</strong></div><button class="icon-button tool-reset-action" id="resetChase" title="Reset this chase" aria-label="Reset this chase">Reset</button></div>
       </div>
       <div class="chase-section-heading"><span>PARTICIPANTS <span class="muted" id="chaseParticipantCount">0</span></span><span class="chase-deck-count" id="chaseDeckStatus">54 cards left</span></div>
       <form class="chase-add-form" id="chaseAddForm">
@@ -202,7 +202,7 @@
     <section class="panel dramatic-panel" id="dramaticPanel" role="tabpanel" aria-labelledby="dramaticTab dramaticTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">BEAT THE CLOCK</div><h1 id="dramaticTitle">Dramatic Task</h1></div>
-        <div class="panel-heading-actions"><button type="button" class="tool-rules-reference" data-rules-reference-tab="swade" data-rules-reference-page="121" data-rules-reference-highlight="Dramatic Tasks">Rules reference</button><button type="button" class="icon-button" id="resetDramaticTask" title="Set up a new dramatic task" aria-label="Set up a new dramatic task">↻</button></div>
+        <div class="panel-heading-actions"><button type="button" class="tool-rules-reference" data-rules-reference-tab="swade" data-rules-reference-page="121" data-rules-reference-highlight="Dramatic Tasks">Rules reference</button><button type="button" class="icon-button tool-reset-action" id="resetDramaticTask" title="Set up a new dramatic task" aria-label="Set up a new dramatic task">New task</button></div>
       </div>
       <p class="dramatic-intro">Deal each participant an Action Card every round, then track Task Tokens as the group works against the clock.</p>
       <section class="dramatic-participants" aria-labelledby="dramaticParticipantsTitle">

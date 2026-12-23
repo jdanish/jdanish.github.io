@@ -116,6 +116,7 @@
         $('tokensControlsTab').hidden = true;
         $('fogControlsTab').hidden = true;
         $('mapPingButton').disabled = false;
+        $('undoButton').disabled = true; $('redoButton').disabled = true; $('clearAll').disabled = true;
         document.querySelectorAll('#templatesControlsPanel button').forEach((control) => { control.disabled = false; });
         document.querySelectorAll('#drawControlsPanel [data-mode="draw"], #drawControlsPanel [data-mode="erase"], #drawControlsPanel #inkColor, #drawControlsPanel #inkWidth, #drawControlsPanel #clearDrawing').forEach((control) => { control.disabled = false; });
         status('Players can draw, move tokens, use blast templates, and show a named pointer. The GM controls fog and other map changes.');
@@ -197,8 +198,9 @@
     };
   }
   function updateHistoryButtons() {
-    $('undoButton').disabled = undoStack.length === 0;
-    $('redoButton').disabled = redoStack.length === 0;
+    const isPlayer = hostGM()?.lan?.me?.role === 'player';
+    $('undoButton').disabled = isPlayer || undoStack.length === 0;
+    $('redoButton').disabled = isPlayer || redoStack.length === 0;
   }
   function resetHistory() {
     undoStack.length = 0; redoStack.length = 0; lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons();
@@ -991,6 +993,8 @@
   function updateDeleteButton() {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     $('deleteMarker').disabled = !selected;
+    const renameBtn = $('renameMarker');
+    if (renameBtn) renameBtn.disabled = !selected || hostGM()?.lan?.me?.role === 'player';
     updateSelectedColorControl();
     $('rotateSelectedTemplate').disabled = selected?.kind !== 'template' || selected.templateType !== 'cone';
     $('removeSelectedTemplate').disabled = selected?.kind !== 'template';
@@ -1021,6 +1025,12 @@
   function removeSelectedMarker() {
     scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveImmediately();
   }
+  $('renameMarker')?.addEventListener('click', () => {
+    const marker = scene.markers.find((item) => item.id === selectedId);
+    if (!marker || hostGM()?.lan?.me?.role === 'player') return;
+    const next = prompt('Marker label', marker.name || '');
+    if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); }
+  });
   $('deleteMarker').addEventListener('click', removeSelectedMarker);
   $('removeSelectedTemplate').addEventListener('click', () => { if (scene.markers.find((marker) => marker.id === selectedId)?.kind === 'template') removeSelectedMarker(); });
   $('rotateSelectedTemplate').addEventListener('click', () => {
