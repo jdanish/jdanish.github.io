@@ -11,6 +11,7 @@
     { icon: '🔥', name: 'Fire' }, { icon: '⚔️', name: 'Swords' }, { icon: '☠️', name: 'Hazard' },
   ];
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
+  const resolveObjectIcons = (icons) => (Array.isArray(icons) && icons.length ? icons : copyDefaultObjectIcons());
   const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
   let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
@@ -86,7 +87,7 @@
         const pingResult = await lan.api('/api/map-pings');
         mapPings = Array.isArray(pingResult.pings) ? pingResult.pings : [];
         const stored = result.scene;
-        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
         else if (lan.me.role === 'gm') {
           const databaseHandle = await database();
           const localScene = await new Promise((resolve, reject) => {
@@ -95,7 +96,7 @@
             request.onerror = () => reject(request.error);
           });
           if (localScene && typeof localScene === 'object') {
-            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: Array.isArray(localScene.objectIcons) ? localScene.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
+            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: resolveObjectIcons(localScene.objectIcons), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
             seedSharedMap = true;
           }
         }
@@ -138,7 +139,7 @@
           const compareScene = latest.scene ? { ...latest.scene, zoom: scene.zoom } : null;
           if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
             loadingMap = true;
-            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: Array.isArray(latest.scene.objectIcons) ? latest.scene.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
+            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: resolveObjectIcons(latest.scene.objectIcons), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
             resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; render(); updateScale(); updateEmptyHint();
           }
           if (!mapSavePending && $('mapSaveStatus').textContent === 'Syncing…') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
@@ -169,13 +170,13 @@
       });
       if (stored && typeof stored === 'object') {
         hasStoredState = true;
-        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: Array.isArray(stored.objectIcons) ? stored.objectIcons : copyDefaultObjectIcons(), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
       }
     } catch (error) {
       try {
         const saved = JSON.parse(localStorage.getItem('gm-local-map-fallback-v1') || '{}');
         if (saved && Object.keys(saved).length) hasStoredState = true;
-        scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons() };
+        scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: resolveObjectIcons(saved.objectIcons) };
       } catch {}
       status('Map storage is using a browser fallback.');
     }
@@ -270,7 +271,7 @@
       ...initial, ...saved,
       grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
       scale: { ...initial.scale, ...(saved.scale || {}) },
-      objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons(),
+      objectIcons: resolveObjectIcons(saved.objectIcons),
       markers: Array.isArray(saved.markers) ? saved.markers : [],
       strokes: Array.isArray(saved.strokes) ? saved.strokes : [],
       fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
@@ -816,8 +817,8 @@
   $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
   $('clearAll').addEventListener('click', () => {
-    if (!confirm('Clear the map image, sketch, fog, map items, and custom icons?')) return;
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = []; scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    if (!confirm('Clear the map image, sketch, fog, and map items? Default object icons will be kept.')) return;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; $('sceneName').value = ''; loadedScenePath = ''; loadedSceneName = ''; render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
   });
 
@@ -1211,7 +1212,7 @@
         ...initial, ...saved,
         grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
         scale: { ...initial.scale, ...(saved.scale || {}) },
-        objectIcons: Array.isArray(saved.objectIcons) ? saved.objectIcons : copyDefaultObjectIcons(),
+        objectIcons: resolveObjectIcons(saved.objectIcons),
         markers: saved.markers,
         strokes: saved.strokes,
         fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],

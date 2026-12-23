@@ -208,14 +208,31 @@
       playback?.catch?.(() => {});
     } catch { /* optional sound failure must not affect gameplay */ }
   }
+  function stableJson(value) {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+    const keys = Object.keys(value).sort();
+    return `{${keys.map(k => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`;
+  }
+  function pushLanToolsState(lan, force = false) {
+    if (!lan?.me || lan.me.role !== 'gm' || CHAT_ONLY) return Promise.resolve();
+    const signature = stableJson(state);
+    if (!force && signature === lastPublishedToolsSignature) return Promise.resolve();
+    lastPublishedToolsSignature = signature;
+    return lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {
+      if (lastPublishedToolsSignature === signature) lastPublishedToolsSignature = '';
+    });
+  }
   function save() {
+    if (CHAT_ONLY) return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* app remains usable if storage is unavailable */ }
     const lan = parentGM()?.lan;
     if (lan?.me?.role === 'gm') {
       clearTimeout(lanToolsSaveTimer);
-      lanToolsSaveTimer = setTimeout(() => lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {}), 180);
+      lanToolsSaveTimer = setTimeout(() => pushLanToolsState(lan), 180);
     }
   }
+  let lastPublishedToolsSignature = '';
   let lanToolsSaveTimer = 0;
   let lanToolsInitialPublishTimer = 0;
   let lanToolsInitRetry = 0;
@@ -276,6 +293,7 @@
     }
     document.body.classList.add('lan-session');
     initializeLanChatSync();
+    if (CHAT_ONLY) return;
     if (lan.me.role === 'player') {
       setLanPlayerControls();
       initializeExternalLinks();
@@ -285,13 +303,14 @@
       const result = await lan.api('/api/tools');
       if (result.state && Array.isArray(result.state.combatants)) {
         if (lan.me.role === 'gm' && hasSavedToolsState) {
-          await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
+          await pushLanToolsState(lan, true);
         } else {
           applyRemoteToolsState(result.state, lan.me.role === 'player');
           lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
+          lastPublishedToolsSignature = stableJson(result.state);
         }
       } else if (lan.me.role === 'gm') {
-        await lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) });
+        await pushLanToolsState(lan, true);
       } else {
         state = { round: 0, combatants: [], activeId: null, initiativeDeck: null, extraDeck: shuffledDeck(), extraDiscard: [], cardDraws: [], activeToolPanel: 'initiative', chase: normalizeChase(null), dramaticTask: normalizeDramaticTask(null) };
         render(); setToolPanel('initiative', false);
@@ -301,9 +320,7 @@
       clearTimeout(lanToolsInitialPublishTimer);
       lanToolsInitialPublishTimer = window.setTimeout(() => {
         const currentLan = parentGM()?.lan;
-        if (currentLan?.me?.role === 'gm') {
-          currentLan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
-        }
+        if (currentLan?.me?.role === 'gm') pushLanToolsState(currentLan);
       }, 800);
     }
     window.setInterval(async () => {
@@ -311,9 +328,13 @@
         const result = await lan.api('/api/tools');
         const remote = result.state;
         if (!remote || !Array.isArray(remote.combatants)) return;
+        const remoteSig = stableJson(remote);
         if (lan.me.role === 'gm') {
-          if (JSON.stringify(remote) !== JSON.stringify(state)) {
-            lan.api('/api/tools', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
+          const localSig = stableJson(state);
+          if (remoteSig !== localSig) {
+            pushLanToolsState(lan, true);
+          } else {
+            lastPublishedToolsSignature = remoteSig;
           }
           return;
         }
@@ -324,7 +345,7 @@
         const localComparable = lan.me.role === 'player'
           ? { ...state, activeToolPanel: remotePanel }
           : state;
-        if (JSON.stringify(remote) !== JSON.stringify(localComparable)) {
+        if (remoteSig !== stableJson(localComparable)) {
           applyRemoteToolsState(remote, lan.me.role === 'player');
         }
         lastRemoteToolPanel = remotePanel;

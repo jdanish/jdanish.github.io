@@ -2250,21 +2250,18 @@ html[data-theme="light"] .page-link.active {
   box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.32);
 }
 
-html[data-theme="light"] .current-subtab-button.active,
-html[data-theme="light"] .tabs button.active,
-
 /* Keep primary sidebar selection distinct from the inner book/document tabs. */
 html:not([data-theme="light"]) .sidebar-tab-button.active:not(.current-subtab-button) {
   background: rgba(124, 196, 255, 0.23) !important;
   border-color: rgba(124, 196, 255, 0.62) !important;
+  color: var(--text) !important;
   box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.12);
 }
 
 html:not([data-theme="light"]) .tabs button.active,
-html:not([data-theme="light"]) .current-subtabs .current-subtab-button.active,
-
-html[data-theme="light"] .current-subtabs .current-subtab-button.active,
-html[data-theme="light"] .tabs button.active,
+html:not([data-theme="light"]) .current-subtabs .current-subtab-button.active {
+  color: var(--text) !important;
+}
 
 html[data-theme="light"] .sidebar-tab-button:hover,
 html[data-theme="light"] .current-subtab-button:hover,
@@ -5459,13 +5456,16 @@ html[data-theme="light"] .reference-index-readonly-notice {
 
 /* Match Current's inner tabs to selected book buttons; reserve the underline
    for the primary workspace/sidebar selection. */
+html:not([data-theme="light"]) .tabs button.active,
 html:not([data-theme="light"]) .current-subtabs .current-subtab-button.active,
 html:not([data-theme="light"]) .gm-workspace-tab.active {
   background: rgba(124, 196, 255, 0.16) !important;
   border-color: rgba(124, 196, 255, 0.48) !important;
+  color: var(--text) !important;
   box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.08) !important;
 }
 
+html[data-theme="light"] .tabs button.active,
 html[data-theme="light"] .current-subtabs .current-subtab-button.active,
 html[data-theme="light"] .gm-workspace-tab.active {
   background: #eaf2ff !important;
