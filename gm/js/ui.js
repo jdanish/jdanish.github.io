@@ -2918,6 +2918,15 @@
         if (strip.isConnected) renderContents();
       });
     }
+    const onRemoteStatusesChanged = (event) => {
+      if (!strip.isConnected) {
+        window.removeEventListener('gm-active-document-statuses-changed', onRemoteStatusesChanged);
+        return;
+      }
+      if (String(event?.detail?.path || '') !== docPath) return;
+      renderContents();
+    };
+    window.addEventListener('gm-active-document-statuses-changed', onRemoteStatusesChanged);
 
     return strip;
   }
@@ -6084,11 +6093,9 @@
       const initialSources = (Array.isArray(item.sources) && item.sources.length)
         ? item.sources.map((s) => s.source)
         : (item.defaultSource ? [item.defaultSource] : []);
-      sourceInput.value = initialSources.join('
-');
+      sourceInput.value = initialSources.join('\n');
       sourceInput.addEventListener('input', () => {
-        const lines = sourceInput.value.split(/?
-/).map((l) => l.trim()).filter(Boolean);
+        const lines = sourceInput.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         item.defaultSource = lines[0] || '';
         item.sources = lines.map((src) => ({ book: src.split('/')[0] || '', source: src }));
         dirty = true;
@@ -6169,8 +6176,7 @@
     });
 
     downloadBtn.addEventListener('click', () => {
-      const text = `${JSON.stringify(buildPayload(), null, 2)}
-`;
+      const text = `${JSON.stringify(buildPayload(), null, 2)}\n`;
       const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -6190,8 +6196,7 @@
       }
       saveBtn.disabled = true;
       try {
-        const text = `${JSON.stringify(buildPayload(), null, 2)}
-`;
+        const text = `${JSON.stringify(buildPayload(), null, 2)}\n`;
         await window.GM.data.writeFile('statuses.json', text);
         await window.GM.statuses?.reload?.();
         sendToolsMessage({ type: 'gm-status-catalog-updated' });

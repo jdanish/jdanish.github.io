@@ -24,10 +24,6 @@
       "extraShaken": [],
       "statuses": [
         {
-          "id": "incapacitation",
-          "count": 1
-        },
-        {
           "id": "shaken",
           "count": 1
         }

@@ -2,7 +2,7 @@
 type: character
 name: Darq Night
 portrait: images/darqnight.png
-statuses: [incapacitation, shaken]
+statuses: [shaken]
 ---
 
 **Setting**: [[note:notes/starbreaker-setting.md|Starbreaker setting]]

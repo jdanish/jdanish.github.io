@@ -416,6 +416,7 @@
     } else {
       window.GM.data?.readFile?.('rules.md').then?.((text) => { if (text !== null) window.GM.sidebarData?.setMarkdown?.('rules', text); }).catch?.(() => {});
     }
+    window.GM.tools?.sendMessage?.({ type: 'gm-refresh-initiative-documents' });
   });
   window.GM = window.GM || {};
   window.GM.lan = {

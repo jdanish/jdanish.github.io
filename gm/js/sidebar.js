@@ -1302,8 +1302,21 @@ window.SIDEBAR_SECTIONS = [];
     const latest = await window.GM.data.readFile(activeDocumentPath);
     if (latest === null) return false;
     const latestMarkdown = stripFrontMatter(latest);
-    if (String(latestMarkdown).trim() === String(currentMarkdown).trim()) return false;
+    const bodyChanged = String(latestMarkdown).trim() !== String(currentMarkdown).trim();
+    const latestStatuses = parseDocumentStatuses(latest);
+    const statusesChanged = formatDocumentStatuses(latestStatuses) !== formatDocumentStatuses(activeDocumentMeta?.statuses || []);
+    if (!bodyChanged && !statusesChanged) return false;
+    if (!bodyChanged && statusesChanged) {
+      activeDocumentBaseline = latest;
+      activeDocumentMeta = parseDocumentMeta(activeDocumentPath, latest);
+      window.dispatchEvent(new CustomEvent('gm-active-document-statuses-changed', {
+        detail: { path: activeDocumentPath, statuses: activeDocumentMeta.statuses },
+      }));
+      notifyInitiativeDocumentRefresh();
+      return true;
+    }
     await openDocument(activeDocumentPath);
+    notifyInitiativeDocumentRefresh();
     return true;
   }
 
