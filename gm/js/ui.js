@@ -99,15 +99,48 @@
     }, 500);
   }
 
+  let toastTimer = null;
+  function showToast(message) {
+    const text = String(message || '').trim();
+    if (!text) return;
+    let toast = document.getElementById('gmToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'gmToast';
+      toast.className = 'gm-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toast);
+    }
+    toast.textContent = text;
+    toast.classList.add('is-visible');
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toast.classList.remove('is-visible');
+      toastTimer = null;
+    }, 3800);
+  }
+
+  function buildPopoutUrl(frameId, fallbackPath, extraParams = {}) {
+    const frameSrc = document.getElementById(frameId)?.getAttribute('src');
+    const target = new URL(frameSrc || fallbackPath, document.baseURI);
+    target.searchParams.delete('embedded');
+    target.searchParams.set('popout', '1');
+    for (const [key, value] of Object.entries(extraParams)) {
+      target.searchParams.set(key, String(value));
+    }
+    return target;
+  }
+
   function openToolsPopout() {
     if (isOpenWindow(toolsPopoutWindow)) {
       toolsPopoutWindow.focus();
       return;
     }
-    const target = new URL('tools/index.html?popout=1&v=popout-sound-icon-20261129', document.baseURI);
+    const target = buildPopoutUrl('toolsFrame', 'tools/index.html');
     toolsPopoutWindow = window.open(target.href, 'gm-tools-window', 'popup=yes,width=1180,height=900');
     if (!toolsPopoutWindow) {
-      window.GM.ui?.showToast?.('Allow pop-up windows to open Table Tools separately.');
+      showToast('Pop-up blocked. Allow pop-up windows in your browser to open Table Tools separately.');
       return;
     }
     startPopoutMonitor();
@@ -117,10 +150,10 @@
   function openMapPopout() {
     if (isMapPopoutOpen()) { mapPopoutWindow.focus(); return; }
     const theme = document.documentElement.dataset.theme || 'dark';
-    const target = new URL(`map/index.html?popout=1&theme=${encodeURIComponent(theme)}&v=map-token-color-ux-20261223`, document.baseURI);
+    const target = buildPopoutUrl('mapFrame', 'map/index.html', { theme });
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
-      window.GM.ui?.showToast?.('Allow pop-up windows to open the Map separately.');
+      showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Map separately.');
       return;
     }
     startPopoutMonitor();
@@ -129,10 +162,10 @@
 
   function openChatPopout() {
     if (isChatPopoutOpen()) { chatPopoutWindow.focus(); return; }
-    const target = new URL('tools/index.html?popout=1&chatOnly=1&v=lan-chat-return-button-20261221', document.baseURI);
+    const target = buildPopoutUrl('chatFrame', 'tools/index.html', { chatOnly: '1' });
     chatPopoutWindow = window.open(target.href, 'gm-chat-window', 'popup=yes,width=980,height=760');
     if (!chatPopoutWindow) {
-      window.GM.ui?.showToast?.('Allow pop-up windows to open Chat separately.');
+      showToast('Pop-up blocked. Allow pop-up windows in your browser to open Chat separately.');
       return;
     }
     startPopoutMonitor();
@@ -5930,6 +5963,7 @@
   window.GM.tools = {
     sendMessage: sendToolsMessage,
     getWindow: getToolsTarget,
+    showToast,
     isPopoutOpen: isToolsPopoutOpen,
     openPopout: openToolsPopout,
   };

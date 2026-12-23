@@ -827,7 +827,7 @@
   function addMarker(marker) { const center = mapCenter(); scene.markers.push({ id: crypto.randomUUID?.() || `m-${Date.now()}-${Math.random()}`, x: center.x, y: center.y, size: scene.grid.spacing, ...marker }); selectedId = scene.markers.at(-1).id; setMode('select'); updateEmptyHint(); render(); updateDeleteButton(); saveSoon(); }
   document.querySelectorAll('[data-marker]').forEach((button) => button.addEventListener('click', () => {
     const marker = button.dataset.marker;
-    addMarker({ kind: 'shape', shape: marker, color: $('inkColor').value });
+    addMarker({ kind: 'shape', shape: marker, color: $('selectedMarkerColor').value });
   }));
   const templatePresets = {
     'small-blast': { name: 'Small Blast', templateType: 'blast', inches: 2 },
@@ -1003,11 +1003,14 @@
     const marker = scene.markers.find((item) => item.id === selectedId);
     const input = $('selectedMarkerColor');
     const label = input.closest('label');
-    const editable = marker && ['token', 'shape', 'object', 'pin'].includes(marker.kind);
-    input.disabled = !editable;
-    if (label) label.title = editable
-      ? `Change the selected ${marker.kind} color`
-      : 'Select a token, shape, object, or pin on the map first';
+    const isPlayer = hostGM()?.lan?.me?.role === 'player';
+    const editable = !isPlayer && marker && ['token', 'shape', 'object', 'pin'].includes(marker.kind);
+    input.disabled = isPlayer;
+    if (label) label.title = isPlayer
+      ? 'Only the GM can change shape colors'
+      : editable
+        ? `Change the selected ${marker.kind} color (also used for new shapes)`
+        : 'Initial color for new shapes; select a token, shape, object, or pin to recolor it';
     if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'token' ? '#497fb9' : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff';
   }
   function applySelectedMarkerColor(event) {
@@ -1019,7 +1022,7 @@
   $('selectedMarkerColor').addEventListener('change', applySelectedMarkerColor);
   $('selectedMarkerColor').closest('label')?.addEventListener('click', () => {
     if ($('selectedMarkerColor').disabled) {
-      status('Select a token, shape, object, or pin on the map first (in Select mode), then change Selected color.');
+      status('Only the GM can change shape colors.');
     }
   });
   function removeSelectedMarker() {

@@ -132,3 +132,10 @@ html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-co
   .map-quick-bar{width:100%;margin-left:0;gap:4px}
   .map-quick-bar .tool-button{min-height:34px;padding:5px 8px;font-size:11px}
 }
+
+/* Touch accessibility: comfortable target sizes on coarse pointers */
+@media(pointer:coarse){
+  .map-quick-bar .tool-button,.map-control-panel .tool-button,.map-subtab{min-height:40px;padding:7px 11px}
+  .marker-button{min-width:40px;min-height:40px;font-size:17px}
+  .map-color input[type="color"]{width:38px;height:34px}
+}

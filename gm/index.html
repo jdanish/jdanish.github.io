@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="css/styles.css?v=phase3b-css-dedupe-20261223">
+  <link rel="stylesheet" href="css/styles.css?v=popout-polish-20261223">
   <link rel="stylesheet" href="css/nav-icons.css?v=workspace-help-icons-logo-size-fix-20261201">
 </head>
 <body>
@@ -106,9 +106,9 @@
           <div class="pages" id="pageLinks"></div>
         </div>
         <div class="frame" id="viewerFrame">
-          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=phase2-theme-ui-20261223" title="Savage Worlds table tools" loading="lazy"></iframe>
-          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=phase2-theme-ui-20261223" title="LAN session chat" loading="eager"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=map-clear-all-top-20261223" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=polish-ux-20261223" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=polish-ux-20261223" title="LAN session chat" loading="eager"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=shape-color-label-20261223" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
       <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
@@ -146,7 +146,7 @@
         <main class="gm-help-content">
           <section id="help-start" class="gm-help-section">
             <h2>Getting started</h2>
-            <p>The app has four workspaces: <strong>Rulebooks</strong> for PDFs and your sidebar, <strong>Tools</strong> for initiative and table aids, <strong>Map</strong> for a local whiteboard, and <strong>Sessions</strong> for saving and restoring a named snapshot of your open documents, book position, initiative setup, and map. A writable data folder receives a backup of each saved session. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong>. Open the Reference Index with the list button beside Search. Your view and tool state are also saved in this browser.</p>
+            <p>The app has four main workspaces (plus <strong>Chat</strong> in LAN mode): <strong>Rulebooks</strong> for PDFs and your sidebar, <strong>Tools</strong> for initiative and table aids, <strong>Map</strong> for a local whiteboard, and <strong>Sessions</strong> for saving and restoring a named snapshot of your open documents, book position, initiative setup, and map. A writable data folder receives a backup of each saved session. Sidebar tabs are <img class="help-nav-icon help-nav-icon-brand" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true" referrerpolicy="no-referrer"> <strong>Rules</strong>, <strong>Current</strong>, and <strong>Search</strong>. Open the Reference Index with the list button beside Search. Your view and tool state are also saved in this browser.</p>
             <div class="gm-help-actions"><button type="button" data-help-action="search">Try Search</button><button type="button" data-help-action="data">Open data management</button></div>
           </section>
 
@@ -230,7 +230,7 @@
             <p><strong>LAN collaboration:</strong> Run <code>python3 lan_server.py</code> from the GM app folder, then share the server address with players on the same network. The GM adds, renames, or removes player accounts (names are matched case-insensitively) and sets document visibility in <strong>LAN session</strong> (bottom-right corner alongside the connection and online player indicators)—press <strong>Esc</strong> or <strong>Cancel</strong> to close prompts and the panel. A single live sync connection keeps edit locks, online players, and shared changes up to date, and saves use atomic writes to avoid conflicts on concurrent edits. Players can edit visible characters and notes when no one else is editing them; the app shows an edit lock and warns before saving over a newer version. Players see the GM’s active map and can move tokens, draw, and hold the Pointer tool to show a named cursor, while the GM controls fog and other map changes. The map retries saves after a brief connection loss and syncs again when the server is reachable. Use <code>python3 lan_server.py --reset</code> to reset LAN login setup when needed.</p>
             <p>External links are saved in <code>data/external-links.json</code> and backed up in this browser. A writable connected data folder keeps the list available across devices. With read-only server data, changes are kept in the browser until they can be saved to a writable data folder.</p>
             <p>Use the <strong>Reset</strong> button at the end of the tools tab bar, after External Links, to clear table tool state. The Initiative panel’s <strong>Reset</strong> button clears saved table data; <strong>Reset pool</strong> in Dice, <strong>Reset</strong> in Chase, and <strong>New task</strong> in Dramatic Task reset those individual tools.</p>
-            <p>Use <strong>↗</strong> beside the Tools tab to open Tools in a separate browser window, suitable for another monitor. The pop-out stays connected to initiative notes and shared table state. Use <strong>↙ Return to main window</strong> in the pop-out or click <strong>↙</strong> beside the Tools tab to return Tools to its tab.</p>
+            <p>Use <strong>↗</strong> beside the <strong>Tools</strong>, <strong>Map</strong>, or <strong>Chat</strong> tab to open that workspace in a separate browser window, suitable for another monitor. Pop-outs stay connected to shared table state. Use <strong>↙ Return to main window</strong> in the pop-out or click <strong>↙</strong> beside its tab to return it.</p>
             <button type="button" data-help-action="tools">Open Table Tools</button>
           </section>
 
@@ -265,7 +265,7 @@
   <script src="js/search.js?v=mobile-sidebar-gap-fix-v18-20261217"></script>
   <script src="js/help.js?v=mobile-no-pdf-prefetch-20261127"></script>
   <script src="js/pdfviewer.js?v=pdf-csp-inline-style-20261201"></script>
-  <script src="js/ui.js?v=map-token-color-fix-20261223"></script>
+  <script src="js/ui.js?v=popout-polish-20261223"></script>
   <script src="js/lan-client.js?v=lan-panel-ux-20261223"></script>
   <script src="js/app.js?v=phase1-lan-hardening-20261223"></script>
   <script src="js/sessions.js?v=lan-chat-link-before-emoji-20261222"></script>

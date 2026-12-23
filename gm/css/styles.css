@@ -4913,6 +4913,7 @@ html[data-theme="light"] .gm-standalone-preview-body a[href^="jump:"] {
 .tools-tab-group .workspace-popout-button {
   width: 34px;
   height: 34px;
+  margin-left: 4px;
   align-self: stretch;
   border: 0;
   border-left: 1px solid var(--line);
@@ -5058,6 +5059,18 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
 .main.chat-mode #viewerFrame.chat-popout-open .chat-frame { display: none !important; }
 .main.chat-mode #viewerFrame.chat-popout-open::after {
   content: "Chat is open in a separate window. Use ↙ beside the Chat tab to return it here.";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 14px;
+}
+.main.map-mode #viewerFrame.map-popout-open .map-frame { display: none !important; }
+.main.map-mode #viewerFrame.map-popout-open::after {
+  content: "Map is open in a separate window. Use ↙ beside the Map tab to return it here.";
   position: absolute;
   inset: 0;
   display: grid;
@@ -5600,4 +5613,49 @@ html[data-theme="light"] .gm-current-document-sticky {
   opacity: .38 !important;
   filter: grayscale(.85);
   cursor: not-allowed !important;
+}
+
+/* Touch accessibility: comfortable target sizes on coarse pointers */
+@media (pointer: coarse) {
+  .gm-help-actions button,
+  .workspace-help-button {
+    min-height: 38px;
+    min-width: 38px;
+  }
+  .workspace-popout-button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+/* Toast notifications (popup-blocker & action feedback) */
+.gm-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 9000;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border: 1px solid var(--accent-strong, rgba(124, 196, 255, 0.5));
+  border-radius: 10px;
+  background: var(--panel, #171b22);
+  color: var(--text, #f4f5f7);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.gm-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+:root[data-theme="light"] .gm-toast {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #93c5fd;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
 }

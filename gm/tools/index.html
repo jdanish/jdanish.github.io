@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=reset-clarity-20261223">
+  <link rel="stylesheet" href="styles.css?v=polish-ux-20261223">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -119,14 +119,17 @@
           <div id="dicePhysicsBox"></div>
           <span class="dice-physics-status" id="dicePhysicsStatus" role="status" aria-live="polite">Ready to load local 3D dice.</span>
         </div>
-        <fieldset class="dice-color-controls">
-          <legend>DICE VISUALS</legend>
-          <label class="dice-theme-control" for="diceTheme"><span>Theme:</span><select id="diceTheme" aria-label="Dice theme"><option value="default">Default Colors</option></select></label>
-          <label><span>Trait dice:</span><input id="traitDieColor" data-dice-color="trait" type="color" value="#7cc4ff" aria-label="Default color for Trait dice"></label>
-          <label><span>Wild Die:</span><input id="wildDieColor" data-dice-color="wild" type="color" value="#f1c876" aria-label="Default color for the Wild Die"></label>
-          <label><span>Aces:</span><input id="explodingDieColor" data-dice-color="exploding" type="color" value="#eb766d" aria-label="Color for extra dice rolled after an ace"></label>
-        </fieldset>
-        <p class="dice-color-note">Colors apply to your next roll; extra rolls use the Aces color. Add themes under libs/dice-box/assets/themes and list them in themes.json.</p>
+        <details class="dice-visuals-details">
+          <summary>Dice visuals</summary>
+          <fieldset class="dice-color-controls">
+            <legend class="sr-only">DICE VISUALS</legend>
+            <label class="dice-theme-control" for="diceTheme"><span>Theme:</span><select id="diceTheme" aria-label="Dice theme"><option value="default">Default Colors</option></select></label>
+            <label><span>Trait dice:</span><input id="traitDieColor" data-dice-color="trait" type="color" value="#7cc4ff" aria-label="Default color for Trait dice"></label>
+            <label><span>Wild Die:</span><input id="wildDieColor" data-dice-color="wild" type="color" value="#f1c876" aria-label="Default color for the Wild Die"></label>
+            <label><span>Aces:</span><input id="explodingDieColor" data-dice-color="exploding" type="color" value="#eb766d" aria-label="Color for extra dice rolled after an ace"></label>
+          </fieldset>
+          <p class="dice-color-note">Colors apply to your next roll; extra rolls use the Aces color. Add themes under libs/dice-box/assets/themes and list them in themes.json.</p>
+        </details>
         <div class="roll-extra-fields"><div><label class="field-label modifier-label" for="modifier">MODIFIER</label><div class="modifier-wrap"><span>±</span><input id="modifier" type="number" value="0" min="-99" max="99" aria-label="Roll modifier"></div></div><div><label class="field-label modifier-label" for="targetNumber">TARGET</label><div class="modifier-wrap"><span>TN</span><input id="targetNumber" type="number" value="4" min="1" max="99" aria-label="Target number"></div></div></div>
         <div class="roll-submit-row"><label class="quick-roll-toggle"><input id="quickRoll" type="checkbox"><span>Quick roll</span><small>No 3D animation</small></label><button class="button button-roll" id="rollBtn">ROLL <span>↗</span></button></div>
         <p class="dice-note" id="diceNote">Each die aces (maximum rolls) and explodes. With one Trait Die, the Wild Die keeps the higher result. Multiple dice are summed.</p>

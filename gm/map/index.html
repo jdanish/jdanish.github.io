@@ -7,7 +7,7 @@
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="map.css?v=map-usability-20261223">
+  <link rel="stylesheet" href="map.css?v=polish-ux-20261223">
 </head>
 <body>
   <main class="map-app">
@@ -84,7 +84,7 @@
               <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
             </div>
           </div>
-          <label class="map-color selected-marker-color" title="Change the selected token, shape, object, or pin color"><span>Selected color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Selected token, shape, object, or pin color" disabled></label>
+          <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Shape color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
           <span class="control-divider" aria-hidden="true"></span>
           <div class="map-object-group">
             <span class="palette-caption">OBJECTS</span>
@@ -158,6 +158,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-clear-all-top-20261223"></script>
+  <script src="map.js?v=shape-color-label-20261223"></script>
 </body>
 </html>
