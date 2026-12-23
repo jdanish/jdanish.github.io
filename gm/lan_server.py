@@ -369,7 +369,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json(403, {"error": "This internal data file is not available in a player session."}); return
                 if not target.is_file(): self.send_json(404, {"error": "File not found."}); return
                 if target.stat().st_size > MAX_BODY: self.send_json(413, {"error": "File is too large for this endpoint."}); return
-                text = target.read_text(encoding="utf-8")
+                try: text = target.read_text(encoding="utf-8")
+                except UnicodeDecodeError:
+                    self.send_json(415, {"error": "Binary file is not supported by /api/file; use /api/asset."}); return
                 if name == "workspace.json" and user["role"] != "gm":
                     try:
                         workspace = json.loads(text)

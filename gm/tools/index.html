@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=status-index-v8-20261223">
+  <link rel="stylesheet" href="styles.css?v=status-index-v10-20261223">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -275,6 +275,6 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="app.js?v=status-index-v8-20261223"></script>
+  <script src="app.js?v=status-index-v10-20261223"></script>
 </body>
 </html>

@@ -916,3 +916,9 @@ body.light-mode .status-picker-popover {
   .status-picker-search { font-size: 16px; }
   .status-picker-list { -webkit-overflow-scrolling: touch; max-height: 50vh; }
 }
+
+.status-picker-popover[hidden],
+.status-detail-box[hidden],
+.status-escalate-prompt[hidden] {
+  display: none !important;
+}

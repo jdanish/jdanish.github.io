@@ -6058,3 +6058,8 @@ body.dark-mode .status-mgr-field textarea,
   .doc-status-search { font-size: 16px; }
   .doc-status-picker-list { -webkit-overflow-scrolling: touch; max-height: 50vh; }
 }
+
+.doc-status-picker[hidden],
+.doc-status-detail[hidden] {
+  display: none !important;
+}

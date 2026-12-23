@@ -5732,7 +5732,7 @@
           return;
         }
 
-        const files = await window.GM.data.readAllFiles?.() || [];
+        const files = await (window.GM.data.readTextFiles ? window.GM.data.readTextFiles(/\.(?:md|json)$/i) : window.GM.data.readAllFiles?.()) || [];
         const serverData = {};
         for (const entry of files) {
           const path = String(entry?.path || '').replace(/\\/g, '/').replace(/^\/+/, '');
