@@ -71,17 +71,12 @@
       "shaken": false,
       "noteShaken": null,
       "extraShaken": [
-        true,
+        false,
         false
       ],
       "statuses": [],
       "extraStatuses": [
-        [
-          {
-            "id": "shaken",
-            "count": 1
-          }
-        ],
+        [],
         []
       ],
       "documentPath": "monsters/sci-fi/bozrak-air-demon.md",

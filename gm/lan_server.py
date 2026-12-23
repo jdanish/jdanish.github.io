@@ -215,6 +215,35 @@ def write_manifest() -> None:
     atomic_write_text(DATA_ROOT / "manifest.json", json.dumps(manifest, indent=2) + "\n")
 
 
+def strip_yaml_statuses(text: str) -> str:
+    """Return text with the YAML front-matter `statuses:` line/block removed for comparison."""
+    normalized = str(text or "").replace("\r\n", "\n")
+    match = re.match(r"^---\s*\n([\s\S]*?)\n---(\s*\n?)", normalized)
+    if not match:
+        return normalized.strip()
+    lines = match.group(1).split("\n")
+    cleaned = []
+    i = 0
+    while i < len(lines):
+        if re.match(r"^statuses\s*:", lines[i], re.IGNORECASE):
+            rest = re.sub(r"^statuses\s*:\s*", "", lines[i], flags=re.IGNORECASE).strip()
+            if not rest:
+                while i + 1 < len(lines) and re.match(r"^\s+(?:-|$)", lines[i + 1]):
+                    i += 1
+            i += 1
+            continue
+        cleaned.append(lines[i])
+        i += 1
+    body = normalized[match.end():].strip()
+    return "\n".join(line.strip() for line in cleaned if line.strip()) + "\n---\n" + body
+
+
+def is_status_only_change(old_text: Optional[str], new_text: str) -> bool:
+    if old_text is None:
+        return False
+    return strip_yaml_statuses(old_text) == strip_yaml_statuses(new_text)
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "SavageWorldsGM/1.0"
 
@@ -661,25 +690,29 @@ class Handler(SimpleHTTPRequestHandler):
             try: name = clean_path(body.get("path", "")); target = data_path(name)
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
             if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
-            if user["role"] != "gm":
-                if name != "external-links.json":
-                    lock = EDIT_LOCKS.get(name)
-                    if not name.lower().startswith(("characters/", "notes/")) or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
-                        self.send_json(423, {"error": "Lock this character or note before saving."}); return
-            else:
-                lock = EDIT_LOCKS.get(name)
-                if lock and lock["name"] != user["name"] and lock["expires"] >= time.time():
-                    self.send_json(423, {"error": f"{lock['name']} is editing this character."}); return
             text = str(body.get("text", ""))
             if len(text.encode("utf-8")) > MAX_BODY: self.send_json(413, {"error": "Document is too large."}); return
             target.parent.mkdir(parents=True, exist_ok=True)
             with STATE_LOCK:
-                if "expectedText" in body:
-                    try: current_text = target.read_text(encoding="utf-8") if target.is_file() else None
-                    except OSError as error:
-                        self.send_json(500, {"error": f"Could not verify document before saving: {error}"}); return
-                    if current_text != str(body.get("expectedText", "")):
-                        self.send_json(409, {"error": "This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.", "code": "DOCUMENT_CONFLICT"}); return
+                try: current_text = target.read_text(encoding="utf-8") if target.is_file() else None
+                except OSError as error:
+                    self.send_json(500, {"error": f"Could not verify document before saving: {error}"}); return
+                status_only_edit = (
+                    name.lower().startswith(("characters/", "monsters/"))
+                    and name.lower().endswith(".md")
+                    and is_status_only_change(current_text, text)
+                )
+                if user["role"] != "gm":
+                    if name != "external-links.json" and not status_only_edit:
+                        lock = EDIT_LOCKS.get(name)
+                        if not name.lower().startswith(("characters/", "notes/")) or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
+                            self.send_json(423, {"error": "Lock this character or note before saving."}); return
+                elif not status_only_edit:
+                    lock = EDIT_LOCKS.get(name)
+                    if lock and lock["name"] != user["name"] and lock["expires"] >= time.time():
+                        self.send_json(423, {"error": f"{lock['name']} is editing this character."}); return
+                if "expectedText" in body and current_text != str(body.get("expectedText", "")):
+                    self.send_json(409, {"error": "This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.", "code": "DOCUMENT_CONFLICT"}); return
                 atomic_write_text(target, text)
                 write_manifest()
                 REVISION += 1
