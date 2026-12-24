@@ -26,6 +26,7 @@
     if (cachedDisplayDoc?.path) displayedDocPath = String(cachedDisplayDoc.path);
   } catch {}
   let mapPopoutWasOpen = false;
+  let displayPopoutWasOpen = false;
   let popoutMonitorTimer = null;
   let toolsDocumentsRefreshPending = false;
   const toolsPendingMessages = [];
@@ -45,6 +46,8 @@
   function isMapPopoutOpen() { return isOpenWindow(mapPopoutWindow); }
   function isChatPopoutOpen() { return isOpenWindow(chatPopoutWindow); }
   function isDisplayPopoutOpen() { return isOpenWindow(displayPopoutWindow); }
+  window.GM = window.GM || {};
+  window.GM.isDisplayPopoutOpen = isDisplayPopoutOpen;
   function isDisplayableDocument(doc) {
     const p = String(doc?.path || '');
     const t = String(doc?.type || '').toLowerCase();
@@ -55,6 +58,12 @@
     syncDisplayDocButtons();
   });
   function syncDisplayDocButtons() {
+    const isNonGmLan = Boolean(window.GM.lan?.me && window.GM.lan.me.role !== 'gm');
+    const showShare = !isNonGmLan && isDisplayPopoutOpen();
+    document.querySelectorAll('.gm-display-share-bar, [data-display-doc-path]').forEach((el) => {
+      el.hidden = !showShare;
+      el.style.display = showShare ? '' : 'none';
+    });
     document.querySelectorAll('[data-display-doc-path]').forEach((btn) => {
       const active = Boolean(displayedDocPath) && btn.dataset.displayDocPath === displayedDocPath;
       btn.classList.toggle('is-active', active);
@@ -157,11 +166,20 @@
     const mapButton = document.getElementById('mapPopoutButton');
     const chatButton = document.getElementById('chatPopoutButton');
     const displayButton = document.getElementById('displayPopoutButton');
+    const sessionsTab = document.getElementById('sessionsWorkspaceTab');
     const toolsOpen = isToolsPopoutOpen();
     const mapOpen = isMapPopoutOpen();
     const chatOpen = isChatPopoutOpen();
     const displayOpen = isDisplayPopoutOpen();
     const isNonGmLan = Boolean(window.GM.lan?.me && window.GM.lan.me.role !== 'gm');
+    document.body.classList.toggle('lan-player', isNonGmLan);
+    if (sessionsTab) {
+      sessionsTab.hidden = isNonGmLan;
+      sessionsTab.style.display = isNonGmLan ? 'none' : '';
+    }
+    if (isNonGmLan && document.querySelector('.main')?.classList.contains('sessions-mode')) {
+      setWorkspaceMode(previousNonSessionWorkspaceMode || 'rulebooks');
+    }
     if (displayButton) {
       displayButton.hidden = isNonGmLan;
       displayButton.style.display = isNonGmLan ? 'none' : '';
@@ -172,10 +190,11 @@
       const displayLabel = displayButton.querySelector('span:last-child');
       if (displayLabel) displayLabel.textContent = displayOpen ? 'Hide Display' : 'Display';
     }
-    document.querySelectorAll('.gm-display-share-bar, [data-display-doc-path]').forEach((el) => {
-      el.hidden = isNonGmLan;
-      el.style.display = isNonGmLan ? 'none' : '';
-    });
+    syncDisplayDocButtons();
+    if (displayOpen !== displayPopoutWasOpen) {
+      displayPopoutWasOpen = displayOpen;
+      window.dispatchEvent(new CustomEvent('gm-display-changed', { detail: { open: displayOpen } }));
+    }
     const viewer = document.getElementById('viewerFrame');
     viewer?.classList.toggle('tools-popout-open', toolsOpen);
     viewer?.classList.toggle('map-popout-open', mapOpen);
@@ -1049,6 +1068,9 @@
       displayToggle.className = 'gm-current-document-sticky-action';
       displayToggle.dataset.displayDocPath = String(activeDocument.path || '');
       displayToggle.dataset.displayCompact = 'true';
+      const showShare = isDisplayPopoutOpen();
+      displayToggle.hidden = !showShare;
+      displayToggle.style.display = showShare ? '' : 'none';
       displayToggle.addEventListener('click', () => toggleDisplayDocument(activeDocument));
       actions.append(displayToggle);
     }
@@ -3152,10 +3174,15 @@
     if (isDisplayableDocument(activeDocument) && !(window.GM.lan?.me && window.GM.lan.me.role !== 'gm')) {
       const shareBar = document.createElement('div');
       shareBar.className = 'gm-display-share-bar';
+      const showShare = isDisplayPopoutOpen();
+      shareBar.hidden = !showShare;
+      shareBar.style.display = showShare ? '' : 'none';
       const shareBtn = document.createElement('button');
       shareBtn.type = 'button';
       shareBtn.className = 'gm-display-share-button';
       shareBtn.dataset.displayDocPath = String(activeDocument.path || '');
+      shareBtn.hidden = !showShare;
+      shareBtn.style.display = showShare ? '' : 'none';
       shareBtn.addEventListener('click', () => toggleDisplayDocument(activeDocument, panels));
       shareBar.appendChild(shareBtn);
       panelBody.appendChild(shareBar);

@@ -2,10 +2,10 @@
   "version": 1,
   "history": [
     {
-      "id": "_oeb5G3z-KvH",
-      "timestamp": 1798133849000,
+      "id": "4bKxnmifltl5",
+      "timestamp": 1798154087387,
       "name": "GM",
-      "markup": "<div class=\"dice-visual-results\" aria-label=\"Rolled dice\"><div class=\"die-visual-group\"><span class=\"die-visual-title\">Trait d6</span><div class=\"die-visual-faces\"><span class=\"die-visual-face d6\" style=\"--die-color:#7cc4ff;--die-ink:#17202b\" role=\"img\" aria-label=\"d6 shows 5\"><small>d6</small><strong>5</strong></span></div></div><div class=\"die-visual-group not-kept\"><span class=\"die-visual-title\">Wild</span><div class=\"die-visual-faces\"><span class=\"die-visual-face d6\" style=\"--die-color:#f1c876;--die-ink:#17202b\" role=\"img\" aria-label=\"d6 shows 1\"><small>d6</small><strong>1</strong></span></div></div></div><div class=\"multi-result-list\"><div class=\"multi-result-row kept\"><span class=\"multi-die-name\">Trait d6:</span><span class=\"multi-die-total\">5 = 5</span><strong>SUCCESS<span class=\"roll-outcome-marks\" role=\"img\" aria-label=\"Success\"><span class=\"roll-outcome-mark success\" aria-hidden=\"true\">✓</span></span></strong></div><div class=\"multi-result-row dropped\"><span class=\"multi-die-name\">Wild:</span><span class=\"multi-die-total\">1 = 1</span><strong>NOT KEPT</strong></div></div>"
+      "markup": "<div class=\"dice-visual-results\" aria-label=\"Rolled dice\"><div class=\"die-visual-group\"><span class=\"die-visual-title\">Trait d6</span><div class=\"die-visual-faces\"><span class=\"die-visual-face d6\" style=\"--die-color:#7cc4ff;--die-ink:#17202b\" role=\"img\" aria-label=\"d6 shows 4\"><small>d6</small><strong>4</strong></span></div></div><div class=\"die-visual-group not-kept\"><span class=\"die-visual-title\">Wild</span><div class=\"die-visual-faces\"><span class=\"die-visual-face d6\" style=\"--die-color:#f1c876;--die-ink:#17202b\" role=\"img\" aria-label=\"d6 shows 4\"><small>d6</small><strong>4</strong></span></div></div></div><div class=\"multi-result-list\"><div class=\"multi-result-row kept\"><span class=\"multi-die-name\">Trait d6:</span><span class=\"multi-die-total\">4 = 4</span><strong>SUCCESS<span class=\"roll-outcome-marks\" role=\"img\" aria-label=\"Success\"><span class=\"roll-outcome-mark success\" aria-hidden=\"true\">✓</span></span></strong></div><div class=\"multi-result-row dropped\"><span class=\"multi-die-name\">Wild:</span><span class=\"multi-die-total\">4 = 4</span><strong>NOT KEPT</strong></div></div>"
     }
   ]
 }

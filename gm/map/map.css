@@ -199,3 +199,20 @@ html.display-mode #mapCanvas,
 html.display-mode #atmosphereCanvas {
   pointer-events: none !important;
 }
+
+/* In LAN player view, hide controls that are never activated for players. */
+body.lan-player #undoButton,
+body.lan-player #redoButton,
+body.lan-player #clearAll,
+body.lan-player .map-quick-divider,
+body.lan-player #mapControlsPanel .file-button,
+body.lan-player #clearBackground,
+body.lan-player #calibrateScale,
+body.lan-player #scaleReadout,
+body.lan-player #mapControlsPanel .grid-toggle,
+body.lan-player .map-control-panel .control-divider,
+body.lan-player .map-scene-storage-row,
+body.lan-player .atmosphere-field,
+body.lan-player .soundboard-group {
+  display: none !important;
+}

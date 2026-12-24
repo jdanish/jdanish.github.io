@@ -77,8 +77,8 @@
   "atmosphere": {
     "particles": "mist",
     "mood": "dungeon",
-    "audio": "none",
-    "volume": 0.35
+    "audio": "wind",
+    "volume": 1
   },
   "zoom": 0.9852663939266497
 }

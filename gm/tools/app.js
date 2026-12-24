@@ -1629,7 +1629,8 @@
     if (!btn) return;
     const lanUser = parentGM()?.lan?.me;
     const isNonGmPlayer = Boolean(lanUser && lanUser.role !== 'gm');
-    const shouldHide = isNonGmPlayer || isPhoneDisplayViewport();
+    const displayOpen = Boolean(hostWindow()?.GM?.isDisplayPopoutOpen?.());
+    const shouldHide = isNonGmPlayer || isPhoneDisplayViewport() || !displayOpen;
     btn.hidden = shouldHide;
     btn.style.display = shouldHide ? 'none' : '';
     btn.setAttribute('aria-pressed', String(initiativeDisplayVisible));
@@ -3980,6 +3981,7 @@
   broadcastPublicDiceRolls();
   if(hostWindow()){
     try { hostWindow().addEventListener('gm-lan-changed', () => { syncInitiativeDisplayToggle(); renderDiceHistory(); }); } catch {}
+    try { hostWindow().addEventListener('gm-display-changed', syncInitiativeDisplayToggle); } catch {}
     try {
       const mq = (hostWindow() || window).matchMedia && (hostWindow() || window).matchMedia(PHONE_DISPLAY_MEDIA);
       if (mq && mq.addEventListener) mq.addEventListener('change', syncInitiativeDisplayToggle);

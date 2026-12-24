@@ -552,6 +552,7 @@
       loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
       setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
       if (lan.me.role === 'player') {
+        document.body.classList.add('lan-player');
         setMode('select');
         const savedScenesRow = document.querySelector('.map-scene-storage-row');
         if (savedScenesRow) { savedScenesRow.hidden = true; savedScenesRow.style.display = 'none'; }

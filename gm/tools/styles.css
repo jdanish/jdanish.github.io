@@ -555,9 +555,7 @@ body.lan-player #deckPanel :is(button, input, select, textarea):disabled,
 body.lan-player #chasePanel :is(button, input, select, textarea):disabled,
 body.lan-player #dramaticPanel :is(button, input, select, textarea):disabled,
 body.lan-player #resetToolsTabButton:disabled {
-  opacity: .38 !important;
-  filter: grayscale(.85);
-  cursor: not-allowed !important;
+  display: none !important;
 }
 .dice-results-section { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 13px; }
 .dice-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
