@@ -2,6 +2,7 @@
 type: monster
 name: Dragon
 portrait: images/dragon.png
+statuses: []
 ---
 
 # Dragon

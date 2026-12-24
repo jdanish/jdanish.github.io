@@ -7,7 +7,7 @@
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="map.css?v=polish-ux-20261223">
+  <link rel="stylesheet" href="map.css?v=map-atmosphere-status-rings-20261223">
 </head>
 <body>
   <main class="map-app">
@@ -33,6 +33,7 @@
         <button type="button" class="map-subtab" id="tokensControlsTab" role="tab" aria-selected="false" aria-controls="tokensControlsPanel">Tokens &amp; Objects</button>
         <button type="button" class="map-subtab" id="templatesControlsTab" role="tab" aria-selected="false" aria-controls="templatesControlsPanel">Templates</button>
         <button type="button" class="map-subtab" id="fogControlsTab" role="tab" aria-selected="false" aria-controls="fogControlsPanel">Fog</button>
+        <button type="button" class="map-subtab" id="atmosphereControlsTab" role="tab" aria-selected="false" aria-controls="atmosphereControlsPanel">Atmosphere</button>
       </div>
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
@@ -112,12 +113,48 @@
           <label class="map-width fog-brush-control"><span>Darkness</span><input id="fogOpacity" type="range" min="20" max="100" step="5" value="100" aria-label="Fog darkness"><output id="fogOpacityValue">100%</output></label>
           <button class="tool-button danger-action" id="clearFog" type="button" title="Remove all fog from this scene">Clear fog</button>
         </section>
+        <section class="map-control-panel atmosphere-panel" id="atmosphereControlsPanel" role="tabpanel" aria-labelledby="atmosphereControlsTab" hidden>
+          <label class="atmosphere-field"><span>Mood</span><select id="atmosphereMood" aria-label="Scene mood tint">
+            <option value="none">None</option>
+            <option value="tavern">Tavern Amber</option>
+            <option value="dungeon">Dungeon Blue</option>
+            <option value="scifi">Neon Sci-Fi</option>
+            <option value="forest">Forest Mist</option>
+            <option value="crimson">Blood Moon</option>
+          </select></label>
+          <label class="atmosphere-field"><span>Overlay</span><select id="atmosphereParticles" aria-label="Scene particle overlay">
+            <option value="none">None</option>
+            <option value="dust">Floating Dust</option>
+            <option value="embers">Rising Embers</option>
+            <option value="rain">Falling Rain</option>
+          </select></label>
+          <span class="control-divider" aria-hidden="true"></span>
+          <label class="atmosphere-field"><span>Ambient</span><select id="atmosphereAudio" aria-label="Ambient audio track">
+            <option value="none">Off</option>
+            <option value="rain">Rain</option>
+            <option value="wind">Wind</option>
+            <option value="tavern">Tavern Murmur</option>
+            <option value="hum">Ship Hum</option>
+          </select></label>
+          <label class="map-width atmosphere-volume"><span>Vol</span><input id="atmosphereVolume" type="range" min="0" max="100" step="5" value="35" aria-label="Ambient audio volume"></label>
+          <button class="tool-button" id="ambientAudioToggle" type="button" aria-pressed="false" title="Play or mute ambient audio">🔇 <span>Audio off</span></button>
+          <span class="control-divider" aria-hidden="true"></span>
+          <div class="soundboard-group" role="group" aria-label="One-shot sound effects">
+            <span class="palette-caption">SFX</span>
+            <button class="tool-button sfx-button" data-sfx="door" type="button" title="Play door creak sound">🚪 Door</button>
+            <button class="tool-button sfx-button" data-sfx="thunder" type="button" title="Play thunder sound">⛈ Thunder</button>
+            <button class="tool-button sfx-button" data-sfx="blaster" type="button" title="Play blaster sound">⚡ Blaster</button>
+            <button class="tool-button sfx-button" data-sfx="sword" type="button" title="Play sword clash sound">⚔ Clash</button>
+          </div>
+        </section>
       </div>
       <p class="map-status" id="mapStatus" role="status" aria-live="polite">Choose a background image or start with a blank map. Drag markers to move them.</p>
     </header>
     <section class="map-workspace" id="mapWorkspace" aria-label="Map workspace">
       <div class="map-stage-wrap" id="stageWrap">
       <canvas id="mapCanvas" width="1800" height="1200" aria-label="Map drawing canvas"></canvas>
+      <div class="atmosphere-tint" id="atmosphereTint" data-mood="none" aria-hidden="true"></div>
+      <canvas class="atmosphere-canvas" id="atmosphereCanvas" width="1800" height="1200" aria-hidden="true"></canvas>
       </div>
       <div class="map-scale-overlay" id="scaleOverlay" hidden><span class="scale-bar"></span><span class="scale-label"></span></div>
       <div class="map-empty-hint" id="emptyHint"><strong>Your map starts here</strong><span>Load a map image, add markers, or sketch on the blank canvas.</span></div>
@@ -158,6 +195,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=default-object-icons-20261223"></script>
+  <script src="map.js?v=map-atmosphere-status-rings-20261223"></script>
 </body>
 </html>

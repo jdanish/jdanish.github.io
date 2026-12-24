@@ -5,6 +5,9 @@
   const canvas = $('mapCanvas'), ctx = canvas.getContext('2d');
   const fogCanvas = document.createElement('canvas'); fogCanvas.width = W; fogCanvas.height = H;
   const fogCtx = fogCanvas.getContext('2d');
+  const atmosphereCanvas = $('atmosphereCanvas');
+  const atmosphereCtx = atmosphereCanvas ? atmosphereCanvas.getContext('2d') : null;
+  const atmosphereTint = $('atmosphereTint');
   const workspace = $('mapWorkspace'), stage = $('stageWrap');
   const defaultObjectIcons = [
     { icon: '🌲', name: 'Tree' }, { icon: '🚪', name: 'Door' }, { icon: '🏠', name: 'Building' },
@@ -12,8 +15,22 @@
   ];
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
   const resolveObjectIcons = (icons) => (Array.isArray(icons) && icons.length ? icons : copyDefaultObjectIcons());
-  const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), zoom: 0.7 };
-  let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons() }, mode = 'select', selectedId = null, currentStroke = null;
+  const defaultAtmosphere = () => ({ particles: 'none', mood: 'none', audio: 'none', volume: 0.35 });
+  const VALID_PARTICLES = new Set(['none', 'dust', 'embers', 'rain']);
+  const VALID_MOODS = new Set(['none', 'tavern', 'dungeon', 'scifi', 'forest', 'crimson']);
+  const VALID_AUDIOS = new Set(['none', 'rain', 'wind', 'tavern', 'hum']);
+  function normalizeAtmosphere(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const vol = Number(src.volume);
+    return {
+      particles: VALID_PARTICLES.has(src.particles) ? src.particles : 'none',
+      mood: VALID_MOODS.has(src.mood) ? src.mood : 'none',
+      audio: VALID_AUDIOS.has(src.audio) ? src.audio : 'none',
+      volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
+    };
+  }
+  const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere() }, mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null, mapSavePending = false;
   let mapPings = [];
@@ -25,6 +42,441 @@
   let loadingMap = false;
   const HISTORY_LIMIT = 80;
   const loadedImages = new Map();
+
+  // ---- Token Status Rings & Corner Badges ----
+  const STATUS_RING_STYLES = {
+    bleeding_out:   { color: '#ef4444', pulse: true,  dashed: false, icon: '🩸', priority: 0 },
+    incapacitation: { color: '#ef4444', pulse: true,  dashed: false, icon: '💀', priority: 0 },
+    shaken:         { color: '#f59e0b', pulse: false, dashed: false, icon: '⚡', priority: 1 },
+    stunned:        { color: '#a855f7', pulse: true,  dashed: false, icon: '💫', priority: 2 },
+    distracted:     { color: '#3b82f6', pulse: true,  dashed: false, icon: '😵', priority: 3 },
+    vulnerable:     { color: '#0ea5e9', pulse: false, dashed: false, icon: '🎯', priority: 3 },
+    bound:          { color: '#f97316', pulse: false, dashed: true,  icon: '⛓️', priority: 4 },
+    entangled:      { color: '#f97316', pulse: false, dashed: true,  icon: '🕸️', priority: 4 },
+    panicked:       { color: '#f43f5e', pulse: true,  dashed: false, icon: '😱', priority: 4 },
+    breakdown:      { color: '#8b5cf6', pulse: true,  dashed: false, icon: '🧠', priority: 4 },
+    exhausted:      { color: '#94a3b8', pulse: false, dashed: false, icon: '😮‍💨', priority: 5 },
+    prone:          { color: '#14b8a6', pulse: false, dashed: true,  icon: '⬇️', priority: 5 },
+  };
+  const tokenStatusesByPath = new Map();
+  const tokenStatusesByName = new Map();
+  let statusRefreshInFlight = false;
+  let statusRefreshQueued = false;
+  let lanSyncTick = 0;
+
+  function normalizeDocPath(p) {
+    return String(p || '').trim().replace(/^data\//i, '').replace(/\\/g, '/').toLowerCase();
+  }
+  function parseStatusesFallback(markdown) {
+    const text = String(markdown || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    const matter = text.match(/^---\s*\n([\s\S]*?)\n---(?:\s*\n|$)/);
+    if (!matter) return [];
+    const lines = matter[1].split('\n');
+    const found = [];
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^statuses\s*:\s*(.*)$/i);
+      if (!m) continue;
+      const rest = m[1].trim();
+      if (rest.startsWith('[')) {
+        const inner = rest.replace(/^\[|\]$/g, '').trim();
+        if (inner) {
+          inner.split(',').forEach((raw) => {
+            const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+            if (cleaned) found.push(cleaned);
+          });
+        }
+      } else if (rest) {
+        found.push(rest.replace(/^['"]|['"]$/g, ''));
+      } else {
+        for (let j = i + 1; j < lines.length; j++) {
+          const item = lines[j].match(/^\s+-\s*(.+)$/);
+          if (!item) break;
+          found.push(item[1].trim().replace(/^['"]|['"]$/g, ''));
+        }
+      }
+      break;
+    }
+    const counts = new Map();
+    found.forEach((raw) => {
+      const parts = raw.split(':');
+      const id = String(parts[0] || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (!id) return;
+      const count = parts.length > 1 ? Math.max(1, parseInt(parts[1], 10) || 1) : 1;
+      counts.set(id, (counts.get(id) || 0) + count);
+    });
+    return [...counts.entries()].map(([id, count]) => ({ id, count }));
+  }
+  function parseStatusesFromMarkdown(markdown) {
+    const sidebar = hostGM()?.sidebarData;
+    if (typeof sidebar?.parseDocumentStatuses === 'function') {
+      try {
+        const parsed = sidebar.parseDocumentStatuses(markdown);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .map((item) => typeof item === 'string' ? { id: item.toLowerCase(), count: 1 } : { id: String(item?.id || '').toLowerCase(), count: Math.max(1, Number(item?.count) || 1) })
+            .filter((item) => item.id);
+        }
+      } catch {}
+    }
+    return parseStatusesFallback(markdown);
+  }
+  function statusStyleFor(id) {
+    const key = String(id || '').toLowerCase();
+    const base = STATUS_RING_STYLES[key] || { color: '#38bdf8', pulse: false, dashed: false, icon: '•', priority: 10 };
+    const catalogEntry = hostGM()?.statuses?.getById?.(key);
+    return {
+      ...base,
+      icon: catalogEntry?.icon || base.icon,
+    };
+  }
+  function getTokenStatuses(marker) {
+    if (!marker || marker.kind !== 'token') return [];
+    let list = null;
+    if (marker.sourcePath) {
+      const norm = normalizeDocPath(marker.sourcePath);
+      if (tokenStatusesByPath.has(norm)) list = tokenStatusesByPath.get(norm);
+    }
+    if (!list && marker.name) {
+      const key = String(marker.name).trim().toLowerCase();
+      if (tokenStatusesByName.has(key)) list = tokenStatusesByName.get(key);
+    }
+    if (!Array.isArray(list) || !list.length) return [];
+    return [...list].sort((a, b) => statusStyleFor(a.id).priority - statusStyleFor(b.id).priority);
+  }
+  function hasPulsingTokens() {
+    return (scene.markers || []).some((marker) => {
+      if (marker.kind !== 'token') return false;
+      return getTokenStatuses(marker).some((entry) => statusStyleFor(entry.id).pulse);
+    });
+  }
+  async function refreshTokenStatuses() {
+    if (statusRefreshInFlight) { statusRefreshQueued = true; return; }
+    const data = hostGM()?.data;
+    if (typeof data?.readFile !== 'function') return;
+    const tokenMarkers = (scene.markers || []).filter((marker) => marker.kind === 'token' && marker.sourcePath);
+    if (!tokenMarkers.length) {
+      if (tokenStatusesByPath.size || tokenStatusesByName.size) {
+        tokenStatusesByPath.clear(); tokenStatusesByName.clear(); render(); ensureAnimationLoop();
+      }
+      return;
+    }
+    statusRefreshInFlight = true;
+    try {
+      const uniquePaths = [...new Set(tokenMarkers.map((m) => String(m.sourcePath).replace(/^data\//i, '')))];
+      const nextByPath = new Map();
+      const nextByName = new Map();
+      await Promise.all(uniquePaths.map(async (docPath) => {
+        try {
+          const md = await data.readFile(docPath);
+          if (typeof md !== 'string') return;
+          const statuses = parseStatusesFromMarkdown(md);
+          const norm = normalizeDocPath(docPath);
+          nextByPath.set(norm, statuses);
+          tokenMarkers.forEach((m) => {
+            if (normalizeDocPath(m.sourcePath) === norm && m.name) {
+              nextByName.set(String(m.name).trim().toLowerCase(), statuses);
+            }
+          });
+        } catch {}
+      }));
+      const prevSig = JSON.stringify([...tokenStatusesByPath.entries()].sort());
+      const nextSig = JSON.stringify([...nextByPath.entries()].sort());
+      if (prevSig !== nextSig) {
+        tokenStatusesByPath.clear(); nextByPath.forEach((v, k) => tokenStatusesByPath.set(k, v));
+        tokenStatusesByName.clear(); nextByName.forEach((v, k) => tokenStatusesByName.set(k, v));
+        render();
+        ensureAnimationLoop();
+      }
+    } finally {
+      statusRefreshInFlight = false;
+      if (statusRefreshQueued) { statusRefreshQueued = false; refreshTokenStatuses(); }
+    }
+  }
+
+  // ---- Ambient Scene Presets (Tint, Particles, Web Audio API) ----
+  let atmosphereParticlesList = [];
+  let atmosphereParticleType = 'none';
+  let animationRafId = 0;
+  let lastAnimTime = 0;
+
+  function initParticles(type) {
+    atmosphereParticleType = type;
+    atmosphereParticlesList = [];
+    if (type === 'none') return;
+    const count = type === 'rain' ? 140 : type === 'embers' ? 55 : 48;
+    for (let i = 0; i < count; i++) {
+      if (type === 'rain') {
+        atmosphereParticlesList.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          len: 16 + Math.random() * 20,
+          speed: 520 + Math.random() * 260,
+          alpha: 0.22 + Math.random() * 0.28,
+        });
+      } else if (type === 'embers') {
+        atmosphereParticlesList.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 1.5 + Math.random() * 3.2,
+          vy: 26 + Math.random() * 48,
+          vx: (Math.random() - 0.5) * 18,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.45 + Math.random() * 0.45,
+        });
+      } else {
+        atmosphereParticlesList.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 1.5 + Math.random() * 3.5,
+          vx: 8 + Math.random() * 14,
+          vy: (Math.random() - 0.5) * 10,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.22 + Math.random() * 0.34,
+        });
+      }
+    }
+  }
+  function drawAtmosphereParticles(dt, now) {
+    if (!atmosphereCtx) return;
+    atmosphereCtx.clearRect(0, 0, W, H);
+    const type = scene.atmosphere?.particles || 'none';
+    if (type !== atmosphereParticleType) initParticles(type);
+    if (type === 'none') return;
+    atmosphereCtx.save();
+    if (type === 'rain') {
+      atmosphereCtx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+      atmosphereCtx.lineWidth = 1.6;
+      atmosphereCtx.beginPath();
+      for (const p of atmosphereParticlesList) {
+        p.y += p.speed * dt;
+        p.x -= p.speed * 0.16 * dt;
+        if (p.y > H + p.len) { p.y = -p.len; p.x = Math.random() * (W + 260); }
+        if (p.x < -30) p.x += W + 60;
+        atmosphereCtx.moveTo(p.x, p.y);
+        atmosphereCtx.lineTo(p.x - p.len * 0.16, p.y + p.len);
+      }
+      atmosphereCtx.stroke();
+    } else if (type === 'embers') {
+      for (const p of atmosphereParticlesList) {
+        p.y -= p.vy * dt;
+        p.x += (p.vx + Math.sin(now / 900 + p.phase) * 16) * dt;
+        if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
+        if (p.x < -10) p.x = W + 10;
+        if (p.x > W + 10) p.x = -10;
+        const flicker = 0.7 + 0.3 * Math.sin(now / 260 + p.phase * 2);
+        atmosphereCtx.fillStyle = `rgba(251, 146, 60, ${(p.alpha * flicker).toFixed(2)})`;
+        atmosphereCtx.beginPath();
+        atmosphereCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        atmosphereCtx.fill();
+      }
+    } else if (type === 'dust') {
+      for (const p of atmosphereParticlesList) {
+        p.x += p.vx * dt;
+        p.y += (p.vy + Math.sin(now / 1200 + p.phase) * 8) * dt;
+        if (p.x > W + 10) p.x = -10;
+        if (p.y < -10) p.y = H + 10;
+        if (p.y > H + 10) p.y = -10;
+        const twinkle = 0.65 + 0.35 * Math.sin(now / 1100 + p.phase);
+        atmosphereCtx.fillStyle = `rgba(254, 243, 199, ${(p.alpha * twinkle).toFixed(2)})`;
+        atmosphereCtx.beginPath();
+        atmosphereCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        atmosphereCtx.fill();
+      }
+    }
+    atmosphereCtx.restore();
+  }
+  function applyAtmosphereUI() {
+    const atm = normalizeAtmosphere(scene.atmosphere);
+    scene.atmosphere = atm;
+    if (atmosphereTint) atmosphereTint.dataset.mood = atm.mood;
+    if ($('atmosphereMood')) $('atmosphereMood').value = atm.mood;
+    if ($('atmosphereParticles')) $('atmosphereParticles').value = atm.particles;
+    if ($('atmosphereAudio')) $('atmosphereAudio').value = atm.audio;
+    if ($('atmosphereVolume')) $('atmosphereVolume').value = String(Math.round(atm.volume * 100));
+    if (atm.particles !== atmosphereParticleType) initParticles(atm.particles);
+    if (atm.particles === 'none' && atmosphereCtx) atmosphereCtx.clearRect(0, 0, W, H);
+    updateAmbientAudioToggleUI();
+    ensureAnimationLoop();
+  }
+  function needsAnimation() {
+    return (scene.atmosphere?.particles && scene.atmosphere.particles !== 'none') || hasPulsingTokens();
+  }
+  function animationStep(now) {
+    if (!needsAnimation()) { animationRafId = 0; lastAnimTime = 0; return; }
+    const dt = lastAnimTime ? Math.min(0.08, Math.max(0.001, (now - lastAnimTime) / 1000)) : 0.016;
+    lastAnimTime = now;
+    if (scene.atmosphere?.particles && scene.atmosphere.particles !== 'none') {
+      drawAtmosphereParticles(dt, now);
+    }
+    if (hasPulsingTokens()) render();
+    animationRafId = requestAnimationFrame(animationStep);
+  }
+  function ensureAnimationLoop() {
+    if (needsAnimation()) {
+      if (!animationRafId) { lastAnimTime = 0; animationRafId = requestAnimationFrame(animationStep); }
+    } else if (animationRafId) {
+      cancelAnimationFrame(animationRafId);
+      animationRafId = 0;
+      lastAnimTime = 0;
+    }
+  }
+
+  // ---- Pure Web Audio API Ambient Beds & One-Shot Soundboard ----
+  let audioCtx = null;
+  let ambientNodes = null;
+  let ambientGainNode = null;
+  let ambientPlaying = false;
+  let activeAmbientTrack = 'none';
+
+  function getAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function createNoiseBuffer(ac, seconds = 2) {
+    const len = ac.sampleRate * seconds;
+    const buffer = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.08) * 1.4;
+    }
+    return buffer;
+  }
+  function stopAmbientBed() {
+    if (ambientNodes) {
+      ambientNodes.forEach((n) => { try { n.stop?.(); n.disconnect?.(); } catch {} });
+      ambientNodes = null;
+    }
+    if (ambientGainNode) {
+      try { ambientGainNode.disconnect(); } catch {}
+      ambientGainNode = null;
+    }
+    activeAmbientTrack = 'none';
+  }
+  function startAmbientBed(track) {
+    stopAmbientBed();
+    if (!ambientPlaying || !track || track === 'none') return;
+    const ac = getAudioCtx();
+    if (!ac) return;
+    const vol = Math.max(0, Math.min(1, Number(scene.atmosphere?.volume ?? 0.35)));
+    const master = ac.createGain();
+    master.gain.value = vol * 0.45;
+    master.connect(ac.destination);
+    ambientGainNode = master;
+    const nodes = [];
+    if (track === 'rain') {
+      const src = ac.createBufferSource(); src.buffer = createNoiseBuffer(ac, 3); src.loop = true;
+      const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1100; filter.Q.value = 0.45;
+      const hi = ac.createBiquadFilter(); hi.type = 'lowpass'; hi.frequency.value = 3200;
+      src.connect(filter); filter.connect(hi); hi.connect(master); src.start();
+      nodes.push(src, filter, hi);
+    } else if (track === 'wind') {
+      const src = ac.createBufferSource(); src.buffer = createNoiseBuffer(ac, 3); src.loop = true;
+      const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 380; filter.Q.value = 2.6;
+      const lfo = ac.createOscillator(); lfo.frequency.value = 0.14;
+      const lfoGain = ac.createGain(); lfoGain.gain.value = 210;
+      lfo.connect(lfoGain); lfoGain.connect(filter.frequency); lfo.start();
+      src.connect(filter); filter.connect(master); src.start();
+      nodes.push(src, filter, lfo, lfoGain);
+    } else if (track === 'tavern') {
+      const src = ac.createBufferSource(); src.buffer = createNoiseBuffer(ac, 3); src.loop = true;
+      const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 520;
+      const osc = ac.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 110;
+      const oscGain = ac.createGain(); oscGain.gain.value = 0.06;
+      src.connect(filter); filter.connect(master); src.start();
+      osc.connect(oscGain); oscGain.connect(master); osc.start();
+      nodes.push(src, filter, osc, oscGain);
+    } else if (track === 'hum') {
+      const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = 62;
+      const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 124.5;
+      const g2 = ac.createGain(); g2.gain.value = 0.18;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+      o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(master);
+      o1.start(); o2.start();
+      nodes.push(o1, o2, g2, lp);
+    }
+    ambientNodes = nodes;
+    activeAmbientTrack = track;
+  }
+  function updateAmbientAudioToggleUI() {
+    const btn = $('ambientAudioToggle');
+    if (!btn) return;
+    const track = scene.atmosphere?.audio || 'none';
+    const active = ambientPlaying && track !== 'none';
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    btn.innerHTML = active ? '🔊 <span>Audio on</span>' : '🔇 <span>Audio off</span>';
+  }
+  function playOneShotSfx(kind) {
+    const ac = getAudioCtx();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const vol = Math.max(0.15, Math.min(1, Number(scene.atmosphere?.volume ?? 0.35)));
+    const master = ac.createGain();
+    master.gain.value = vol * 0.6;
+    master.connect(ac.destination);
+    if (kind === 'door') {
+      const osc = ac.createOscillator(); osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(68, now + 0.55);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 0.95);
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(420, now); bp.Q.value = 5.5;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.55, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      osc.connect(bp); bp.connect(g); g.connect(master);
+      osc.start(now); osc.stop(now + 1.2);
+    } else if (kind === 'thunder') {
+      const src = ac.createBufferSource(); src.buffer = createNoiseBuffer(ac, 3);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(900, now);
+      lp.frequency.exponentialRampToValueAtTime(110, now + 2.2);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(1.1, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
+      src.connect(lp); lp.connect(g); g.connect(master);
+      src.start(now); src.stop(now + 2.7);
+    } else if (kind === 'blaster') {
+      const osc = ac.createOscillator(); osc.type = 'square';
+      osc.frequency.setValueAtTime(1480, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.24);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.42, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(lp); lp.connect(g); g.connect(master);
+      osc.start(now); osc.stop(now + 0.28);
+    } else if (kind === 'sword') {
+      [1820, 2710, 3940].forEach((freq, idx) => {
+        const osc = ac.createOscillator(); osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.55);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.28 / (idx + 1), now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.55 + idx * 0.08);
+        osc.connect(g); g.connect(master);
+        osc.start(now); osc.stop(now + 0.72);
+      });
+      const n = ac.createBufferSource(); n.buffer = createNoiseBuffer(ac, 0.3);
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
+      const ng = ac.createGain();
+      ng.gain.setValueAtTime(0.5, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      n.connect(hp); hp.connect(ng); ng.connect(master);
+      n.start(now); n.stop(now + 0.16);
+    }
+  }
 
   function status(message) { $('mapStatus').textContent = message; }
   function setMapSaveStatus(label, title = '') {
@@ -87,7 +539,7 @@
         const pingResult = await lan.api('/api/map-pings');
         mapPings = Array.isArray(pingResult.pings) ? pingResult.pings : [];
         const stored = result.scene;
-        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), atmosphere: normalizeAtmosphere(stored.atmosphere), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
         else if (lan.me.role === 'gm') {
           const databaseHandle = await database();
           const localScene = await new Promise((resolve, reject) => {
@@ -96,12 +548,12 @@
             request.onerror = () => reject(request.error);
           });
           if (localScene && typeof localScene === 'object') {
-            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: resolveObjectIcons(localScene.objectIcons), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
+            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: resolveObjectIcons(localScene.objectIcons), atmosphere: normalizeAtmosphere(localScene.atmosphere), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
             seedSharedMap = true;
           }
         }
       } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
-      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes();
+      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
       setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
       if (lan.me.role === 'player') {
         setMode('select');
@@ -116,6 +568,9 @@
         $('templatesControlsTab').disabled = false;
         $('tokensControlsTab').hidden = true;
         $('fogControlsTab').hidden = true;
+        $('atmosphereControlsTab').disabled = false;
+        if ($('ambientAudioToggle')) $('ambientAudioToggle').disabled = false;
+        if ($('atmosphereVolume')) $('atmosphereVolume').disabled = false;
         $('mapPingButton').disabled = false;
         $('undoButton').disabled = true; $('redoButton').disabled = true; $('clearAll').disabled = true;
         document.querySelectorAll('#templatesControlsPanel button').forEach((control) => { control.disabled = false; });
@@ -139,9 +594,11 @@
           const compareScene = latest.scene ? { ...latest.scene, zoom: scene.zoom } : null;
           if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
             loadingMap = true;
-            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: resolveObjectIcons(latest.scene.objectIcons), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
-            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; render(); updateScale(); updateEmptyHint();
+            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: resolveObjectIcons(latest.scene.objectIcons), atmosphere: normalizeAtmosphere(latest.scene.atmosphere), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
+            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; applyAtmosphereUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateScale(); updateEmptyHint(); refreshTokenStatuses();
           }
+          lanSyncTick++;
+          if (lanSyncTick % 2 === 0) refreshTokenStatuses();
           if (!mapSavePending && $('mapSaveStatus').textContent === 'Syncing…') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
         } catch {}
       }, 1800);
@@ -170,7 +627,7 @@
       });
       if (stored && typeof stored === 'object') {
         hasStoredState = true;
-        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), atmosphere: normalizeAtmosphere(stored.atmosphere), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
       }
     } catch (error) {
       try {
@@ -183,7 +640,7 @@
     scene.grid = { ...initial.grid, ...(scene.grid || {}), angle: 0 };
     scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
     resetHistory();
-    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint();
+    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
     syncSceneDataControls(); refreshSavedScenes();
     setMapSaveStatus(hasStoredState ? 'Saved' : 'Not saved', hasStoredState ? 'Current map saved in this browser' : 'The current map has not been saved yet');
   }
@@ -192,6 +649,7 @@
     return {
       ...scene,
       grid: { ...(scene.grid || {}) }, scale: { ...(scene.scale || {}) },
+      atmosphere: normalizeAtmosphere(scene.atmosphere),
       objectIcons: (scene.objectIcons || []).map((item) => ({ ...item })),
       markers: (scene.markers || []).map((marker) => ({ ...marker })),
       strokes: (scene.strokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
@@ -271,6 +729,7 @@
       ...initial, ...saved,
       grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
       scale: { ...initial.scale, ...(saved.scale || {}) },
+      atmosphere: normalizeAtmosphere(saved.atmosphere),
       objectIcons: resolveObjectIcons(saved.objectIcons),
       markers: Array.isArray(saved.markers) ? saved.markers : [],
       strokes: Array.isArray(saved.strokes) ? saved.strokes : [],
@@ -280,7 +739,7 @@
     scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null;
     $('gridVisible').checked = scene.gridVisible !== false;
-    fitMarkersToGrid(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
+    fitMarkersToGrid(); applyAtmosphereUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
     lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons(); saveSoon();
   }
   function undoScene() {
@@ -404,6 +863,56 @@
     }
     ctx.beginPath(); ctx.arc(x, y, outerRadius, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
+
+    // Status halo ring & corner icon badges mirrored from YAML statuses:
+    const activeStatuses = getTokenStatuses(marker);
+    if (activeStatuses.length) {
+      const primary = statusStyleFor(activeStatuses[0].id);
+      const pulseWave = primary.pulse ? (0.5 + 0.5 * Math.sin(performance.now() / 320)) : 0;
+      const haloRadius = outerRadius + 4.5 + pulseWave * 3.5;
+      ctx.save();
+      ctx.strokeStyle = primary.color;
+      ctx.lineWidth = primary.pulse ? 3.5 + pulseWave * 2 : 3.5;
+      ctx.globalAlpha = primary.pulse ? 0.62 + pulseWave * 0.38 : 0.92;
+      if (primary.dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(x, y, haloRadius, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (primary.pulse) {
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.25 + (1 - pulseWave) * 0.35;
+        ctx.beginPath(); ctx.arc(x, y, haloRadius + 4 + pulseWave * 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+
+      const badgeR = Math.max(10, Math.min(14, size * 0.2));
+      const arcR = outerRadius + 2;
+      const shown = activeStatuses.length > 3 ? activeStatuses.slice(0, 3) : activeStatuses;
+      const extraCount = activeStatuses.length > 3 ? activeStatuses.length - 3 : 0;
+      const slots = extraCount > 0 ? [...shown, { id: '__more__', count: extraCount }] : shown;
+      const startAngle = -Math.PI * 0.42;
+      const angleStep = 0.52;
+      slots.forEach((entry, idx) => {
+        const angle = startAngle + idx * angleStep;
+        const bx = x + Math.cos(angle) * arcR;
+        const by = y + Math.sin(angle) * arcR;
+        const isMore = entry.id === '__more__';
+        const st = isMore ? { color: '#94a3b8', icon: `+${entry.count}` } : statusStyleFor(entry.id);
+        ctx.save();
+        ctx.fillStyle = '#0f172ae8';
+        ctx.strokeStyle = st.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, badgeR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = isMore
+          ? `700 ${Math.round(badgeR * 0.95)}px system-ui`
+          : `${Math.round(badgeR * 1.15)}px "Apple Color Emoji","Segoe UI Emoji",system-ui`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.icon, bx, by + 0.5);
+        ctx.restore();
+      });
+    }
+
     drawLabel(marker, x, y + size / 2 + 7);
   }
   function drawLabel(marker, x, y) {
@@ -761,6 +1270,7 @@
       const pointY = Math.max(0, Math.min(H, (anchor.clientY - canvasRect.top) * H / canvasRect.height));
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
+      if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
       requestAnimationFrame(() => {
         const nextCanvasRect = canvas.getBoundingClientRect();
         const canvasLeft = workspace.scrollLeft + nextCanvasRect.left - workspaceRect.left;
@@ -773,10 +1283,12 @@
       const centerY = (workspace.scrollTop + workspace.clientHeight / 2) / (H * old * .7);
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
+      if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
       requestAnimationFrame(() => { workspace.scrollLeft = centerX * W * next * .7 - workspace.clientWidth / 2; workspace.scrollTop = centerY * H * next * .7 - workspace.clientHeight / 2; });
     } else {
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
+      if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
     }
     $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; saveSoon();
   }
@@ -818,8 +1330,9 @@
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
   $('clearAll').addEventListener('click', () => {
     if (!confirm('Clear the map image, sketch, fog, and map items? Default object icons will be kept.')) return;
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
-    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; $('sceneName').value = ''; loadedScenePath = ''; loadedSceneName = ''; render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    stopAmbientBed(); ambientPlaying = false;
+    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; $('sceneName').value = ''; loadedScenePath = ''; loadedSceneName = ''; applyAtmosphereUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
   });
 
   function mapCenter() {
@@ -930,6 +1443,7 @@
     try {
       const image = await loadPortraitData(candidate.portrait);
       addMarker({ kind: 'token', tokenKind: candidate.type === 'monster' ? 'monster' : 'person', name: candidate.name, color: candidate.type === 'monster' ? '#8c5d91' : '#497fb9', image, sourcePath: candidate.path });
+      refreshTokenStatuses();
       statusNode.textContent = `Added ${candidate.name}${image ? ' with portrait' : ' with initials'}.`;
       status(`Imported ${candidate.type}: ${candidate.name}.`);
     } catch (error) { statusNode.textContent = `Could not import ${candidate.name}: ${error?.message || error}`; }
@@ -1213,6 +1727,7 @@
         grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
         scale: { ...initial.scale, ...(saved.scale || {}) },
         objectIcons: resolveObjectIcons(saved.objectIcons),
+        atmosphere: normalizeAtmosphere(saved.atmosphere),
         markers: saved.markers,
         strokes: saved.strokes,
         fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
@@ -1225,7 +1740,7 @@
       fitMarkersToGrid();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
       $('gridVisible').checked = scene.gridVisible; $('sceneName').value = loadedSceneName;
-      setZoom(scene.zoom, false); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton();
+      setZoom(scene.zoom, false); applyAtmosphereUI(); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); refreshTokenStatuses();
       const lan = hostGM()?.lan;
       if (lan?.me?.role === 'gm') {
         clearTimeout(saveTimer);
@@ -1314,7 +1829,7 @@
   returnToMainButton.hidden = !isMapPopout;
   returnToMainButton.style.display = isMapPopout ? 'inline-flex' : 'none';
   if (isMapPopout) returnToMainButton.addEventListener('click', () => window.close());
-  const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'], fog: ['fogControlsTab', 'fogControlsPanel'] };
+  const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'], fog: ['fogControlsTab', 'fogControlsPanel'], atmosphere: ['atmosphereControlsTab', 'atmosphereControlsPanel'] };
   function setControlTab(next, persist = true) {
     const selected = Object.prototype.hasOwnProperty.call(controlTabIds, next) ? next : 'map';
     Object.entries(controlTabIds).forEach(([key, ids]) => {
@@ -1337,10 +1852,58 @@
   let savedControlTab = 'map';
   try { savedControlTab = localStorage.getItem('gm-map-control-tab-v1') || 'map'; } catch {}
   setControlTab(savedControlTab, false);
+  // Atmosphere control bindings
+  $('atmosphereMood')?.addEventListener('change', (event) => {
+    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), mood: event.target.value };
+    applyAtmosphereUI(); saveSoon();
+  });
+  $('atmosphereParticles')?.addEventListener('change', (event) => {
+    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), particles: event.target.value };
+    applyAtmosphereUI(); saveSoon();
+  });
+  $('atmosphereAudio')?.addEventListener('change', (event) => {
+    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), audio: event.target.value };
+    if (scene.atmosphere.audio !== 'none' && ambientPlaying) startAmbientBed(scene.atmosphere.audio);
+    else stopAmbientBed();
+    updateAmbientAudioToggleUI(); saveSoon();
+  });
+  $('atmosphereVolume')?.addEventListener('input', (event) => {
+    const vol = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), volume: vol };
+    if (ambientGainNode) ambientGainNode.gain.value = vol * 0.45;
+  });
+  $('atmosphereVolume')?.addEventListener('change', () => {
+    if (hostGM()?.lan?.me?.role !== 'player') saveSoon();
+  });
+  $('ambientAudioToggle')?.addEventListener('click', () => {
+    ambientPlaying = !ambientPlaying;
+    if (ambientPlaying) {
+      const track = scene.atmosphere?.audio || 'none';
+      if (track === 'none') {
+        ambientPlaying = false;
+        status('Choose an ambient track first (Rain, Wind, Tavern Murmur, or Ship Hum).');
+      } else {
+        startAmbientBed(track);
+      }
+    } else {
+      stopAmbientBed();
+    }
+    updateAmbientAudioToggleUI();
+  });
+  document.querySelectorAll('[data-sfx]').forEach((button) => {
+    button.addEventListener('click', () => playOneShotSfx(button.dataset.sfx));
+  });
+  try {
+    const host = window.parent !== window ? window.parent : window.opener;
+    host?.addEventListener?.('gm-lan-changed', refreshTokenStatuses);
+    host?.addEventListener?.('gm-active-document-statuses-changed', refreshTokenStatuses);
+    host?.addEventListener?.('gm-status-catalog-updated', () => { render(); refreshTokenStatuses(); });
+  } catch {}
   window.addEventListener('message', (event) => {
     if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
-    if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); }
+    if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses(); }
     if (event.data?.type === 'gm-open-saved-map' && event.data.path) loadSceneFromDataFolder(event.data.path);
+    if (event.data?.type === 'gm-refresh-initiative-documents') refreshTokenStatuses();
   });
   const mapReady = loadScene();
   window.GMMap = {

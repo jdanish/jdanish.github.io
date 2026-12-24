@@ -139,3 +139,27 @@ html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-co
   .marker-button{min-width:40px;min-height:40px;font-size:17px}
   .map-color input[type="color"]{width:38px;height:34px}
 }
+
+/* Atmosphere mood tint and particle overlay */
+.map-stage-wrap{position:relative;overflow:hidden}
+.atmosphere-tint,.atmosphere-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:background-color .35s ease,box-shadow .35s ease}
+.atmosphere-tint{z-index:2;mix-blend-mode:multiply;background:transparent}
+.atmosphere-tint[data-mood="tavern"]{background:rgba(245,158,11,.22);box-shadow:inset 0 0 120px rgba(120,53,15,.42)}
+.atmosphere-tint[data-mood="dungeon"]{background:rgba(30,58,138,.28);box-shadow:inset 0 0 140px rgba(15,23,42,.55)}
+.atmosphere-tint[data-mood="scifi"]{background:rgba(14,116,144,.22);box-shadow:inset 0 0 130px rgba(88,28,135,.38)}
+.atmosphere-tint[data-mood="forest"]{background:rgba(20,83,45,.20);box-shadow:inset 0 0 130px rgba(6,78,59,.36)}
+.atmosphere-tint[data-mood="crimson"]{background:rgba(153,27,27,.24);box-shadow:inset 0 0 140px rgba(69,10,10,.50)}
+.atmosphere-canvas{z-index:3;display:block}
+.atmosphere-panel{gap:8px}
+.atmosphere-field{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.atmosphere-field select{min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:500}
+.atmosphere-field select:disabled{opacity:.45;cursor:not-allowed}
+.atmosphere-volume input{width:76px}
+.soundboard-group{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.sfx-button{min-height:32px;padding:4px 8px;font-size:12px}
+#ambientAudioToggle.active{color:var(--accent-ink);background:var(--accent-solid);border-color:var(--accent-solid)}
+@media(max-width:520px){
+  .atmosphere-field{flex:1 1 130px;justify-content:space-between}
+  .atmosphere-field select{flex:1;min-width:96px}
+  .soundboard-group{width:100%}
+}
