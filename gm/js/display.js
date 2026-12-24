@@ -418,7 +418,7 @@
 
   const theme = initialTheme();
   applyTheme(theme);
-  mapFrame.src = `map/index.html?display=1&theme=${encodeURIComponent(theme)}&v=display-window-v4-20261224`;
+  mapFrame.src = `map/index.html?display=1&theme=${encodeURIComponent(theme)}&v=display-window-v10-20261224`;
   mapFrame.addEventListener('load', () => {
     applyTheme(document.documentElement.dataset.theme || theme);
     try {

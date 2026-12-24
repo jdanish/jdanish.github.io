@@ -1144,7 +1144,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "initiative",
+  "activeToolPanel": "dice",
   "chase": {
     "round": 0,
     "participants": [],

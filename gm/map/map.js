@@ -706,7 +706,8 @@
   }
   async function saveImmediately() {
     clearTimeout(saveTimer);
-    if (loadingMap) return;
+    if (loadingMap || isDisplayMode) return;
+    broadcastDisplayMapState(true);
     const lan = hostGM()?.lan;
     if (!lan?.me) { saveSoon(); return; }
     mapSavePending = true;
@@ -1877,7 +1878,12 @@
     applyingDisplayState = true;
     try {
       const nextScene = payload.scene;
-      scene = { ...scene, ...nextScene };
+      scene = {
+        ...scene,
+        ...nextScene,
+        fogStrokes: Array.isArray(nextScene.fogStrokes) ? nextScene.fogStrokes : [],
+      };
+      currentFogStroke = null;
       if (typeof applyAtmosphereUI === 'function') applyAtmosphereUI();
       const nextZoom = Math.max(.25, Math.min(2, Number(payload.view?.zoom ?? scene.zoom) || .7));
       scene.zoom = nextZoom;
