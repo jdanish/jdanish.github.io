@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gm-reference-shell-v20261224-real-sfx-v1';
+const CACHE_NAME = 'gm-reference-shell-v20261224-dice-celebrations-v1';
 const PDF_CACHE_NAME = 'gm-reference-pdfs-v1';
 const IMAGE_CACHE_NAME = 'gm-reference-images-v1';
 const pdfWarmPromises = new Map();

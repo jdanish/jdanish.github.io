@@ -922,3 +922,118 @@ body.light-mode .status-picker-popover {
 .status-escalate-prompt[hidden] {
   display: none !important;
 }
+
+/* === Exploding Ace Celebrations & Crit Fail Rattle === */
+.dice-physics-stage {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.dice-fx-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+}
+.dice-fx-flash.ace-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 220, 120, 0.55) 0%, rgba(235, 118, 109, 0.26) 42%, transparent 72%);
+  animation: diceAceFlash 0.65s ease-out forwards;
+}
+.dice-fx-flash.double-ace-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 232, 145, 0.78) 0%, rgba(235, 118, 109, 0.42) 48%, transparent 78%);
+  animation: diceAceFlash 0.9s ease-out forwards;
+}
+.dice-fx-flash.crit-flash {
+  background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.18) 0%, rgba(185, 28, 28, 0.58) 68%, rgba(69, 10, 10, 0.85) 100%);
+  animation: diceCritVignette 1.15s ease-out forwards;
+}
+.dice-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.dice-fx-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font: 800 13px var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.dice-fx-banner.show-ace {
+  background: linear-gradient(90deg, #f59e0b, #eb766d);
+  color: #160c04;
+  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.55);
+  animation: diceBannerPop 1.85s ease forwards;
+}
+.dice-fx-banner.show-crit {
+  background: linear-gradient(90deg, #991b1b, #ef4444);
+  color: #fff1f2;
+  border: 1px solid rgba(254, 202, 202, 0.55);
+  box-shadow: 0 6px 26px rgba(239, 68, 68, 0.65);
+  animation: diceBannerPop 2.2s ease forwards;
+}
+.dice-physics-stage.state-ace {
+  border-color: rgba(255, 212, 102, 0.85);
+  box-shadow: inset 0 0 46px rgba(255, 212, 102, 0.22), 0 0 24px rgba(241, 200, 118, 0.26);
+}
+.dice-physics-stage.state-crit {
+  border-color: rgba(239, 68, 68, 0.95);
+  box-shadow: inset 0 0 62px rgba(220, 38, 38, 0.45), 0 0 28px rgba(239, 68, 68, 0.35);
+}
+.dice-physics-stage.shake-crit {
+  animation: diceTrayShake 0.65s cubic-bezier(.36, .07, .19, .97) both;
+}
+.dice-history-entry.is-fx-ace .dice-history-result {
+  border-color: rgba(241, 200, 118, 0.65);
+  box-shadow: 0 0 0 1px rgba(241, 200, 118, 0.28), 0 0 14px rgba(241, 200, 118, 0.16);
+}
+.dice-history-entry.is-fx-crit .dice-history-result {
+  border-color: rgba(239, 68, 68, 0.8);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35), 0 0 16px rgba(239, 68, 68, 0.22);
+}
+@keyframes diceAceFlash {
+  0% { opacity: 0; transform: scale(0.75); }
+  18% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes diceCritVignette {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  35% { opacity: 0.75; }
+  55% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+@keyframes diceTrayShake {
+  8%, 92% { transform: translate(-4px, 2px) rotate(-0.4deg); }
+  18%, 82% { transform: translate(6px, -2px) rotate(0.5deg); }
+  28%, 48%, 68% { transform: translate(-7px, 3px) rotate(-0.6deg); }
+  38%, 58%, 78% { transform: translate(7px, -3px) rotate(0.6deg); }
+}
+@keyframes diceBannerPop {
+  0% { opacity: 0; transform: translate(-50%, -12px) scale(0.86); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  24% { transform: translate(-50%, 0) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice-fx-flash.ace-flash,
+  .dice-fx-flash.double-ace-flash,
+  .dice-fx-flash.crit-flash,
+  .dice-fx-banner.show-ace,
+  .dice-fx-banner.show-crit,
+  .dice-physics-stage.shake-crit {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

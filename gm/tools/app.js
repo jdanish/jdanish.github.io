@@ -67,6 +67,243 @@
   let rollAnimationSequence = 0;
   let dicePhysicsBox = null;
   let dicePhysicsReady = null;
+  let diceFxAudioCtx = null;
+  let diceFxParticles = [];
+  let diceFxRings = [];
+  let diceFxRafId = 0;
+  let diceFxLastTime = 0;
+  let diceFxClearTimer = 0;
+  let pendingDiceHistoryFx = '';
+
+  function getDiceFxAudio() {
+    if (!soundEnabled) return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!diceFxAudioCtx) diceFxAudioCtx = new AudioCtx();
+    if (diceFxAudioCtx.state === 'suspended') diceFxAudioCtx.resume().catch(() => {});
+    return diceFxAudioCtx;
+  }
+  function playAceChime(chain = 1) {
+    const ac = getDiceFxAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const notes = chain >= 2
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      : [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.065;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.02, t + 0.35);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(0.16, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 0.56);
+    });
+  }
+  function playCritFailRattle() {
+    const ac = getDiceFxAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const filter = ac.createBiquadFilter();
+    const gain = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.65);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(280, now);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.75);
+    const bufLen = Math.floor(ac.sampleRate * 0.08);
+    const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+    }
+    [0, 0.08, 0.16, 0.25, 0.36].forEach((offset, idx) => {
+      const t = now + offset;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 600 + idx * 140;
+      bp.Q.value = 2.4;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(Math.max(0.04, 0.2 - idx * 0.025), t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ac.destination);
+      src.start(t);
+    });
+  }
+  function resizeDiceFxCanvas() {
+    const stage = $('#dicePhysicsStage');
+    const canvas = $('#diceFxCanvas');
+    if (!stage || !canvas || stage.hidden) return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function stepDiceFx(now) {
+    const canvas = $('#diceFxCanvas');
+    const stage = $('#dicePhysicsStage');
+    if (!canvas || !stage) { diceFxRafId = 0; return; }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { diceFxRafId = 0; return; }
+    const rect = stage.getBoundingClientRect();
+    const dt = diceFxLastTime ? Math.min(0.05, (now - diceFxLastTime) / 1000) : 0.016;
+    diceFxLastTime = now;
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    diceFxRings = diceFxRings.filter(r => r.alpha > 0.02);
+    diceFxRings.forEach(r => {
+      r.r += (r.maxR - r.r) * Math.min(1, dt * 6.5);
+      r.alpha *= Math.pow(0.04, dt);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.alpha);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = r.width;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+    diceFxParticles = diceFxParticles.filter(p => p.life > 0);
+    diceFxParticles.forEach(p => {
+      p.life -= dt;
+      p.vy += 260 * dt;
+      p.vx *= Math.pow(0.35, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const alpha = Math.max(0, Math.min(1, p.life / 0.55));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    if (diceFxRings.length || diceFxParticles.length) {
+      diceFxRafId = window.requestAnimationFrame(stepDiceFx);
+    } else {
+      diceFxRafId = 0;
+      diceFxLastTime = 0;
+      ctx.clearRect(0, 0, rect.width, rect.height);
+    }
+  }
+  function spawnDiceFxBurst(kind) {
+    const stage = $('#dicePhysicsStage');
+    if (!stage || stage.hidden) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    resizeDiceFxCanvas();
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const baseCount = kind === 'crit' ? 42 : kind === 'double' ? 88 : 54;
+    diceFxRings.push({
+      x: cx, y: cy, r: 18,
+      maxR: Math.max(rect.width, rect.height) * (kind === 'double' ? 0.62 : 0.48),
+      alpha: 0.9,
+      color: kind === 'crit' ? '#ef4444' : '#ffd466',
+      width: kind === 'double' ? 6 : 4
+    });
+    if (kind === 'double') {
+      diceFxRings.push({ x: cx, y: cy, r: 2, maxR: rect.width * 0.45, alpha: 0.85, color: '#eb766d', width: 3 });
+    }
+    const palette = kind === 'crit'
+      ? ['#ef4444', '#dc2626', '#7f1d1d', '#fca5a5']
+      : ['#ffd466', '#f1c876', '#eb766d', '#fff3c4'];
+    for (let i = 0; i < baseCount; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (kind === 'crit' ? 80 : 120) + Math.random() * (kind === 'double' ? 320 : 230);
+      diceFxParticles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (kind === 'crit' ? 20 : 60),
+        radius: 2 + Math.random() * (kind === 'double' ? 5 : 3.8),
+        life: 0.55 + Math.random() * 0.65,
+        color: palette[Math.floor(Math.random() * palette.length)]
+      });
+    }
+    if (!diceFxRafId) {
+      diceFxLastTime = 0;
+      diceFxRafId = window.requestAnimationFrame(stepDiceFx);
+    }
+  }
+  function clearDiceFx() {
+    if (diceFxClearTimer) { window.clearTimeout(diceFxClearTimer); diceFxClearTimer = 0; }
+    if (diceFxRafId) { window.cancelAnimationFrame(diceFxRafId); diceFxRafId = 0; }
+    diceFxParticles = [];
+    diceFxRings = [];
+    diceFxLastTime = 0;
+    pendingDiceHistoryFx = '';
+    const stage = $('#dicePhysicsStage');
+    const flash = $('#diceFxFlash');
+    const banner = $('#diceFxBanner');
+    const canvas = $('#diceFxCanvas');
+    if (stage) stage.classList.remove('state-ace', 'state-crit', 'shake-crit');
+    if (flash) flash.classList.remove('ace-flash', 'double-ace-flash', 'crit-flash');
+    if (banner) { banner.classList.remove('show-ace', 'show-crit'); banner.textContent = ''; }
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  function triggerDiceCelebration({ isCritFail, maxAces }) {
+    if (!isCritFail && maxAces <= 0) return;
+    clearDiceFx();
+    pendingDiceHistoryFx = isCritFail ? 'crit' : 'ace';
+    if (isCritFail) playCritFailRattle();
+    else playAceChime(maxAces >= 2 ? 2 : 1);
+    const stage = $('#dicePhysicsStage');
+    const flash = $('#diceFxFlash');
+    const banner = $('#diceFxBanner');
+    if (!stage || stage.hidden) return;
+    if (flash) void flash.offsetWidth;
+    if (isCritFail) {
+      stage.classList.add('state-crit', 'shake-crit');
+      if (flash) flash.classList.add('crit-flash');
+      if (banner) { banner.textContent = '💀 CRIT FAIL'; banner.classList.add('show-crit'); }
+      spawnDiceFxBurst('crit');
+      diceFxClearTimer = window.setTimeout(() => {
+        stage.classList.remove('state-crit', 'shake-crit');
+        if (flash) flash.classList.remove('crit-flash');
+        if (banner) { banner.classList.remove('show-crit'); banner.textContent = ''; }
+        diceFxClearTimer = 0;
+      }, 1800);
+    } else {
+      const isDouble = maxAces >= 2;
+      stage.classList.add('state-ace');
+      if (flash) flash.classList.add(isDouble ? 'double-ace-flash' : 'ace-flash');
+      if (banner) { banner.textContent = isDouble ? `🔥 ACE! ×${maxAces}` : '✨ ACE!'; banner.classList.add('show-ace'); }
+      spawnDiceFxBurst(isDouble ? 'double' : 'ace');
+      diceFxClearTimer = window.setTimeout(() => {
+        stage.classList.remove('state-ace');
+        if (flash) flash.classList.remove('ace-flash', 'double-ace-flash');
+        if (banner) { banner.classList.remove('show-ace'); banner.textContent = ''; }
+        diceFxClearTimer = 0;
+      }, 1400);
+    }
+  }
+  window.addEventListener('resize', resizeDiceFxCanvas);
 
   const IS_POPOUT = new URLSearchParams(window.location.search).get('popout') === '1';
   const CHAT_ONLY = document.documentElement.classList.contains('chat-only');
@@ -1307,7 +1544,10 @@
       }
       renderChatMessages();
     }
-    if (activePanel === 'dice' && !$('#quickRoll')?.checked) ensureDicePhysics().catch(showDicePhysicsError);
+    if (activePanel === 'dice') {
+      if (!$('#quickRoll')?.checked) ensureDicePhysics().catch(showDicePhysicsError);
+      requestAnimationFrame(resizeDiceFxCanvas);
+    }
   }
   function shuffledDeck() {
     const deck=[];
@@ -3272,6 +3512,7 @@
   function clearDiceResults(){
     rollAnimationSequence++;
     dicePhysicsBox?.clear();
+    clearDiceFx();
     ui.result.classList.remove('is-rolling');
     ui.result.innerHTML='<span class="result-hint">Your roll will appear here.</span>';
     ui.result.hidden=true;
@@ -3331,6 +3572,7 @@
   }
   function startPhysicalRoll(quickRoll=false){
     const sequence=++rollAnimationSequence;
+    clearDiceFx();
     const button=$('#rollBtn');
     button.disabled=true;
     renderDicePool(true);
@@ -3350,6 +3592,11 @@
     ui.result.innerHTML=resultHtml;
     $('#dicePhysicsStatus').hidden=true;
     addDiceHistoryEntry(resultHtml);
+    if (pendingDiceHistoryFx) {
+      const newest = $('#diceHistoryList .dice-history-entry');
+      if (newest) newest.classList.add(pendingDiceHistoryFx === 'crit' ? 'is-fx-crit' : 'is-fx-ace');
+      pendingDiceHistoryFx = '';
+    }
     ui.result.hidden=true;
   }
   function renderOutcomeMarks(score,target){
@@ -3451,6 +3698,8 @@
     const rolledTraits=dice.slice(0,traitCount);
     const wildResult=dice.find(item=>item.name==='Wild');
     const criticalFailure=useWild&&traitCount===1&&rolledTraits[0]?.die.rolls?.[0]===1&&wildResult?.die.rolls?.[0]===1;
+    const maxAces=acingEnabled?dice.reduce((max,item)=>Math.max(max,Math.max(0,(item.die.rolls?.length||1)-1)),0):0;
+    triggerDiceCelebration({isCritFail:criticalFailure,maxAces});
     const keepHighest=traitCount===1||mode==='keep';
     const kept=new Set(displayOnly?dice:keepHighest
       ?[...dice].sort((a,b)=>b.die.subtotal-a.die.subtotal).slice(0,traitCount===1?1:keepCount)
