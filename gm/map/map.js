@@ -445,66 +445,33 @@
     btn.setAttribute('aria-pressed', String(active));
     btn.innerHTML = active ? '🔊 <span>Audio on</span>' : '🔇 <span>Audio off</span>';
   }
-  function playOneShotSfx(kind) {
-    const ac = getAudioCtx();
-    if (!ac) return;
-    const now = ac.currentTime;
-    const vol = Math.max(0.15, Math.min(1, Number(scene.atmosphere?.volume ?? 0.35)));
-    const master = ac.createGain();
-    master.gain.value = vol * 0.6;
-    master.connect(ac.destination);
-    if (kind === 'door') {
-      const osc = ac.createOscillator(); osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(115, now);
-      osc.frequency.exponentialRampToValueAtTime(68, now + 0.55);
-      osc.frequency.exponentialRampToValueAtTime(92, now + 0.95);
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(420, now); bp.Q.value = 5.5;
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.55, now + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-      osc.connect(bp); bp.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 1.2);
-    } else if (kind === 'thunder') {
-      const src = ac.createBufferSource(); src.buffer = createNoiseBuffer(ac, 3);
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(900, now);
-      lp.frequency.exponentialRampToValueAtTime(110, now + 2.2);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(1.1, now + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
-      src.connect(lp); lp.connect(g); g.connect(master);
-      src.start(now); src.stop(now + 2.7);
-    } else if (kind === 'blaster') {
-      const osc = ac.createOscillator(); osc.type = 'square';
-      osc.frequency.setValueAtTime(1480, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.24);
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.42, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      osc.connect(lp); lp.connect(g); g.connect(master);
-      osc.start(now); osc.stop(now + 0.28);
-    } else if (kind === 'sword') {
-      [1820, 2710, 3940].forEach((freq, idx) => {
-        const osc = ac.createOscillator(); osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.55);
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.28 / (idx + 1), now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.55 + idx * 0.08);
-        osc.connect(g); g.connect(master);
-        osc.start(now); osc.stop(now + 0.72);
-      });
-      const n = ac.createBufferSource(); n.buffer = createNoiseBuffer(ac, 0.3);
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
-      const ng = ac.createGain();
-      ng.gain.setValueAtTime(0.5, now);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      n.connect(hp); hp.connect(ng); ng.connect(master);
-      n.start(now); n.stop(now + 0.16);
-    }
+  const SFX_FILES = {
+    automatic_weapon: 'audio/automatic_weapon.mp3',
+    door_close: 'audio/door_close.ogg',
+    fireball: 'audio/fireball.mp3',
+    laser_retro: 'audio/laser_retro.ogg',
+    pistol: 'audio/pistol.mp3',
+    punch: 'audio/punch.mp3',
+    rock_break: 'audio/rock_break.mp3',
+    slime: 'audio/slime.ogg',
+    sword_multi: 'audio/sword_multi.mp3',
+    sword_slice: 'audio/sword_slice.mp3',
+    thruster: 'audio/thruster.ogg',
+  };
+  async function playOneShotSfx(kind) {
+    const assetPath = SFX_FILES[kind];
+    if (!assetPath) return;
+    let url = '';
+    try {
+      url = await hostGM()?.data?.resolveAssetUrl?.(assetPath) || '';
+    } catch {}
+    if (!url) url = `../data/${assetPath}`;
+    const audio = new Audio(url);
+    const vol = Math.max(0.05, Math.min(1, Number(scene.atmosphere?.volume ?? 0.35)));
+    audio.volume = vol;
+    audio.play().catch((error) => {
+      status(`Could not play sound effect (${assetPath}): ${error?.message || error}`);
+    });
   }
 
   function status(message) { $('mapStatus').textContent = message; }

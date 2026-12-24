@@ -7,7 +7,7 @@
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="map.css?v=map-atmosphere-mist-20261223">
+  <link rel="stylesheet" href="map.css?v=map-real-sfx-20261224">
 </head>
 <body>
   <main class="map-app">
@@ -142,10 +142,17 @@
           <span class="control-divider" aria-hidden="true"></span>
           <div class="soundboard-group" role="group" aria-label="One-shot sound effects">
             <span class="palette-caption">SFX</span>
-            <button class="tool-button sfx-button" data-sfx="door" type="button" title="Play door creak sound">🚪 Door</button>
-            <button class="tool-button sfx-button" data-sfx="thunder" type="button" title="Play thunder sound">⛈ Thunder</button>
-            <button class="tool-button sfx-button" data-sfx="blaster" type="button" title="Play blaster sound">⚡ Blaster</button>
-            <button class="tool-button sfx-button" data-sfx="sword" type="button" title="Play sword clash sound">⚔ Clash</button>
+            <button class="tool-button sfx-button" data-sfx="automatic_weapon" type="button" title="Play automatic weapon sound">🔫 Auto</button>
+            <button class="tool-button sfx-button" data-sfx="pistol" type="button" title="Play pistol sound">🔫 Pistol</button>
+            <button class="tool-button sfx-button" data-sfx="laser_retro" type="button" title="Play retro laser sound">⚡ Laser</button>
+            <button class="tool-button sfx-button" data-sfx="sword_slice" type="button" title="Play sword slice sound">🗡 Slash</button>
+            <button class="tool-button sfx-button" data-sfx="sword_multi" type="button" title="Play sword clash sound">⚔ Clash</button>
+            <button class="tool-button sfx-button" data-sfx="punch" type="button" title="Play punch sound">👊 Punch</button>
+            <button class="tool-button sfx-button" data-sfx="fireball" type="button" title="Play fireball sound">🔥 Fireball</button>
+            <button class="tool-button sfx-button" data-sfx="rock_break" type="button" title="Play rock break sound">🪨 Rock</button>
+            <button class="tool-button sfx-button" data-sfx="door_close" type="button" title="Play door close sound">🚪 Door</button>
+            <button class="tool-button sfx-button" data-sfx="slime" type="button" title="Play slime sound">🟢 Slime</button>
+            <button class="tool-button sfx-button" data-sfx="thruster" type="button" title="Play thruster sound">🚀 Thruster</button>
           </div>
         </section>
       </div>
@@ -196,6 +203,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=map-atmosphere-mist-v2-20261223"></script>
+  <script src="map.js?v=map-real-sfx-20261224"></script>
 </body>
 </html>

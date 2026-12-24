@@ -1,6 +1,17 @@
 {
   "version": 1,
   "files": [
+    "audio/automatic_weapon.mp3",
+    "audio/door_close.ogg",
+    "audio/fireball.mp3",
+    "audio/laser_retro.ogg",
+    "audio/pistol.mp3",
+    "audio/punch.mp3",
+    "audio/rock_break.mp3",
+    "audio/slime.ogg",
+    "audio/sword_multi.mp3",
+    "audio/sword_slice.mp3",
+    "audio/thruster.ogg",
     "characters/darq-night.md",
     "characters/retired/Jean-Grayson.md",
     "config.js",

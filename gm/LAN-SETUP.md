@@ -1,81 +1,93 @@
 # LAN sessions
 
-The static version still works as before. For a shared session, the GM runs the
-LAN server from this folder and players open the address it prints on the same
-network. No Python packages are required.
+Run a shared session from this folder so players on the same Wi-Fi/network can
+view rulebooks, move tokens on the map, edit visible characters/notes, and chat.
+No Python packages are required.
 
-## Install Python if needed
+## Quick start (Windows)
 
-The included start files need Python installed on the GM computer. Download it
-from the official Python site:
+1. **Unzip the folder** somewhere easy to find (like your Desktop or Documents).
+   Do not run it directly from inside the `.zip` preview window.
+2. **Double-click `Start LAN Session.bat`.**
+   - If Python 3 isn't installed yet, the window will offer to install it for
+     you or open the official Python download page. If you use the installer,
+     check **Add python.exe to PATH** if shown, then double-click
+     `Start LAN Session.bat` again.
+   - If Windows Firewall pops up asking whether Python can accept connections,
+     click **Allow** on your private/home network.
+3. **Set up your GM password.**
+   - Your browser will open automatically to the local address on port `8765`.
+   - Copy the **FIRST-RUN SETUP CODE** printed in the black server window,
+     enter it in the browser, and choose a GM password.
+4. **Invite players.**
+   - Share the **Share with players on Wi-Fi** address printed in the black
+     window with anyone on the same network.
+   - In the app, click **LAN session** (bottom-right corner) to add each
+     player login, set their password, and choose what documents they can see.
+5. **Keep the black window open** while you play. Close it or press `Ctrl+C`
+   when you're done.
 
-- **Windows:** [Download Python for Windows](https://www.python.org/downloads/windows/). On current releases, choose the **Python install manager**.
-- **Mac:** [Download Python for macOS](https://www.python.org/downloads/macos/). Choose the current **macOS installer** and open the downloaded `.pkg` file.
+Forgot your GM password? Close the server window and double-click
+**`Reset LAN Passwords.bat`**. Your campaign `data/` folder (characters, notes,
+maps) is not touched.
 
-These pages list the latest releases and installers. After installation, use
-the included start file below; you do not need to install any Python packages.
+## Quick start (Mac)
 
-## Start the server
-
-- **Mac:** double-click `Start LAN Session.command`. If macOS blocks it, right-click the file and choose **Open**.
-- **Windows:** double-click `Start LAN Session.bat`.
-- Keep the terminal window open while the game is running. The first run prints
-  a one-time setup code. Enter that code in the browser and set a GM password.
-- Share the LAN address shown by the server with players. Add each player and
-  set their password from the **LAN session** button in the app.
-Use the player controls in that panel to rename a login, change its password,
-or remove the player; renaming keeps its visibility settings.
-
-If the computer firewall asks whether Python can accept local connections,
-allow it on the private/home network. The server listens on port 8765 by
-default. These command-line flags are available:
-
-| Flag | What it does |
-| --- | --- |
-| `--host ADDRESS` | Choose the network interface to bind to. The default is `0.0.0.0`, which allows other devices on the LAN to connect. |
-| `--port NUMBER` | Choose the listening port. The default is `8765`. |
-| `--data-dir PATH` | Use an existing campaign `data/` folder instead of the `data/` folder beside `lan_server.py`. |
-| `--reset` | Clear the GM login, all player accounts, and their visibility overrides, then print a new one-time setup code. |
-
-For example, use `python3 lan_server.py --port 9000` on Mac or
-`py -3 lan_server.py --port 9000` on Windows to choose another port.
-
-To reset passwords after moving the folder to a new computer, stop the server,
-open Terminal or Command Prompt in the folder containing `lan_server.py`, and
-run `python3 lan_server.py --reset` (Mac) or `py -3 lan_server.py --reset`
-(Windows). Copy the new setup code printed in the terminal into the browser to
-set the GM password again. Add players again from the LAN session panel and set
-their passwords and visibility. This reset does not change the campaign
-`data/` folder or the per-document visibility defaults.
+1. Double-click `Start LAN Session.command`. If macOS blocks it, right-click
+   the file and choose **Open**.
+   If Python 3 isn't installed, download the **macOS installer** from
+   the official Python website (`python.org/downloads/macos/`).
+2. Follow steps 3–5 above.
 
 ## Shared data and permissions
 
-The server reads and writes the existing `data/` folder beside this file. It
-updates `data/manifest.json` after document or map changes. Those files are
-therefore ready to include when you upload the folder for the static version.
-Login records and session access settings are stored in the operating system
-user's `~/.savage-worlds-gm-lan/` folder, outside the site and campaign data.
-The LAN session panel shows the exact folder being used. If your uploadable
-campaign data lives in a different folder, start the server with
-`python3 lan_server.py --data-dir "/full/path/to/data"` (Mac) or
-`py -3 lan_server.py --data-dir "C:\\path\\to\\data"` (Windows).
+The server reads and writes the `data/` folder beside `lan_server.py` and keeps
+`data/manifest.json` up to date after document or map changes, so the folder
+stays ready if you later publish a static copy.
 
-The GM can set default visibility for characters, notes, and monsters, then
-switch individual players to an override. Rulebook files remain available to
-all logged-in users. Players can edit visible character and note files. A
-character or note is locked while another user edits it. The map is shared
-through `data/system/maps/lan-active.json`.
-Players can draw and erase map sketches and move existing tokens, while the
-server rejects changes to fog and the rest of the map. Table tools are shared
-through `data/system/tools/lan-active.json`: the GM controls all tools other than
-Dice, which each player can use themselves. Players see the GM's selected tool
-and live table updates but cannot change those tools. To start from a saved scene, the GM opens the Map workspace
-and uses **Load selected** to load one from `data/maps/`; it then becomes the
-shared LAN map.
+Login records and session access settings are stored outside the app folder in
+your OS user's `~/.savage-worlds-gm-lan/` folder (so zipping this folder will
+not share your passwords). The **LAN session** panel shows the exact data
+folder being used.
 
-LAN mode uses short polling for live changes. This is intended for a small
-group on a trusted private network. The local HTTP connection is not encrypted,
-so do not forward the server port to the public internet.
+- The GM can set default visibility for characters, notes, and monsters, and
+  override visibility per player. Rulebook files remain available to all
+  logged-in users.
+- Players can edit visible character and note files (locked while someone else
+  edits them). Both GMs and players can toggle YAML `statuses:` on visible
+  characters and monsters without acquiring an edit lock.
+- The shared map lives at `data/system/maps/lan-active.json`. Players can draw,
+  erase sketches, move existing tokens, use blast templates, and use the
+  Pointer tool; the GM controls fog and other map changes. To start from a
+  saved scene, load one from `data/maps/` via **Load selected** in the Map
+  workspace.
+- Table tools are shared through `data/system/tools/lan-active.json`: the GM
+  controls all tools except Dice, which each player can use themselves.
+
+LAN mode is intended for a small group on a trusted private network. The local
+HTTP connection is not encrypted, so do not forward the server port to the
+public internet.
+
+## Advanced options & troubleshooting
+
+If the default port (`8765`) is already in use, double-clicking the start file
+again will print a message and open the existing server in your browser. To
+run with custom settings, open Terminal (Mac) or Command Prompt (Windows) in
+the folder containing `lan_server.py`:
+
+| Flag | What it does |
+| --- | --- |
+| `--host ADDRESS` | Network interface to bind to (default `0.0.0.0`, allowing LAN connections). |
+| `--port NUMBER` | Listening port (default `8765`). |
+| `--data-dir PATH` | Use an existing campaign `data/` folder instead of the `data/` folder beside `lan_server.py`. |
+| `--reset` | Clear the GM login, all player accounts, and visibility overrides, then print a new one-time setup code. |
+| `--verbose` | Log every HTTP request to the terminal window. |
+
+Examples:
+- Mac: `python3 lan_server.py --port 9000`
+- Windows: `py -3 lan_server.py --port 9000`
+- Custom data folder (Mac): `python3 lan_server.py --data-dir "/full/path/to/data"`
+- Custom data folder (Windows): `py -3 lan_server.py --data-dir "C:\\path\\to\\data"`
 
 ## Publishing the static site
 

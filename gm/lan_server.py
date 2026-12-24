@@ -123,7 +123,10 @@ def load_config() -> dict:
                         value["bootstrapHash"] = hashlib.sha256(code.encode()).hexdigest()
                         save_config(value)
                     if "--reset" not in sys.argv:
-                        print("\nFirst run setup code (enter this on the setup page): " + code + "\n")
+                        print("\n" + "=" * 62)
+                        print("  FIRST-RUN SETUP CODE (enter this in your browser):")
+                        print(f"  {code}")
+                        print("=" * 62 + "\n")
                 return value
         except (OSError, ValueError):
             pass
@@ -139,7 +142,10 @@ def load_config() -> dict:
     }
     save_config(value)
     if "--reset" not in sys.argv:
-        print("\nFirst run setup code (enter this on the setup page): " + bootstrap + "\n")
+        print("\n" + "=" * 62)
+        print("  FIRST-RUN SETUP CODE (enter this in your browser):")
+        print(f"  {bootstrap}")
+        print("=" * 62 + "\n")
     return value
 
 
@@ -887,20 +893,37 @@ def main():
         CONFIG["bootstrapCode"] = bootstrap
         CONFIG["bootstrapHash"] = hashlib.sha256(bootstrap.encode()).hexdigest()
         save_config(CONFIG)
-        print("\nLAN logins reset. Enter this setup code in the browser to set a new GM password:")
-        print(bootstrap + "\n")
+        print("\n" + "=" * 62)
+        print("  LAN LOGINS RESET - NEW SETUP CODE (enter in your browser):")
+        print(f"  {bootstrap}")
+        print("=" * 62 + "\n")
     if args.data_dir:
         selected_data_root = Path(args.data_dir).expanduser().resolve()
         if not selected_data_root.is_dir():
             parser.error("--data-dir must point to an existing data folder")
         DATA_ROOT = selected_data_root
-    server = Server((args.host, args.port), Handler)
-    address = f"http://{local_ip()}:{args.port}/"
-    print(f"Savage Worlds GM LAN server running at {address}")
-    print(f"Campaign data folder: {DATA_ROOT}")
-    print("Keep this window open during the session. Press Ctrl+C to stop.")
+    local_url = f"http://127.0.0.1:{args.port}/"
+    lan_address = f"http://{local_ip()}:{args.port}/"
     try:
-        webbrowser.open(address)
+        server = Server((args.host, args.port), Handler)
+    except OSError as error:
+        if getattr(error, "errno", None) in (48, 98, 10048) or getattr(error, "winerror", None) == 10048:
+            print(f"\nPort {args.port} is already in use - the GM server may already be running.")
+            print(f"Try opening {local_url} in your browser, or close the other server window first.")
+            try:
+                webbrowser.open(local_url)
+            except Exception:
+                pass
+            return
+        print(f"\nCould not start the LAN server on port {args.port}: {error}")
+        sys.exit(1)
+    print("Savage Worlds GM LAN server is running!")
+    print(f"  Open on this computer:          {local_url}")
+    print(f"  Share with players on Wi-Fi:    {lan_address}")
+    print(f"  Campaign data folder:           {DATA_ROOT}")
+    print("Keep this window open during the session. Close it or press Ctrl+C to stop.")
+    try:
+        webbrowser.open(local_url)
     except Exception:
         pass
     try: server.serve_forever()
