@@ -2,7 +2,7 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon test",
-  "savedAt": "2026-12-21T23:38:31.304Z",
+  "savedAt": "2026-12-24T04:45:15.274Z",
   "scene": {
     "background": "images/dungeon-test-background.webp",
     "backgroundAssetPath": "images/dungeon-test-background.webp",
@@ -2735,6 +2735,12 @@
         "name": "Hazard"
       }
     ],
+    "atmosphere": {
+      "particles": "mist",
+      "mood": "dungeon",
+      "audio": "none",
+      "volume": 0.35
+    },
     "zoom": 0.857153468387789
   }
 }
