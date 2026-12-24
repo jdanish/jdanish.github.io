@@ -670,7 +670,8 @@
   }
   function saveSoon() {
     clearTimeout(saveTimer);
-    if (loadingMap) return;
+    if (loadingMap || isDisplayMode) return;
+    broadcastDisplayMapState(false);
     const lan = hostGM()?.lan;
     if (lan?.me) {
       mapSavePending = true;
@@ -1286,7 +1287,7 @@
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
       if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
     }
-    $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; saveSoon();
+    $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; saveSoon(); broadcastDisplayMapState(false);
   }
   $('zoomRange').addEventListener('input', (event) => setZoom(Number(event.target.value) / 100));
   $('zoomIn').addEventListener('click', () => setZoom((scene.zoom || .7) + .1));
@@ -1820,6 +1821,90 @@
   $('gridVisible').addEventListener('change', (event) => { scene.gridVisible = event.target.checked; render(); saveSoon(); });
   const returnToMainButton = $('returnToMain');
   const query = new URLSearchParams(location.search);
+  const isDisplayMode = query.get('display') === '1';
+  const DISPLAY_CHANNEL_NAME = 'gm-display-v1';
+  const DISPLAY_MAP_KEY = 'gm-display-map-state-v1';
+  const displayChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DISPLAY_CHANNEL_NAME) : null;
+  let displayBroadcastTimer = 0;
+  let applyingDisplayState = false;
+  if (isDisplayMode) {
+    document.documentElement.classList.add('display-mode');
+    const urlTheme = query.get('theme');
+    if (urlTheme === 'light' || urlTheme === 'dark') document.documentElement.dataset.theme = urlTheme;
+  }
+  function getCurrentMapView() {
+    const zoom = scene.zoom || .7;
+    const stageW = Math.max(1, W * zoom * .7);
+    const stageH = Math.max(1, H * zoom * .7);
+    const centerX = workspace.clientWidth ? Math.max(0, Math.min(1, (workspace.scrollLeft + workspace.clientWidth / 2) / stageW)) : 0.5;
+    const centerY = workspace.clientHeight ? Math.max(0, Math.min(1, (workspace.scrollTop + workspace.clientHeight / 2) / stageH)) : 0.5;
+    return { zoom, centerX, centerY };
+  }
+  function broadcastDisplayMapState(immediate = false) {
+    if (isDisplayMode || loadingMap || applyingDisplayState) return;
+    const lan = hostGM()?.lan;
+    if (lan?.me && lan.me.role !== 'gm') return;
+    const send = () => {
+      displayBroadcastTimer = 0;
+      const payload = { type: 'map-state', scene, view: getCurrentMapView() };
+      try {
+        localStorage.setItem(DISPLAY_MAP_KEY, JSON.stringify(payload));
+      } catch {
+        try {
+          const lightScene = { ...scene };
+          if (lightScene.background && lightScene.background.length > 1800000) lightScene.background = '';
+          localStorage.setItem(DISPLAY_MAP_KEY, JSON.stringify({ type: 'map-state', scene: lightScene, view: payload.view }));
+        } catch {}
+      }
+      try { displayChannel?.postMessage(payload); } catch {}
+      if (lan?.me && lan.me.role === 'gm') {
+        try {
+          const lanPayload = { type: 'map-state', scene: { ...scene }, view: payload.view };
+          if (lanPayload.scene.background && lanPayload.scene.background.length > 2500000) lanPayload.scene.background = '';
+          lan.api('/api/display-state', { method: 'PUT', body: JSON.stringify({ mapState: lanPayload }) }).catch(() => {});
+        } catch {}
+      }
+    };
+    if (immediate) {
+      clearTimeout(displayBroadcastTimer);
+      send();
+    } else if (!displayBroadcastTimer) {
+      displayBroadcastTimer = window.setTimeout(send, 70);
+    }
+  }
+  function applyDisplayMapState(payload) {
+    if (!isDisplayMode || !payload || !payload.scene) return;
+    applyingDisplayState = true;
+    try {
+      const nextScene = payload.scene;
+      scene = { ...scene, ...nextScene };
+      if (typeof applyAtmosphereUI === 'function') applyAtmosphereUI();
+      const nextZoom = Math.max(.25, Math.min(2, Number(payload.view?.zoom ?? scene.zoom) || .7));
+      scene.zoom = nextZoom;
+      const stageW = W * nextZoom * .7;
+      const stageH = H * nextZoom * .7;
+      stage.style.width = `${stageW}px`;
+      stage.style.height = `${stageH}px`;
+      canvas.style.width = stage.style.width;
+      canvas.style.height = stage.style.height;
+      if (atmosphereCanvas) {
+        atmosphereCanvas.style.width = stage.style.width;
+        atmosphereCanvas.style.height = stage.style.height;
+      }
+      updateScale();
+      render();
+      if (payload.view && workspace.clientWidth) {
+        const cx = Number(payload.view.centerX);
+        const cy = Number(payload.view.centerY);
+        requestAnimationFrame(() => {
+          if (Number.isFinite(cx)) workspace.scrollLeft = Math.max(0, cx * stageW - workspace.clientWidth / 2);
+          if (Number.isFinite(cy)) workspace.scrollTop = Math.max(0, cy * stageH - workspace.clientHeight / 2);
+        });
+      }
+    } finally {
+      applyingDisplayState = false;
+    }
+  }
   const isMapPopout = window.top === window && query.get('popout') === '1'
     && (Boolean(window.opener) || window.name === 'gm-map-window');
   returnToMainButton.hidden = !isMapPopout;
@@ -1895,13 +1980,30 @@
     host?.addEventListener?.('gm-active-document-statuses-changed', refreshTokenStatuses);
     host?.addEventListener?.('gm-status-catalog-updated', () => { render(); refreshTokenStatuses(); });
   } catch {}
+  workspace.addEventListener('scroll', () => { if (!isDisplayMode) broadcastDisplayMapState(false); }, { passive: true });
+  displayChannel?.addEventListener('message', (event) => {
+    if (isDisplayMode && event.data?.type === 'map-state') applyDisplayMapState(event.data);
+    if (!isDisplayMode && event.data?.type === 'request-sync') broadcastDisplayMapState(true);
+    if (event.data?.type === 'theme') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+  });
   window.addEventListener('message', (event) => {
     if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+    if (isDisplayMode && event.data?.type === 'gm-display-map-state') applyDisplayMapState(event.data.payload);
     if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses(); }
     if (event.data?.type === 'gm-open-saved-map' && event.data.path) loadSceneFromDataFolder(event.data.path);
     if (event.data?.type === 'gm-refresh-initiative-documents') refreshTokenStatuses();
   });
-  const mapReady = loadScene();
+  const mapReady = loadScene().then(() => {
+    if (isDisplayMode) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(DISPLAY_MAP_KEY) || 'null');
+        if (cached?.scene) applyDisplayMapState(cached);
+      } catch {}
+      displayChannel?.postMessage({ type: 'request-sync' });
+    } else {
+      broadcastDisplayMapState(true);
+    }
+  });
   window.GMMap = {
     openSavedScene: async (path) => {
       await mapReady;

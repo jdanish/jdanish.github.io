@@ -6063,3 +6063,57 @@ body.dark-mode .status-mgr-field textarea,
 .doc-status-detail[hidden] {
   display: none !important;
 }
+
+
+/* Player Display popout button & document share controls */
+.workspace-display-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(90, 169, 255, 0.38);
+  background: rgba(90, 169, 255, 0.12);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.workspace-display-button:hover {
+  background: rgba(90, 169, 255, 0.22);
+}
+.workspace-display-button[aria-pressed="true"] {
+  background: rgba(90, 169, 255, 0.28);
+  border-color: rgba(90, 169, 255, 0.72);
+}
+.gm-display-share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.gm-display-share-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(90, 169, 255, 0.4);
+  background: rgba(90, 169, 255, 0.1);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.gm-display-share-button:hover {
+  background: rgba(90, 169, 255, 0.2);
+}
+.gm-display-share-button.is-active,
+.gm-current-document-sticky-action.is-display-active {
+  background: rgba(90, 169, 255, 0.28);
+  border-color: rgba(90, 169, 255, 0.78);
+}

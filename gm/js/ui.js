@@ -15,6 +15,16 @@
   let toolsPopoutWindow = null;
   let mapPopoutWindow = null;
   let chatPopoutWindow = null;
+  let displayPopoutWindow = null;
+  const DISPLAY_CHANNEL_NAME = 'gm-display-v1';
+  const DISPLAY_DOC_KEY = 'gm-display-doc-v1';
+  const DISPLAY_THEME_KEY = 'gm-display-theme-v1';
+  const displayChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DISPLAY_CHANNEL_NAME) : null;
+  let displayedDocPath = '';
+  try {
+    const cachedDisplayDoc = JSON.parse(localStorage.getItem(DISPLAY_DOC_KEY) || 'null');
+    if (cachedDisplayDoc?.path) displayedDocPath = String(cachedDisplayDoc.path);
+  } catch {}
   let mapPopoutWasOpen = false;
   let popoutMonitorTimer = null;
   let toolsDocumentsRefreshPending = false;
@@ -34,6 +44,94 @@
   function isToolsPopoutOpen() { return isOpenWindow(toolsPopoutWindow); }
   function isMapPopoutOpen() { return isOpenWindow(mapPopoutWindow); }
   function isChatPopoutOpen() { return isOpenWindow(chatPopoutWindow); }
+  function isDisplayPopoutOpen() { return isOpenWindow(displayPopoutWindow); }
+  function isDisplayableDocument(doc) {
+    const p = String(doc?.path || '');
+    const t = String(doc?.type || '').toLowerCase();
+    return ['note', 'character', 'monster'].includes(t) || /^(characters|monsters|notes)\//i.test(p);
+  }
+  window.addEventListener('gm-lan-changed', () => {
+    syncPopoutControls();
+    syncDisplayDocButtons();
+  });
+  function syncDisplayDocButtons() {
+    document.querySelectorAll('[data-display-doc-path]').forEach((btn) => {
+      const active = Boolean(displayedDocPath) && btn.dataset.displayDocPath === displayedDocPath;
+      btn.classList.toggle('is-active', active);
+      btn.classList.toggle('is-display-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      const label = active ? 'Hide from Display' : 'Show on Display';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      if (btn.dataset.displayCompact === 'true') btn.textContent = active ? 'Hide' : 'Show';
+      else btn.textContent = label;
+    });
+  }
+  function pushLanDisplayState(patch) {
+    const lan = window.GM.lan;
+    if (!lan?.me || lan.me.role !== 'gm') return;
+    lan.api('/api/display-state', { method: 'PUT', body: JSON.stringify(patch) }).catch(() => {});
+  }
+  function hideDisplayDocument() {
+    displayedDocPath = '';
+    try { localStorage.removeItem(DISPLAY_DOC_KEY); } catch {}
+    displayChannel?.postMessage({ type: 'hide-doc' });
+    pushLanDisplayState({ doc: null });
+    syncDisplayDocButtons();
+  }
+  function buildDisplayDocPayload(activeDocument, container) {
+    const clone = container ? container.cloneNode(true) : null;
+    if (clone) {
+      const sourceImgs = container.querySelectorAll('img');
+      const cloneImgs = clone.querySelectorAll('img');
+      cloneImgs.forEach((img, i) => {
+        const src = sourceImgs[i]?.currentSrc || sourceImgs[i]?.src || img.getAttribute('src') || '';
+        if (src) img.setAttribute('src', src);
+      });
+      clone.querySelectorAll('button, input, textarea, select, script, .gm-display-share-bar, .gm-current-document-sticky').forEach((el) => el.remove());
+    }
+    const rawType = String(activeDocument?.type || '').trim();
+    const pathMatch = String(activeDocument?.path || '').match(/^(characters|monsters|notes)\//i);
+    const category = (rawType || (pathMatch ? pathMatch[1].replace(/s$/i, '') : 'note')).toUpperCase();
+    return {
+      path: String(activeDocument?.path || ''),
+      title: String(activeDocument?.name || 'Untitled'),
+      category,
+      html: clone ? clone.innerHTML : '',
+    };
+  }
+  function toggleDisplayDocument(activeDocument, sourceContainer) {
+    const docPath = String(activeDocument?.path || '');
+    if (!docPath) return;
+    if (displayedDocPath === docPath) {
+      hideDisplayDocument();
+      return;
+    }
+    const target = sourceContainer || dom.sidebarCurrentPanelBodyEl?.querySelector('.current-subtab-panels');
+    const payload = buildDisplayDocPayload(activeDocument, target);
+    displayedDocPath = docPath;
+    try { localStorage.setItem(DISPLAY_DOC_KEY, JSON.stringify(payload)); } catch {}
+    displayChannel?.postMessage({ type: 'show-doc', doc: payload });
+    pushLanDisplayState({ doc: payload });
+    syncDisplayDocButtons();
+    if (!isDisplayPopoutOpen()) openDisplayPopout();
+  }
+  displayChannel?.addEventListener('message', (event) => {
+    if (event.data?.type === 'doc-hidden-by-display') {
+      displayedDocPath = '';
+      syncDisplayDocButtons();
+    }
+    if (event.data?.type === 'request-sync') {
+      try {
+        const resolved = resolveThemeMode(getThemeMode());
+        displayChannel?.postMessage({ type: 'theme', theme: resolved });
+      } catch {}
+      try {
+        const savedDoc = JSON.parse(localStorage.getItem(DISPLAY_DOC_KEY) || 'null');
+        if (savedDoc?.html) displayChannel?.postMessage({ type: 'show-doc', doc: savedDoc });
+      } catch {}
+    }
+  });
 
   function sendToolsMessage(payload) {
     const target = getToolsTarget();
@@ -52,9 +150,24 @@
     const toolsButton = document.getElementById('toolsPopoutButton');
     const mapButton = document.getElementById('mapPopoutButton');
     const chatButton = document.getElementById('chatPopoutButton');
+    const displayButton = document.getElementById('displayPopoutButton');
     const toolsOpen = isToolsPopoutOpen();
     const mapOpen = isMapPopoutOpen();
     const chatOpen = isChatPopoutOpen();
+    const displayOpen = isDisplayPopoutOpen();
+    const isNonGmLan = Boolean(window.GM.lan?.me && window.GM.lan.me.role !== 'gm');
+    if (displayButton) {
+      displayButton.hidden = isNonGmLan;
+      displayButton.style.display = isNonGmLan ? 'none' : '';
+      displayButton.setAttribute('aria-pressed', String(displayOpen));
+      const displayTitle = displayOpen ? 'Focus or close player display window' : 'Open player display window';
+      displayButton.title = displayTitle;
+      displayButton.setAttribute('aria-label', displayTitle);
+    }
+    document.querySelectorAll('.gm-display-share-bar, [data-display-doc-path]').forEach((el) => {
+      el.hidden = isNonGmLan;
+      el.style.display = isNonGmLan ? 'none' : '';
+    });
     const viewer = document.getElementById('viewerFrame');
     viewer?.classList.toggle('tools-popout-open', toolsOpen);
     viewer?.classList.toggle('map-popout-open', mapOpen);
@@ -91,8 +204,9 @@
       if (!isOpenWindow(toolsPopoutWindow)) toolsPopoutWindow = null;
       if (!isOpenWindow(mapPopoutWindow)) mapPopoutWindow = null;
       if (!isOpenWindow(chatPopoutWindow)) chatPopoutWindow = null;
+      if (!isOpenWindow(displayPopoutWindow)) displayPopoutWindow = null;
       syncPopoutControls();
-      if (!toolsPopoutWindow && !mapPopoutWindow && !chatPopoutWindow) {
+      if (!toolsPopoutWindow && !mapPopoutWindow && !chatPopoutWindow && !displayPopoutWindow) {
         window.clearInterval(popoutMonitorTimer);
         popoutMonitorTimer = null;
       }
@@ -154,6 +268,21 @@
     mapPopoutWindow = window.open(target.href, 'gm-map-window', 'popup=yes,width=1280,height=900');
     if (!mapPopoutWindow) {
       showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Map separately.');
+      return;
+    }
+    startPopoutMonitor();
+    syncPopoutControls();
+  }
+
+  function openDisplayPopout() {
+    if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
+    if (isDisplayPopoutOpen()) { displayPopoutWindow.focus(); return; }
+    const resolvedTheme = resolveThemeMode(getThemeMode());
+    const target = new URL('display.html', document.baseURI);
+    target.searchParams.set('theme', resolvedTheme);
+    displayPopoutWindow = window.open(target.href, 'gm-display-window', 'popup=yes,width=1280,height=800');
+    if (!displayPopoutWindow) {
+      showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Display window.');
       return;
     }
     startPopoutMonitor();
@@ -258,6 +387,9 @@
     sendToolsMessage({ type: 'gm-theme-change', theme: resolved });
     try { document.getElementById('mapFrame')?.contentWindow?.postMessage({ type: 'gm-theme-change', theme: resolved }, '*'); } catch {}
     try { if (isMapPopoutOpen()) mapPopoutWindow.postMessage({ type: 'gm-theme-change', theme: resolved }, '*'); } catch {}
+    try { localStorage.setItem(DISPLAY_THEME_KEY, resolved); } catch {}
+    displayChannel?.postMessage({ type: 'theme', theme: resolved });
+    pushLanDisplayState({ theme: resolved });
     return resolved;
   }
 
@@ -896,6 +1028,15 @@
       catch (error) { window.alert(`Could not close document: ${error?.message || error}`); }
     });
 
+    if (isDisplayableDocument(activeDocument) && !(window.GM.lan?.me && window.GM.lan.me.role !== 'gm')) {
+      const displayToggle = document.createElement('button');
+      displayToggle.type = 'button';
+      displayToggle.className = 'gm-current-document-sticky-action';
+      displayToggle.dataset.displayDocPath = String(activeDocument.path || '');
+      displayToggle.dataset.displayCompact = 'true';
+      displayToggle.addEventListener('click', () => toggleDisplayDocument(activeDocument));
+      actions.append(displayToggle);
+    }
     actions.append(edit, rename, close);
     header.append(identity, actions);
     return header;
@@ -2993,6 +3134,17 @@
 
     const panels = document.createElement('div');
     panels.className = 'current-subtab-panels';
+    if (isDisplayableDocument(activeDocument) && !(window.GM.lan?.me && window.GM.lan.me.role !== 'gm')) {
+      const shareBar = document.createElement('div');
+      shareBar.className = 'gm-display-share-bar';
+      const shareBtn = document.createElement('button');
+      shareBtn.type = 'button';
+      shareBtn.className = 'gm-display-share-button';
+      shareBtn.dataset.displayDocPath = String(activeDocument.path || '');
+      shareBtn.addEventListener('click', () => toggleDisplayDocument(activeDocument, panels));
+      shareBar.appendChild(shareBtn);
+      panelBody.appendChild(shareBar);
+    }
 
 
     sections.forEach((section, sectionIndex) => {
@@ -3044,6 +3196,7 @@
     const statusStrip = renderCurrentDocumentStatusStrip(activeDocument);
     if (statusStrip) panelBody.appendChild(statusStrip);
     panelBody.appendChild(panels);
+    syncDisplayDocButtons();
     panelBody.dataset.rendered = 'true';
 
     syncPersistedNestedDetails();
@@ -6591,6 +6744,14 @@
       mapPopoutButton.dataset.bound = 'true';
     }
 
+    const displayPopoutButton = document.getElementById('displayPopoutButton');
+    if (displayPopoutButton && displayPopoutButton.dataset.bound !== 'true') {
+      displayPopoutButton.addEventListener('click', () => {
+        if (isDisplayPopoutOpen()) closePopout(displayPopoutWindow);
+        else openDisplayPopout();
+      });
+      displayPopoutButton.dataset.bound = 'true';
+    }
     const toolsPopoutButton = document.getElementById('toolsPopoutButton');
     if (toolsPopoutButton && toolsPopoutButton.dataset.bound !== 'true') {
       toolsPopoutButton.addEventListener('click', () => {

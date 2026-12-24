@@ -43,6 +43,7 @@ MAP_PING_TTL = 1.8
 STATE_LOCK = threading.RLock()
 SESSIONS = {}
 EDIT_LOCKS = {}
+DISPLAY_STATE = {"updatedAt": 0}
 MAP_PINGS = []
 MAP_PING_LAST = {}
 # Seed revision with millisecond epoch so open browser tabs see a change after a server restart.
@@ -337,6 +338,11 @@ class Handler(SimpleHTTPRequestHandler):
                 configured = bool(CONFIG.get("gm"))
                 rev = REVISION
             self.send_json(200, {"configured": configured, "revision": rev})
+            return
+        if path == "/api/display-state":
+            with STATE_LOCK:
+                snapshot = dict(DISPLAY_STATE)
+            self.send_json(200, snapshot)
             return
         if path.startswith("/api/"):
             user = self.require_user()
@@ -680,6 +686,17 @@ class Handler(SimpleHTTPRequestHandler):
         if not user: return
         try: body = self.body_json()
         except (ValueError, json.JSONDecodeError) as error: self.send_json(400, {"error": str(error)}); return
+        if path == "/api/display-state":
+            if user.get("role") != "gm":
+                self.send_json(403, {"error": "Only the GM can update the display window."}); return
+            allowed = ("theme", "mapState", "diceRolls", "doc", "initiative")
+            with STATE_LOCK:
+                for key in allowed:
+                    if key in body:
+                        DISPLAY_STATE[key] = body[key]
+                DISPLAY_STATE["updatedAt"] = int(time.time() * 1000)
+                updated_at = DISPLAY_STATE["updatedAt"]
+            self.send_json(200, {"ok": True, "updatedAt": updated_at}); return
         if path == "/api/lock":
             try: name = clean_path(body.get("path", ""))
             except ValueError as error: self.send_json(400, {"error": str(error)}); return

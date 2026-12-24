@@ -9,6 +9,14 @@
   const CHASE_TOKEN_COLORS = ['#2563eb','#dc2626','#15803d','#7e22ce','#c2410c','#0f766e','#be185d','#4338ca','#a16207','#0369a1','#4d7c0f','#9333ea'];
   const STORAGE_KEY = 'wildcard-table-v1';
   const DICE_HISTORY_KEY = 'wildcard-dice-history-v1';
+  const PRIVATE_DICE_HISTORY_KEY = 'wildcard-private-dice-history-v1';
+  const DISPLAY_CHANNEL_NAME = 'gm-display-v1';
+  const DISPLAY_DICE_KEY = 'gm-display-dice-v1';
+  const DISPLAY_INITIATIVE_KEY = 'gm-display-initiative-v1';
+  const DISPLAY_INITIATIVE_VISIBLE_KEY = 'gm-display-initiative-visible-v1';
+  let initiativeDisplayVisible = false;
+  try { initiativeDisplayVisible = localStorage.getItem(DISPLAY_INITIATIVE_VISIBLE_KEY) === 'true'; } catch {}
+  const displayChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DISPLAY_CHANNEL_NAME) : null;
   const EXTERNAL_LINKS_KEY = 'wildcard-external-links-v1';
   const EXTERNAL_LINKS_FILE = 'external-links.json';
   const DEFAULT_EXTERNAL_LINKS = [{
@@ -37,6 +45,7 @@
   let diceHistory = [];
   let diceHistoryMode = '';
   let diceHistoryPollTimer = 0;
+  let localPrivateRolls = [];
   let chatMessages = [];
   let chatPollTimer = 0;
   let chatInitialized = false;
@@ -267,12 +276,14 @@
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
-  function triggerDiceCelebration({ isCritFail, maxAces }) {
+  function triggerDiceCelebration({ isCritFail, maxAces, silent = false }) {
     if (!isCritFail && maxAces <= 0) return;
     clearDiceFx();
     pendingDiceHistoryFx = isCritFail ? 'crit' : 'ace';
-    if (isCritFail) playCritFailRattle();
-    else playAceChime(maxAces >= 2 ? 2 : 1);
+    if (!silent) {
+      if (isCritFail) playCritFailRattle();
+      else playAceChime(maxAces >= 2 ? 2 : 1);
+    }
     const stage = $('#dicePhysicsStage');
     const flash = $('#diceFxFlash');
     const banner = $('#diceFxBanner');
@@ -1608,6 +1619,47 @@
     else{face.innerHTML=`${escapeHTML(card.value)}<small>${card.suit.symbol}</small>`;}
     return face;
   }
+  function syncInitiativeDisplayToggle() {
+    const btn = $('#initiativeDisplayToggle');
+    if (!btn) return;
+    const lanUser = parentGM()?.lan?.me;
+    const isNonGmPlayer = Boolean(lanUser && lanUser.role !== 'gm');
+    btn.hidden = isNonGmPlayer;
+    btn.style.display = isNonGmPlayer ? 'none' : '';
+    btn.setAttribute('aria-pressed', String(initiativeDisplayVisible));
+    btn.textContent = initiativeDisplayVisible ? '⧉ Hide Display' : '⧉ Display';
+    btn.title = initiativeDisplayVisible
+      ? 'Hide initiative order from Display window'
+      : 'Show compact initiative order on Display window';
+  }
+  function buildDisplayInitiativePayload() {
+    const sorted = initiativeOrder();
+    return {
+      visible: initiativeDisplayVisible,
+      round: Number(state.round) || 1,
+      items: sorted.map(c => ({
+        id: c.id,
+        name: String(c.name || 'Combatant'),
+        isCurrent: c.id === state.activeId,
+        hasCard: Boolean(c.card),
+        cardText: c.card ? (c.card.joker ? 'JOKER' : String(c.card.value || '')) : '···',
+        suitSymbol: c.card ? (c.card.joker ? '★' : String(c.card.suit?.symbol || '')) : '',
+        isRed: Boolean(c.card && !c.card.joker && c.card.suit?.red),
+        isJoker: Boolean(c.card?.joker),
+        isShaken: Boolean(c.shaken),
+      })),
+    };
+  }
+  function broadcastDisplayInitiative() {
+    if (CHAT_ONLY) return;
+    syncInitiativeDisplayToggle();
+    const lanUser = parentGM()?.lan?.me;
+    if (lanUser && lanUser.role !== 'gm') return;
+    const data = buildDisplayInitiativePayload();
+    try { localStorage.setItem(DISPLAY_INITIATIVE_KEY, JSON.stringify(data)); } catch {}
+    displayChannel?.postMessage({ type: 'initiative', data });
+    pushLanDisplayState({ initiative: data });
+  }
   function initiativeOrder() {
     return [...state.combatants].sort((a,b) => {
       if (!a.card && !b.card) return a.name.localeCompare(b.name);
@@ -1763,6 +1815,7 @@
     ui.count.textContent=state.combatants.length;
     ui.round.textContent=String(state.round).padStart(2,'0');
     ui.empty.hidden=state.combatants.length>0;
+    broadcastDisplayInitiative();
     const inHands=new Set(state.combatants.flatMap(c=>c.cardOptions?.map(option=>option.card)||[c.card]).filter(Boolean).map(cardKey));
     ui.deckStatus.textContent=`${state.initiativeDeck?.draw?.length??Math.max(0,54-inHands.size)} cards left`;
     const revealedJokers=state.combatants.filter(combatant=>activeJokerRevealIds.includes(combatant.id)&&combatant.card?.joker);
@@ -2993,29 +3046,77 @@
   }
   function makeDieId(){return crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;}
   function formatDie(die){return die.rolls.join(' + ');}
+  function loadLocalPrivateRolls() {
+    try {
+      const value = JSON.parse(localStorage.getItem(PRIVATE_DICE_HISTORY_KEY) || '[]');
+      localPrivateRolls = Array.isArray(value) ? value.filter(item => item && (typeof item.markup === 'string' || typeof item.summary === 'string')).map(item => ({ ...item, isPrivate: true })) : [];
+    } catch { localPrivateRolls = []; }
+  }
+  function saveLocalPrivateRolls() {
+    try { localStorage.setItem(PRIVATE_DICE_HISTORY_KEY, JSON.stringify(localPrivateRolls)); } catch {}
+  }
+  function getMergedDiceHistory() {
+    if (diceHistoryMode !== 'lan') return diceHistory;
+    const lanUser = parentGM()?.lan?.me;
+    if (lanUser && lanUser.role !== 'gm') return diceHistory;
+    if (!localPrivateRolls.length) return diceHistory;
+    return [...diceHistory, ...localPrivateRolls].sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+  }
+  function getPublicDiceRolls() {
+    return diceHistory
+      .filter(item => item && !item.isPrivate)
+      .slice(0, 10)
+      .map(entry => ({ ...entry, name: diceHistoryMode === 'lan' ? (entry.name || 'GM') : 'GM', isPrivate: false }));
+  }
+  function pushLanDisplayState(patch) {
+    if (CHAT_ONLY) return;
+    const lan = parentGM()?.lan;
+    if (!lan?.me || lan.me.role !== 'gm') return;
+    lan.api('/api/display-state', { method: 'PUT', body: JSON.stringify(patch) }).catch(() => {});
+  }
+  function broadcastPublicDiceRolls() {
+    if (CHAT_ONLY) return;
+    const lanUser = parentGM()?.lan?.me;
+    if (lanUser && lanUser.role !== 'gm') return;
+    const rolls = getPublicDiceRolls();
+    try { localStorage.setItem(DISPLAY_DICE_KEY, JSON.stringify(rolls)); } catch {}
+    displayChannel?.postMessage({ type: 'dice-history', rolls });
+    pushLanDisplayState({ diceRolls: rolls });
+  }
   function renderDiceHistory() {
     const list = $('#diceHistoryList');
     if (!list) return;
     const clearButton = $('#clearDiceHistory');
+    const privateRollButton = $('#rollPrivateBtn');
     const lanUser = parentGM()?.lan?.me;
-    if (clearButton) clearButton.hidden = Boolean(lanUser && lanUser.role !== 'gm');
+    const isNonGmPlayer = Boolean(lanUser && lanUser.role !== 'gm');
+    if (clearButton) clearButton.hidden = isNonGmPlayer;
+    if (privateRollButton) { privateRollButton.hidden = isNonGmPlayer; privateRollButton.style.display = isNonGmPlayer ? 'none' : ''; }
+    const entries = getMergedDiceHistory();
     list.replaceChildren();
-    if (!diceHistory.length) {
+    if (!entries.length) {
       const empty = document.createElement('p');
       empty.className = 'dice-history-empty';
       empty.textContent = 'No rolls recorded yet.';
       list.appendChild(empty);
       return;
     }
-    diceHistory.forEach(entry => {
+    entries.forEach(entry => {
       const row = document.createElement('article');
       row.className = 'dice-history-entry';
+      if (entry.isPrivate) row.classList.add('is-private');
       const meta = document.createElement('div');
       meta.className = 'dice-history-meta';
       const name = document.createElement('strong');
       name.className = 'dice-history-name';
       name.textContent = diceHistoryMode === 'lan' ? (entry.name || 'GM') : 'GM';
       meta.appendChild(name);
+      if (entry.isPrivate) {
+        const badge = document.createElement('span');
+        badge.className = 'dice-private-badge';
+        badge.textContent = 'PRIVATE';
+        meta.appendChild(badge);
+      }
       const date = new Date(Number(entry.timestamp));
       const time = document.createElement('time');
       time.className = 'dice-history-time';
@@ -3467,32 +3568,48 @@
       return;
     }
     diceHistoryMode = 'lan';
+    loadLocalPrivateRolls();
     try {
       const result = await lan.api('/api/dice-history');
       diceHistory = Array.isArray(result.history) ? result.history : [];
       renderDiceHistory();
+      broadcastPublicDiceRolls();
     } catch {}
     if (!diceHistoryPollTimer) diceHistoryPollTimer = window.setInterval(async () => {
       try {
         const currentLan = parentGM()?.lan;
         if (currentLan?.me) {
           const result = await currentLan.api('/api/dice-history');
-          if (Array.isArray(result.history)) { diceHistory = result.history; diceHistoryMode = 'lan'; renderDiceHistory(); }
+          if (Array.isArray(result.history)) { diceHistory = result.history; diceHistoryMode = 'lan'; renderDiceHistory(); broadcastPublicDiceRolls(); }
         }
       } catch {}
     }, 1500);
   }
-  function addDiceHistoryEntry(resultHtml) {
+  function addDiceHistoryEntry(resultHtml, { isPrivate = false } = {}) {
     const lan = parentGM()?.lan;
+    if (isPrivate) {
+      const entry = { id: makeDieId(), timestamp: Date.now(), markup: resultHtml, isPrivate: true, name: 'GM' };
+      if (diceHistoryMode === 'lan' && lan?.me) {
+        localPrivateRolls.unshift(entry);
+        saveLocalPrivateRolls();
+        renderDiceHistory();
+        return;
+      }
+      diceHistory.unshift(entry);
+      try { localStorage.setItem(DICE_HISTORY_KEY, JSON.stringify(diceHistory)); } catch {}
+      renderDiceHistory();
+      return;
+    }
     if (diceHistoryMode === 'lan' && lan?.me) {
       lan.api('/api/dice-history', { method: 'POST', body: JSON.stringify({ markup: resultHtml }) }).then(result => {
-        if (Array.isArray(result.history)) { diceHistory = result.history; renderDiceHistory(); }
+        if (Array.isArray(result.history)) { diceHistory = result.history; renderDiceHistory(); broadcastPublicDiceRolls(); }
       }).catch(() => {});
       return;
     }
-    diceHistory.unshift({ id: makeDieId(), timestamp: Date.now(), markup: resultHtml });
+    diceHistory.unshift({ id: makeDieId(), timestamp: Date.now(), markup: resultHtml, isPrivate: false });
     try { localStorage.setItem(DICE_HISTORY_KEY, JSON.stringify(diceHistory)); } catch {}
     renderDiceHistory();
+    broadcastPublicDiceRolls();
   }
   async function clearDiceHistory() {
     const lan = parentGM()?.lan;
@@ -3502,12 +3619,17 @@
         const result = await lan.api('/api/dice-history', { method: 'DELETE' });
         diceHistory = Array.isArray(result.history) ? result.history : [];
       } catch { return; }
+      localPrivateRolls = [];
+      saveLocalPrivateRolls();
     } else {
       diceHistory = [];
+      localPrivateRolls = [];
       try { localStorage.removeItem(DICE_HISTORY_KEY); } catch {}
+      saveLocalPrivateRolls();
     }
     clearDiceResults();
     renderDiceHistory();
+    broadcastPublicDiceRolls();
   }
   function clearDiceResults(){
     rollAnimationSequence++;
@@ -3575,6 +3697,8 @@
     clearDiceFx();
     const button=$('#rollBtn');
     button.disabled=true;
+    const privateButton=$('#rollPrivateBtn');
+    if(privateButton)privateButton.disabled=true;
     renderDicePool(true);
     ui.result.classList.add('is-rolling');
     ui.result.hidden=false;
@@ -3585,13 +3709,13 @@
     if(!quickRoll){$('#dicePhysicsStatus').textContent='Rolling…';$('#dicePhysicsStatus').hidden=true;}
     return sequence;
   }
-  function animateRollResult(resultHtml,sequence){
+  function animateRollResult(resultHtml,sequence,options={}){
     if(sequence!==rollAnimationSequence)return;
     ui.result.classList.remove('is-rolling');
     updateDiceControls();
     ui.result.innerHTML=resultHtml;
     $('#dicePhysicsStatus').hidden=true;
-    addDiceHistoryEntry(resultHtml);
+    addDiceHistoryEntry(resultHtml,options);
     if (pendingDiceHistoryFx) {
       const newest = $('#diceHistoryList .dice-history-entry');
       if (newest) newest.classList.add(pendingDiceHistoryFx === 'crit' ? 'is-fx-crit' : 'is-fx-ace');
@@ -3630,6 +3754,8 @@
     $('#quickRoll').disabled=rolling;$('#diceTheme').disabled=rolling;
     document.querySelectorAll('[data-dice-color]').forEach(input=>{input.disabled=rolling;});
     $('#rollBtn').disabled=traitCount===0||rolling;
+    const privateButton=$('#rollPrivateBtn');
+    if(privateButton)privateButton.disabled=traitCount===0||rolling;
     const quickRoll=$('#quickRoll').checked;
     $('#dicePhysicsStage').hidden=quickRoll;
     updatePaletteButtons(rolling);
@@ -3670,8 +3796,10 @@
   });
   window.addEventListener('storage',event=>{
     if(event.key===SOUND_KEY){soundEnabled=event.newValue!=='false';syncSoundToggle();}
+    if(event.key===DISPLAY_INITIATIVE_VISIBLE_KEY){initiativeDisplayVisible=event.newValue==='true';syncInitiativeDisplayToggle();}
   });
-  $('#rollBtn').addEventListener('click',async()=>{
+  async function executeDiceRoll({ isPrivate = false } = {}){
+    const rollOpts={isPrivate};
     const traitCount=traitDice.length;
     if(!traitCount)return;
     const quickRoll=$('#quickRoll').checked;
@@ -3699,14 +3827,14 @@
     const wildResult=dice.find(item=>item.name==='Wild');
     const criticalFailure=useWild&&traitCount===1&&rolledTraits[0]?.die.rolls?.[0]===1&&wildResult?.die.rolls?.[0]===1;
     const maxAces=acingEnabled?dice.reduce((max,item)=>Math.max(max,Math.max(0,(item.die.rolls?.length||1)-1)),0):0;
-    triggerDiceCelebration({isCritFail:criticalFailure,maxAces});
+    triggerDiceCelebration({isCritFail:criticalFailure,maxAces,silent:isPrivate});
     const keepHighest=traitCount===1||mode==='keep';
     const kept=new Set(displayOnly?dice:keepHighest
       ?[...dice].sort((a,b)=>b.die.subtotal-a.die.subtotal).slice(0,traitCount===1?1:keepCount)
       :rolledTraits);
     if(displayOnly){
       const rows=dice.map(item=>`<div class="roll-only-row"><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(formatDie(item.die))} = ${item.die.subtotal}</span></div>`).join('');
-      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-heading"><strong>ROLLS ONLY</strong><span>No success check</span></div><div class="roll-only-list">${rows}</div>`,sequence);
+      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-heading"><strong>ROLLS ONLY</strong><span>No success check</span></div><div class="roll-only-list">${rows}</div>`,sequence,rollOpts);
       return;
     }
     if(traitCount===1){
@@ -3718,7 +3846,7 @@
         const scoreText=isKept&&modifier?`${formatDie(item.die)} ${modifier>0?'+':'−'} ${Math.abs(modifier)} = ${score}`:`${formatDie(item.die)} = ${item.die.subtotal}`;
         return `<div class="multi-result-row ${isKept?'kept':'dropped'}"><span class="multi-die-name">${escapeHTML(item.name)}:</span><span class="multi-die-total">${escapeHTML(scoreText)}</span><strong${isCriticalTrait?' class="critical-fail"':''}>${label}${isKept?renderOutcomeMarks(score,target):''}</strong></div>`;
       }).join('');
-      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-list">${rows}</div>`,sequence);
+      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-list">${rows}</div>`,sequence,rollOpts);
       return;
     }
     if(traitCount>1&&mode==='keep'){
@@ -3730,7 +3858,7 @@
         const scoreText=isKept&&modifier?`${formatDie(item.die)} ${modifier>0?'+':''}${modifier} = ${score}`:`${formatDie(item.die)} = ${item.die.subtotal}`;
         return `<div class="multi-result-row ${isKept?'kept':'dropped'}"><span class="multi-die-name">${escapeHTML(item.name)}:</span><span class="multi-die-total">${escapeHTML(scoreText)}</span><strong>${isKept?outcome:'NOT KEPT'}${isKept?renderOutcomeMarks(score,target):''}</strong></div>`;
       }).join('');
-      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-heading"><strong>KEEP HIGHEST ${keepCount} OF ${dice.length}</strong><span>TN ${target}${modifierText}</span></div><div class="multi-result-list">${rows}</div>`,sequence);
+      animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="multi-result-heading"><strong>KEEP HIGHEST ${keepCount} OF ${dice.length}</strong><span>TN ${target}${modifierText}</span></div><div class="multi-result-list">${rows}</div>`,sequence,rollOpts);
       return;
     }
     const rolledTotal=keepHighest
@@ -3749,7 +3877,7 @@
     const methodLabel=traitCount>1&&mode==='keep'?`Keep ${keepCount} of ${dice.length}  ·  `:'';
     const detail=`${methodLabel}${dieDetails}${traitCount>1&&mode==='sum'&&modifier?`  ·  Modifier ${modifier>0?'+':''}${modifier} to total`:''}`;
     const label=`${outcome}<small class="target-caption">TN ${target}</small>`;
-    animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="result-line"><span class="result-label">${label}</span><strong class="result-total">${total}</strong>${renderOutcomeMarks(total,target)}</div><span class="die-breakdown">${escapeHTML(detail)}</span>`,sequence);
+    animateRollResult(`${renderDiceVisuals(dice,kept)}<div class="result-line"><span class="result-label">${label}</span><strong class="result-total">${total}</strong>${renderOutcomeMarks(total,target)}</div><span class="die-breakdown">${escapeHTML(detail)}</span>`,sequence,rollOpts);
     } catch (error) {
       if(sequence!==rollAnimationSequence)return;
       dicePhysicsBox?.clear();
@@ -3758,11 +3886,28 @@
       if(!quickRoll)showDicePhysicsError(error);
       updateDiceControls();
     }
+  }
+  $('#rollBtn').addEventListener('click',()=>executeDiceRoll({isPrivate:false}));
+  $('#rollPrivateBtn')?.addEventListener('click',()=>executeDiceRoll({isPrivate:true}));
+  $('#initiativeDisplayToggle')?.addEventListener('click',()=>{
+    initiativeDisplayVisible=!initiativeDisplayVisible;
+    try { localStorage.setItem(DISPLAY_INITIATIVE_VISIBLE_KEY,String(initiativeDisplayVisible)); } catch {}
+    broadcastDisplayInitiative();
+  });
+  displayChannel?.addEventListener('message',event=>{
+    if(event.data?.type==='request-sync'){broadcastPublicDiceRolls();broadcastDisplayInitiative();}
+    if(event.data?.type==='initiative-hidden-by-display'){
+      initiativeDisplayVisible=false;
+      try { localStorage.setItem(DISPLAY_INITIATIVE_VISIBLE_KEY,'false'); } catch {}
+      syncInitiativeDisplayToggle();
+    }
   });
   updateDiceControls();
   render();
   initializeDiceHistorySync();
+  broadcastPublicDiceRolls();
   if(hostWindow()){
+    try { hostWindow().addEventListener('gm-lan-changed', () => { syncInitiativeDisplayToggle(); renderDiceHistory(); }); } catch {}
     loadStatusCatalog().then(()=>{if(state.combatants.some(c=>(c.statuses&&c.statuses.length)||(c.extraStatuses&&c.extraStatuses.some(l=>l.length))))render();});
     window.WildCardToolsReady=true;
     postToHost({type:'gm-tools-ready'});

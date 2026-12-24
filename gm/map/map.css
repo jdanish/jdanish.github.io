@@ -163,3 +163,39 @@ html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-co
   .atmosphere-field select{flex:1;min-width:96px}
   .soundboard-group{width:100%}
 }
+
+
+/* Display mirror window mode (no controls, clean full-viewport map) */
+html.display-mode,
+html.display-mode body {
+  overflow: hidden;
+  background: var(--bg, #0f141d);
+}
+html.display-mode .map-toolbar,
+html.display-mode .map-header,
+html.display-mode #emptyHint,
+html.display-mode #returnToMain,
+html.display-mode .map-status,
+html.display-mode .status-bar {
+  display: none !important;
+}
+html.display-mode .map-app,
+html.display-mode main {
+  height: 100vh !important;
+  max-height: 100vh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+html.display-mode .workspace {
+  height: 100vh !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+html.display-mode #mapCanvas,
+html.display-mode #atmosphereCanvas {
+  pointer-events: none !important;
+}

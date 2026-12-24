@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player Display — GM Reference</title>
+  <link rel="stylesheet" href="css/display.css?v=display-window-v4-20261224">
+</head>
+<body>
+  <div id="displayShell" class="display-shell">
+    <main class="display-map-pane" aria-label="Live Map Display">
+      <iframe
+        id="displayMapFrame"
+        class="display-map-frame"
+        title="Player Map"
+        src="about:blank"
+      ></iframe>
+
+      <section
+        id="displayInitiativePanel"
+        class="display-initiative-panel"
+        aria-label="Initiative order"
+        hidden
+      >
+        <div class="display-initiative-header">
+          <span class="display-initiative-heading">Initiative <span id="displayInitiativeRound" class="display-initiative-round">R01</span></span>
+          <button id="displayInitiativeClose" type="button" class="display-initiative-close" aria-label="Hide initiative" title="Hide initiative">×</button>
+        </div>
+        <ul id="displayInitiativeList" class="display-initiative-list"></ul>
+      </section>
+
+      <section
+        id="displayDiceOverlay"
+        class="display-dice-overlay"
+        aria-label="Recent public dice rolls"
+        hidden
+      >
+        <div class="display-dice-header">Recent Rolls</div>
+        <ul id="displayDiceList" class="display-dice-list"></ul>
+      </section>
+    </main>
+
+    <aside
+      id="displayDocPanel"
+      class="display-doc-panel"
+      aria-label="Shared document"
+      hidden
+    >
+      <header class="display-doc-header">
+        <div class="display-doc-meta">
+          <span id="displayDocCategory" class="display-doc-category"></span>
+          <h1 id="displayDocTitle" class="display-doc-title"></h1>
+        </div>
+        <button
+          id="displayDocClose"
+          type="button"
+          class="display-doc-close"
+          aria-label="Hide panel"
+          title="Hide panel"
+        >×</button>
+      </header>
+      <div id="displayDocBody" class="display-doc-body"></div>
+    </aside>
+  </div>
+
+  <script src="js/display.js?v=display-window-v4-20261224"></script>
+</body>
+</html>

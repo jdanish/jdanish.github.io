@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=dice-celebrations-20261224">
+  <link rel="stylesheet" href="styles.css?v=display-window-20261224">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -84,7 +84,7 @@
     <section class="panel initiative-panel" id="initiativePanel" role="tabpanel" aria-labelledby="initiativeTab initiativeTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">THE ACTION DECK</div><h1 id="initiativeTitle">Initiative</h1></div>
-        <div class="panel-heading-actions"><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button tool-reset-action" id="resetAll" title="Clear saved table data" aria-label="Clear saved table data">Reset</button></div>
+        <div class="panel-heading-actions"><button type="button" class="button button-secondary initiative-display-toggle" id="initiativeDisplayToggle" aria-pressed="false" title="Show compact initiative order on Display window">⧉ Display</button><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button tool-reset-action" id="resetAll" title="Clear saved table data" aria-label="Clear saved table data">Reset</button></div>
       </div>
       <div class="deck-strip">
         <div class="deck-stack" aria-hidden="true"><span>♠</span><span>♦</span><span>♣</span></div>
@@ -134,7 +134,7 @@
           <p class="dice-color-note">Colors apply to your next roll; extra rolls use the Aces color. Add themes under libs/dice-box/assets/themes and list them in themes.json.</p>
         </details>
         <div class="roll-extra-fields"><div><label class="field-label modifier-label" for="modifier">MODIFIER</label><div class="modifier-wrap"><span>±</span><input id="modifier" type="number" value="0" min="-99" max="99" aria-label="Roll modifier"></div></div><div><label class="field-label modifier-label" for="targetNumber">TARGET</label><div class="modifier-wrap"><span>TN</span><input id="targetNumber" type="number" value="4" min="1" max="99" aria-label="Target number"></div></div></div>
-        <div class="roll-submit-row"><label class="quick-roll-toggle"><input id="quickRoll" type="checkbox"><span>Quick roll</span><small>No 3D animation</small></label><button class="button button-roll" id="rollBtn">ROLL <span>↗</span></button></div>
+        <div class="roll-submit-row"><label class="quick-roll-toggle"><input id="quickRoll" type="checkbox"><span>Quick roll</span><small>No 3D animation</small></label><button class="button button-roll-private" id="rollPrivateBtn" type="button" title="Roll privately (GM only)">Roll private</button><button class="button button-roll" id="rollBtn">ROLL <span>↗</span></button></div>
         <p class="dice-note" id="diceNote">Each die aces (maximum rolls) and explodes. With one Trait Die, the Wild Die keeps the higher result. Multiple dice are summed.</p>
         <section class="dice-results-section" aria-labelledby="diceResultsHeading">
           <div class="dice-results-heading"><h3 id="diceResultsHeading">RESULTS</h3><button class="text-button" id="clearDiceHistory" type="button">Clear history</button></div>
@@ -278,6 +278,6 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="app.js?v=dice-celebrations-20261224"></script>
+  <script src="app.js?v=display-window-v4-20261224"></script>
 </body>
 </html>
