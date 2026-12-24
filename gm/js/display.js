@@ -26,6 +26,7 @@
   let lastLocalMessageAt = 0;
   let lastLanUpdatedAt = 0;
   let lanPollTimer = 0;
+  let lanPollFailures = 0;
 
   function applyTheme(theme) {
     const resolved = theme === 'light' ? 'light' : 'dark';
@@ -187,6 +188,12 @@
         if ((name === 'href' || name === 'src') && /^\s*javascript:/i.test(attr.value)) el.removeAttribute(attr.name);
       });
     });
+    parsed.querySelectorAll('img').forEach((img) => {
+      img.removeAttribute('hidden');
+      img.removeAttribute('loading');
+      if (img.style.display === 'none') img.style.display = '';
+      if (img.style.visibility === 'hidden') img.style.visibility = '';
+    });
     return parsed.innerHTML;
   }
 
@@ -238,7 +245,37 @@
       name.className = 'display-init-name';
       name.textContent = String(item.name || 'Combatant');
 
-      li.append(card, name);
+      const avatar = document.createElement('span');
+      avatar.className = 'display-init-portrait';
+      if (item.isMonster) avatar.classList.add('is-monster');
+      if (item.isMonster && item.isWildCard) avatar.classList.add('is-wild-card');
+      const sil = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      sil.setAttribute('viewBox', '0 0 40 40');
+      sil.setAttribute('aria-hidden', 'true');
+      if (item.isMonster) {
+        const head = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        head.setAttribute('d', 'M12 12 5 4l11 5c1-2 3-3 4-3s3 1 4 3l11-5-7 9c1 2 2 4 2 7 0 8-4 13-10 13s-10-5-10-13c0-3 1-6 2-8Z');
+        sil.appendChild(head);
+      } else {
+        const head = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        head.setAttribute('cx', '20');
+        head.setAttribute('cy', '13');
+        head.setAttribute('r', '6');
+        const body = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        body.setAttribute('d', 'M8 34c.8-7.2 5.7-11 12-11s11.2 3.8 12 11');
+        sil.append(head, body);
+      }
+      avatar.appendChild(sil);
+      if (item.portraitUrl && !/^\s*javascript:/i.test(String(item.portraitUrl))) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = String(item.portraitUrl);
+        img.addEventListener('load', () => avatar.classList.add('has-image'));
+        img.addEventListener('error', () => { avatar.classList.remove('has-image'); img.remove(); });
+        avatar.appendChild(img);
+      }
+
+      li.append(avatar, card, name);
 
       if (item.isShaken) {
         const flag = document.createElement('span');
@@ -302,7 +339,12 @@
     if (Date.now() - lastLocalMessageAt < 1500) return;
     try {
       const resp = await fetch('api/display-state', { cache: 'no-store' });
+      if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
+        if (lanPollTimer) { clearInterval(lanPollTimer); lanPollTimer = 0; }
+        return;
+      }
       if (!resp.ok) return;
+      lanPollFailures = 0;
       const state = await resp.json();
       if (!state || typeof state !== 'object') return;
       const updatedAt = Number(state.updatedAt) || 0;
@@ -315,7 +357,11 @@
       else if (state.doc && state.doc.html) showDoc(state.doc);
       if ('initiative' in state) renderInitiative(state.initiative);
     } catch {
-      // Static mode (no LAN server) — ignore silently.
+      lanPollFailures += 1;
+      if (lanPollFailures >= 2 && lanPollTimer) {
+        clearInterval(lanPollTimer);
+        lanPollTimer = 0;
+      }
     }
   }
 

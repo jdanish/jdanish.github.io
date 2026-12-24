@@ -85,8 +85,14 @@
       const sourceImgs = container.querySelectorAll('img');
       const cloneImgs = clone.querySelectorAll('img');
       cloneImgs.forEach((img, i) => {
-        const src = sourceImgs[i]?.currentSrc || sourceImgs[i]?.src || img.getAttribute('src') || '';
+        const srcEl = sourceImgs[i];
+        let src = srcEl?.currentSrc || srcEl?.getAttribute?.('src') || srcEl?.src || img.getAttribute('src') || img.dataset?.src || '';
+        if (src && !/^(data:|blob:|https?:|\/|#)/i.test(src)) {
+          try { src = new URL(src, document.baseURI).href; } catch {}
+        }
         if (src) img.setAttribute('src', src);
+        img.removeAttribute('hidden');
+        img.removeAttribute('loading');
       });
       clone.querySelectorAll('button, input, textarea, select, script, .gm-display-share-bar, .gm-current-document-sticky').forEach((el) => el.remove());
     }
@@ -160,9 +166,11 @@
       displayButton.hidden = isNonGmLan;
       displayButton.style.display = isNonGmLan ? 'none' : '';
       displayButton.setAttribute('aria-pressed', String(displayOpen));
-      const displayTitle = displayOpen ? 'Focus or close player display window' : 'Open player display window';
+      const displayTitle = displayOpen ? 'Close player display window' : 'Open player display window';
       displayButton.title = displayTitle;
       displayButton.setAttribute('aria-label', displayTitle);
+      const displayLabel = displayButton.querySelector('span:last-child');
+      if (displayLabel) displayLabel.textContent = displayOpen ? 'Hide Display' : 'Display';
     }
     document.querySelectorAll('.gm-display-share-bar, [data-display-doc-path]').forEach((el) => {
       el.hidden = isNonGmLan;
@@ -276,17 +284,24 @@
 
   function openDisplayPopout() {
     if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
-    if (isDisplayPopoutOpen()) { displayPopoutWindow.focus(); return; }
-    const resolvedTheme = resolveThemeMode(getThemeMode());
-    const target = new URL('display.html', document.baseURI);
-    target.searchParams.set('theme', resolvedTheme);
-    displayPopoutWindow = window.open(target.href, 'gm-display-window', 'popup=yes,width=1280,height=800');
-    if (!displayPopoutWindow) {
-      showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Display window.');
-      return;
+    if (isDisplayPopoutOpen()) { try { displayPopoutWindow.focus(); } catch {} return; }
+    try {
+      const resolvedTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      const target = new URL('display.html', document.baseURI);
+      target.searchParams.set('theme', resolvedTheme);
+      target.searchParams.set('v', 'display-window-v6-20261224');
+      displayPopoutWindow = window.open(target.href, 'gm-display-window', 'popup=yes,width=1280,height=800');
+      if (!displayPopoutWindow) {
+        showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Display window.');
+        return;
+      }
+      try { displayPopoutWindow.focus(); } catch {}
+      startPopoutMonitor();
+      syncPopoutControls();
+    } catch (error) {
+      console.error('Could not open Display window:', error);
+      showToast(`Could not open Display window: ${error?.message || error}`);
     }
-    startPopoutMonitor();
-    syncPopoutControls();
   }
 
   function openChatPopout() {

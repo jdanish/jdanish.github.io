@@ -1053,7 +1053,7 @@
     const {direct,path}=normalizePortraitReference(portraitPath);
     container.dataset.portraitPath=String(portraitPath||'');
     if(!image.dataset.portraitEventsReady){
-      image.addEventListener('load',()=>container.classList.add('has-image'));
+      image.addEventListener('load',()=>{container.classList.add('has-image');if(initiativeDisplayVisible)broadcastDisplayInitiative();});
       image.addEventListener('error',()=>container.classList.remove('has-image'));
       image.dataset.portraitEventsReady='true';
     }
@@ -1632,6 +1632,20 @@
       ? 'Hide initiative order from Display window'
       : 'Show compact initiative order on Display window';
   }
+  function getResolvedPortraitUrl(portraitPath) {
+    const raw = String(portraitPath || '').trim();
+    if (!raw) return '';
+    const { direct } = normalizePortraitReference(raw);
+    if (direct) return direct;
+    const imgs = ui.list?.querySelectorAll?.('.combatant-portrait[data-portrait-path] img') || [];
+    for (const img of imgs) {
+      if (img.parentElement?.dataset?.portraitPath === raw) {
+        const url = img.dataset.resolvedPortraitUrl || img.currentSrc || img.src || '';
+        if (url && !url.endsWith('/index.html')) return url;
+      }
+    }
+    return '';
+  }
   function buildDisplayInitiativePayload() {
     const sorted = initiativeOrder();
     return {
@@ -1647,6 +1661,9 @@
         isRed: Boolean(c.card && !c.card.joker && c.card.suit?.red),
         isJoker: Boolean(c.card?.joker),
         isShaken: Boolean(c.shaken),
+        isMonster: c.entityType === 'monster',
+        isWildCard: Boolean(c.wildcard),
+        portraitUrl: getResolvedPortraitUrl(c.portraitPath),
       })),
     };
   }
@@ -1661,13 +1678,46 @@
     pushLanDisplayState({ initiative: data });
   }
   function initiativeOrder() {
-    return [...state.combatants].sort((a,b) => {
+    const base = [...state.combatants].sort((a,b) => {
       if (!a.card && !b.card) return a.name.localeCompare(b.name);
       if (!a.card) return 1;
       if (!b.card) return -1;
       if (a.card.joker || b.card.joker) return Number(b.card.joker) - Number(a.card.joker);
       return b.card.rank - a.card.rank || b.card.suit.rank - a.card.suit.rank || a.name.localeCompare(b.name);
     });
+    const dealt = base.filter(c => c.card);
+    const undealt = base.filter(c => !c.card);
+    const pinned = dealt
+      .filter(c => c.card?.joker && typeof c.jokerSlot === 'number' && Number.isFinite(c.jokerSlot))
+      .sort((a, b) => a.jokerSlot - b.jokerSlot);
+    if (!pinned.length) return base;
+    const pinnedIds = new Set(pinned.map(c => c.id));
+    const placed = dealt.filter(c => !pinnedIds.has(c.id));
+    pinned.forEach(c => {
+      const slot = Math.max(0, Math.min(placed.length, Math.trunc(c.jokerSlot)));
+      placed.splice(slot, 0, c);
+    });
+    return [...placed, ...undealt];
+  }
+  function moveJoker(id, delta) {
+    const dealt = initiativeOrder().filter(c => c.card);
+    const idx = dealt.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    const combatant = dealt[idx];
+    if (!combatant?.card?.joker) return;
+    const nextIdx = Math.max(0, Math.min(dealt.length - 1, idx + delta));
+    if (nextIdx === idx) return;
+    const reordered = [...dealt];
+    reordered.splice(idx, 1);
+    reordered.splice(nextIdx, 0, combatant);
+    combatant.jokerSlot = nextIdx;
+    reordered.forEach((c, i) => {
+      if (c.card?.joker && typeof c.jokerSlot === 'number' && Number.isFinite(c.jokerSlot)) {
+        c.jokerSlot = i;
+      }
+    });
+    save();
+    render();
   }
   function render() {
     const sorted = initiativeOrder();
@@ -1735,6 +1785,22 @@
       const status = document.createElement('span'); status.className='row-status';
       status.textContent = combatant.card ? (combatant.card.joker ? 'WILD' : `#${String(index+1).padStart(2,'0')}`) : 'WAITING';
       if (combatant.card?.joker) status.className='joker-tag';
+      const jokerMoveControls=document.createElement('span');
+      jokerMoveControls.className='joker-move-controls';
+      const isJokerInRound=Boolean(combatant.card?.joker)&&inRound.length>1;
+      jokerMoveControls.hidden=!isJokerInRound;
+      if(isJokerInRound){
+        const jPos=turnPositions.get(combatant.id);
+        const upBtn=document.createElement('button');upBtn.type='button';upBtn.className='joker-move-btn';upBtn.textContent='↑';
+        upBtn.title=`Move ${combatant.name} up in initiative order`;upBtn.setAttribute('aria-label',upBtn.title);
+        upBtn.disabled=jPos<=0;
+        upBtn.addEventListener('click',()=>moveJoker(combatant.id,-1));
+        const downBtn=document.createElement('button');downBtn.type='button';downBtn.className='joker-move-btn';downBtn.textContent='↓';
+        downBtn.title=`Move ${combatant.name} down in initiative order`;downBtn.setAttribute('aria-label',downBtn.title);
+        downBtn.disabled=jPos>=inRound.length-1;
+        downBtn.addEventListener('click',()=>moveJoker(combatant.id,1));
+        jokerMoveControls.append(upBtn,downBtn);
+      }
       const marker=document.createElement('span');marker.className='turn-marker';marker.textContent='NOW';marker.hidden=combatant.id!==state.activeId;
       if(combatant.id===state.activeId)row.classList.add('is-current');
       const turnPosition=turnPositions.get(combatant.id);
@@ -1772,7 +1838,7 @@
         }
         state.combatants=state.combatants.filter(x=>x.id!==combatant.id);save();render();
       });
-      row.append(portrait,card,name,marker,turnArrows,status,redraw,wildCardBadge,trackerToggle,remove);
+      row.append(portrait,card,name,marker,turnArrows,jokerMoveControls,status,redraw,wildCardBadge,trackerToggle,remove);
       if(combatant.trackResources){
         const resources=document.createElement('div');resources.className='resource-trackers';
         resources.classList.add(combatant.entityType==='monster'?(combatant.wildcard?'is-wild-card':'is-extra'):'is-character');
@@ -2578,7 +2644,7 @@
     if(!state.combatants.length){ui.name.focus();return;}
     state.round+=1;
     state.initiativeDeck={draw:shuffledDeck(),discard:[]};
-    state.combatants.forEach(combatant=>{combatant.card=state.initiativeDeck.draw.shift()||null;combatant.cardOptions=null;});
+    state.combatants.forEach(combatant=>{combatant.card=state.initiativeDeck.draw.shift()||null;combatant.cardOptions=null;delete combatant.jokerSlot;});
     state.activeId=initiativeOrder().find(c=>c.card)?.id||null;
     if(state.combatants.some(c=>c.card?.joker))shuffleInitiativeUndealt();
     const order=initiativeOrder();
@@ -2588,7 +2654,7 @@
   function reshuffleInitiative() {
     playSound('card-fan');
     state.initiativeDeck={draw:shuffledDeck(),discard:[]};
-    state.combatants.forEach(combatant=>{combatant.card=null;combatant.cardOptions=null;});
+    state.combatants.forEach(combatant=>{combatant.card=null;combatant.cardOptions=null;delete combatant.jokerSlot;});
     state.activeId=null;
     save();render();
   }
@@ -2617,7 +2683,7 @@
     const chosen=optionIndex===0?current:replacement;
     const returned=optionIndex===0?replacement:current;
     if(returned?.card&&state.initiativeDeck)state.initiativeDeck.discard.push(returned.card);
-    combatant.card=chosen.card;combatant.cardOptions=null;
+    combatant.card=chosen.card;combatant.cardOptions=null;delete combatant.jokerSlot;
     state.activeId=initiativeOrder().find(item=>item.card)?.id||null;
     beginCardDealAnimation([id],[chosen.card?.joker?id:null].filter(Boolean));
     save();render();

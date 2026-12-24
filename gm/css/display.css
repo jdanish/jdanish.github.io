@@ -698,3 +698,60 @@ html[data-theme="light"] .display-dice-result .roll-outcome-mark.raise {
   gap: 2px;
   margin-left: 5px;
 }
+
+.display-init-portrait {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--disp-border);
+  color: var(--disp-muted);
+}
+.display-init-portrait.is-monster {
+  background: rgba(242, 95, 92, 0.16);
+  color: #f28482;
+}
+.display-init-portrait.is-wild-card {
+  border-color: rgba(245, 197, 66, 0.72);
+}
+.display-init-portrait svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.display-init-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+.display-init-portrait.has-image svg {
+  display: none;
+}
+.display-init-portrait.has-image img {
+  display: block;
+}
+.display-initiative-panel {
+  width: min(290px, calc(100% - 32px));
+}
+
+.display-doc-body img,
+.display-doc-body figure img,
+.display-doc-body picture img {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  max-width: 100%;
+  height: auto;
+}
+.display-doc-body img[hidden] {
+  display: block !important;
+}
