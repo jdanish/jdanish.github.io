@@ -16,7 +16,7 @@
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
   const resolveObjectIcons = (icons) => (Array.isArray(icons) && icons.length ? icons : copyDefaultObjectIcons());
   const defaultAtmosphere = () => ({ particles: 'none', mood: 'none', audio: 'none', volume: 0.35 });
-  const VALID_PARTICLES = new Set(['none', 'dust', 'embers', 'rain']);
+  const VALID_PARTICLES = new Set(['none', 'dust', 'embers', 'rain', 'mist']);
   const VALID_MOODS = new Set(['none', 'tavern', 'dungeon', 'scifi', 'forest', 'crimson']);
   const VALID_AUDIOS = new Set(['none', 'rain', 'wind', 'tavern', 'hum']);
   function normalizeAtmosphere(raw) {
@@ -203,7 +203,7 @@
     atmosphereParticleType = type;
     atmosphereParticlesList = [];
     if (type === 'none') return;
-    const count = type === 'rain' ? 140 : type === 'embers' ? 55 : 48;
+    const count = type === 'rain' ? 140 : type === 'embers' ? 55 : type === 'mist' ? 26 : 48;
     for (let i = 0; i < count; i++) {
       if (type === 'rain') {
         atmosphereParticlesList.push({
@@ -222,6 +222,17 @@
           vx: (Math.random() - 0.5) * 18,
           phase: Math.random() * Math.PI * 2,
           alpha: 0.45 + Math.random() * 0.45,
+        });
+      } else if (type === 'mist') {
+        const r = 180 + Math.random() * 210;
+        atmosphereParticlesList.push({
+          x: Math.random() * (W + r * 2) - r,
+          y: Math.random() * H,
+          r,
+          vx: 18 + Math.random() * 24,
+          vy: (Math.random() - 0.5) * 7,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.22 + Math.random() * 0.18,
         });
       } else {
         atmosphereParticlesList.push({
@@ -265,6 +276,24 @@
         if (p.x > W + 10) p.x = -10;
         const flicker = 0.7 + 0.3 * Math.sin(now / 260 + p.phase * 2);
         atmosphereCtx.fillStyle = `rgba(251, 146, 60, ${(p.alpha * flicker).toFixed(2)})`;
+        atmosphereCtx.beginPath();
+        atmosphereCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        atmosphereCtx.fill();
+      }
+    } else if (type === 'mist') {
+      for (const p of atmosphereParticlesList) {
+        p.x += p.vx * dt;
+        p.y += (p.vy + Math.sin(now / 2400 + p.phase) * 6) * dt;
+        if (p.x - p.r > W) { p.x = -p.r; p.y = Math.random() * H; }
+        if (p.y + p.r < 0) p.y = H + p.r;
+        if (p.y - p.r > H) p.y = -p.r;
+        const breath = 0.82 + 0.18 * Math.sin(now / 2800 + p.phase);
+        const a = p.alpha * breath;
+        const grad = atmosphereCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        grad.addColorStop(0, `rgba(215, 228, 240, ${a.toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(148, 163, 184, ${(a * 0.6).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(148, 163, 184, 0)');
+        atmosphereCtx.fillStyle = grad;
         atmosphereCtx.beginPath();
         atmosphereCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         atmosphereCtx.fill();

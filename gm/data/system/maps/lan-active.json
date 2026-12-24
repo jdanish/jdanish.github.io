@@ -2743,10 +2743,10 @@
     }
   ],
   "atmosphere": {
-    "particles": "embers",
-    "mood": "scifi",
-    "audio": "rain",
+    "particles": "none",
+    "mood": "none",
+    "audio": "none",
     "volume": 0
   },
-  "zoom": 0.7772930412567663
+  "zoom": 0.7104529470302308
 }
