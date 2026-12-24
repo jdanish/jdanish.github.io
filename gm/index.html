@@ -142,6 +142,7 @@
           <a href="#help-current-rules">Rules and Current</a>
           <a href="#help-tools">Table tools</a>
           <a href="#help-atmosphere">Map atmosphere &amp; sounds</a>
+          <a href="#help-player-display">Player Display &amp; private rolls</a>
           <a href="#help-index">Reference Index</a>
           <a href="#help-mobile">Mobile and display</a>
         </nav>
@@ -248,6 +249,19 @@
               <li><strong>Real MP3, OGG, or WAV files:</strong> place your audio files in <code>data/audio/</code>, then inside <code>startAmbientBed()</code> or <code>playOneShotSfx()</code> replace the Web Audio synth graph with an <code>Audio</code> element using <code>hostGM()?.data?.resolveAssetUrl('audio/my-track.mp3')</code>.</li>
             </ul>
             <p>After editing map files, bump the <code>?v=</code> query strings on <code>map/map.css</code>, <code>map/map.js</code> (in <code>map/index.html</code>), and <code>mapFrame</code> (in <code>index.html</code>), plus <code>CACHE_NAME</code> in <code>sw.js</code> so browsers pick up the changes right away.</p>
+          </section>
+
+          <section id="help-player-display" class="gm-help-section">
+            <h2>Player Display &amp; private rolls</h2>
+            <p>Click <strong>⧉ Display</strong> in the top-right header to pop out a clean, control-free player window you can drag onto a second monitor or TV. The button switches to <strong>Hide Display</strong> while the window is open, and all Display and private-roll controls are hidden in LAN player view.</p>
+            <ol class="gm-help-steps">
+              <li><strong>Live map mirroring:</strong> The Display window shows your active map without toolbars or edit handles, automatically mirroring tokens, pins, drawings, fog, atmosphere, zoom, and pan position as you move around.</li>
+              <li><strong>Private GM rolls:</strong> Use <strong>Roll private</strong> beside <strong>ROLL</strong> to make secret rolls. Private rolls get a dashed <code>PRIVATE</code> badge in your history, are never sent to LAN players or the Display window, and mute Ace/Crit Fail celebration audio.</li>
+              <li><strong>Public dice roll feed:</strong> The bottom-left overlay on the Display window shows up to the last 10 non-private rolls with colored totals and outcome labels (<strong>Success</strong>, <strong>Raise</strong>, <strong>Fail</strong>, <strong>Crit Fail</strong>, and <strong>Not Kept</strong>) in a scrollable list.</li>
+              <li><strong>Share notes, characters, or monsters:</strong> Open any note, character, or monster and click <strong>Show on Display</strong> (or the compact toggle in the sticky header when scrolled) to project it into a temporary right-hand side panel. Click <strong>Hide from Display</strong> or the panel’s <strong>×</strong> button to close it.</li>
+              <li><strong>Compact Initiative overlay &amp; Joker order:</strong> Toggle <strong>⧉ Display</strong> inside the Initiative panel to show a compact turn order in the top-left of the Display window with round number, combatant portraits, cards, <code>SHK</code> flags, and an active-turn dot. When a combatant draws a Joker, use the gold <strong>↑</strong> / <strong>↓</strong> buttons to move them to the slot where they want to act; the order resets when you deal a new round or reshuffle.</li>
+              <li><strong>Direct LAN display URL:</strong> When running <code>lan_server.py</code>, any spare device on the same network can open <code>http://&lt;lan-ip&gt;:&lt;port&gt;/display.html</code> directly without signing in or popping it out from the GM browser. It receives live updates from the GM session over <code>/api/display-state</code> (read-only).</li>
+            </ol>
           </section>
 
           <section id="help-index" class="gm-help-section">
