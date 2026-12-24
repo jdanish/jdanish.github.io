@@ -1619,13 +1619,19 @@
     else{face.innerHTML=`${escapeHTML(card.value)}<small>${card.suit.symbol}</small>`;}
     return face;
   }
+  const PHONE_DISPLAY_MEDIA = '(max-width: 720px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
+  function isPhoneDisplayViewport() {
+    const targetWin = hostWindow() || window;
+    return Boolean(targetWin.matchMedia && targetWin.matchMedia(PHONE_DISPLAY_MEDIA).matches);
+  }
   function syncInitiativeDisplayToggle() {
     const btn = $('#initiativeDisplayToggle');
     if (!btn) return;
     const lanUser = parentGM()?.lan?.me;
     const isNonGmPlayer = Boolean(lanUser && lanUser.role !== 'gm');
-    btn.hidden = isNonGmPlayer;
-    btn.style.display = isNonGmPlayer ? 'none' : '';
+    const shouldHide = isNonGmPlayer || isPhoneDisplayViewport();
+    btn.hidden = shouldHide;
+    btn.style.display = shouldHide ? 'none' : '';
     btn.setAttribute('aria-pressed', String(initiativeDisplayVisible));
     btn.textContent = initiativeDisplayVisible ? '⧉ Hide Display' : '⧉ Display';
     btn.title = initiativeDisplayVisible
@@ -3974,6 +3980,11 @@
   broadcastPublicDiceRolls();
   if(hostWindow()){
     try { hostWindow().addEventListener('gm-lan-changed', () => { syncInitiativeDisplayToggle(); renderDiceHistory(); }); } catch {}
+    try {
+      const mq = (hostWindow() || window).matchMedia && (hostWindow() || window).matchMedia(PHONE_DISPLAY_MEDIA);
+      if (mq && mq.addEventListener) mq.addEventListener('change', syncInitiativeDisplayToggle);
+      else if (mq && mq.addListener) mq.addListener(syncInitiativeDisplayToggle);
+    } catch {}
     loadStatusCatalog().then(()=>{if(state.combatants.some(c=>(c.statuses&&c.statuses.length)||(c.extraStatuses&&c.extraStatuses.some(l=>l.length))))render();});
     window.WildCardToolsReady=true;
     postToHost({type:'gm-tools-ready'});
