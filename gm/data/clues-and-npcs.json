@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "",
-  "updatedAt": 1798386693564,
+  "updatedAt": 1798387448757,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -46,6 +46,7 @@
       "fromId": "e_my5bkz6o_w0jtd",
       "toId": "e_my5auxb6_rho86",
       "label": "Knows",
+      "summary": "Summary\nSummary\nSummary\nSummary",
       "playerSafe": true
     }
   ]

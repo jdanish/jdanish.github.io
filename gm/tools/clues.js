@@ -800,7 +800,7 @@
           </div>
           <div class="clue-card-footer">
             ${hasSummary ? `<button type="button" class="text-button clue-summary-toggle" data-action="toggle-summary" aria-expanded="${isSummaryExpanded}" title="${isSummaryExpanded ? 'Hide details' : 'Show details'}">${isSummaryExpanded ? '▾' : '▸'} Details</button>` : ''}
-            <button type="button" class="text-button clue-links-toggle" data-action="toggle-links" aria-expanded="${isExpanded}" title="${isExpanded ? 'Hide connections' : 'Show connections'}">${isExpanded ? '▾' : '▸'} ${relCount} link${relCount === 1 ? '' : 's'}</button>
+            <button type="button" class="text-button clue-links-toggle" data-action="toggle-links" aria-expanded="${isExpanded}" title="${isExpanded ? 'Hide connections' : 'Show connections'}">${isExpanded ? '▾' : '▸'} ${relCount} connection${relCount === 1 ? '' : 's'}</button>
             ${entry.notePath ? `<button type="button" class="text-button" data-action="open-note">Open note ↗</button>` : ''}
             ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">✎</button>
             <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete" title="Delete" aria-label="Delete">🗑</button>`}
@@ -819,8 +819,6 @@
             entryLinks.forEach((link) => {
               const isOutgoing = link.fromId === entry.id;
               const other = byId.get(isOutgoing ? link.toId : link.fromId);
-              const hasLinkSummary = Boolean(link.summary);
-              const isLinkSummaryExpanded = hasLinkSummary && expandedLinkSummaries.has(link.id);
               const item = document.createElement('div');
               item.className = `clue-inline-link${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}`;
               const mainRow = document.createElement('div');
@@ -857,28 +855,6 @@
                 mainRow.appendChild(acts);
               }
               item.appendChild(mainRow);
-              if (hasLinkSummary) {
-                const footer = document.createElement('div');
-                footer.className = 'clue-link-footer';
-                const toggleBtn = document.createElement('button');
-                toggleBtn.type = 'button';
-                toggleBtn.className = 'text-button clue-summary-toggle';
-                toggleBtn.setAttribute('aria-expanded', String(isLinkSummaryExpanded));
-                toggleBtn.textContent = `${isLinkSummaryExpanded ? '▾' : '▸'} Details`;
-                toggleBtn.addEventListener('click', () => {
-                  if (expandedLinkSummaries.has(link.id)) expandedLinkSummaries.delete(link.id);
-                  else expandedLinkSummaries.add(link.id);
-                  render();
-                });
-                footer.appendChild(toggleBtn);
-                item.appendChild(footer);
-                if (isLinkSummaryExpanded) {
-                  const summaryP = document.createElement('p');
-                  summaryP.className = 'clue-card-summary clue-link-summary';
-                  summaryP.innerHTML = renderSummaryHtml(link.summary);
-                  item.appendChild(summaryP);
-                }
-              }
               panel.appendChild(item);
             });
           }
