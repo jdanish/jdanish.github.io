@@ -534,7 +534,7 @@
         extraDeck: Array.isArray(saved.extraDeck) ? saved.extraDeck : shuffledDeck(),
         extraDiscard: Array.isArray(saved.extraDiscard) ? saved.extraDiscard : [],
         cardDraws: Array.isArray(saved.cardDraws) ? saved.cardDraws : [],
-        activeToolPanel: ['initiative','dice','deck','chase','dramatic','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
+        activeToolPanel: ['initiative','dice','deck','chase','dramatic','clues','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
         chase: normalizeChase(saved.chase),
         dramaticTask: normalizeDramaticTask(saved.dramaticTask)
         };
@@ -1536,9 +1536,9 @@
   function setToolPanel(panel, persist = true) {
     const lanActive = Boolean(parentGM()?.lan?.me);
     const activePanel = panel === 'chat' && lanActive ? 'chat'
-      : ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links'].includes(panel) ? panel : 'initiative';
+      : ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'clues', 'external-links'].includes(panel) ? panel : 'initiative';
     document.body.dataset.activeToolPanel = activePanel;
-    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'external-links', 'chat'].forEach(name => {
+    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'clues', 'external-links', 'chat'].forEach(name => {
       document.body.classList.toggle(`tool-tab-${name}`, activePanel === name);
     });
     if (activePanel !== 'chat') state.activeToolPanel = activePanel;

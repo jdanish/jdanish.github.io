@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "updatedAt": 1798343175234,
+  "entries": [
+    {
+      "id": "e_my5apc6x_7a9cm",
+      "kind": "npc",
+      "name": "Darq Night",
+      "status": "Unknown",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my5aqc64_ddeuj",
+      "kind": "npc",
+      "name": "Dragon",
+      "status": "Unknown",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my5auxb6_rho86",
+      "kind": "npc",
+      "name": "Bozrak",
+      "status": "Unknown",
+      "summary": "",
+      "notePath": "monsters/sci-fi/bozrak-air-demon.md",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my5b0a2s_4bji5",
+      "kind": "npc",
+      "name": "Jean Grayson",
+      "status": "Ally",
+      "summary": "",
+      "notePath": "characters/retired/Jean-Grayson.md",
+      "playerSafe": true
+    }
+  ],
+  "links": [
+    {
+      "id": "l_my5aqiz4_lljfm",
+      "fromId": "e_my5apc6x_7a9cm",
+      "toId": "__the_party__",
+      "label": "Knows",
+      "playerSafe": false
+    },
+    {
+      "id": "l_my5b0q9f_vxtwx",
+      "fromId": "e_my5b0a2s_4bji5",
+      "toId": "e_my5apc6x_7a9cm",
+      "label": "Friends of",
+      "playerSafe": true
+    }
+  ]
+}
