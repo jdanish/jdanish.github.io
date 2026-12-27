@@ -488,10 +488,12 @@
       Object.entries(incoming[type] || {}).forEach(([key, value]) => {
         if (!value?.label || !value?.source) return;
         const identityKey = entryIdentityKey(value.label, value.source);
+        const tags = normalizeTags(value.tags);
         window.REFERENCE_INDEX[type][identityKey] = {
           label: value.label,
           source: value.source,
           aliases: Array.isArray(value.aliases) ? value.aliases.slice() : undefined,
+          ...(tags.length ? { tags } : {}),
         };
       });
     });
@@ -502,6 +504,34 @@
       markIndexDirty();
     }
     return getIndex();
+  }
+
+  const SUGGESTED_TAGS = ['combat', 'social', 'magic', 'arcane', 'status', 'gear', 'vehicle', 'hazard', 'setting-rule', 'chase', 'dramatic-task'];
+
+  function normalizeTags(value) {
+    const raw = Array.isArray(value)
+      ? value
+      : String(value || '').split(',');
+    const seen = new Set();
+    const out = [];
+    raw.forEach((item) => {
+      const tag = String(item || '').trim().toLowerCase().replace(/\s+/g, '-');
+      if (!tag || seen.has(tag)) return;
+      seen.add(tag);
+      out.push(tag);
+    });
+    return out;
+  }
+
+  function getAllTags() {
+    const index = ensureIndex();
+    const tags = new Set();
+    Object.values(index).forEach((bucket) => {
+      Object.values(bucket || {}).forEach((entry) => {
+        normalizeTags(entry?.tags).forEach((t) => tags.add(t));
+      });
+    });
+    return Array.from(tags).sort((a, b) => a.localeCompare(b));
   }
 
   function normalizeType(type) {
@@ -554,10 +584,12 @@
     if (!label || !source) return null;
     const key = entryIdentityKey(label, source);
     const previous = index[category][key] || null;
+    const tags = normalizeTags(entry?.tags);
     index[category][key] = {
       label,
       source,
       ...(Array.isArray(entry?.aliases) && entry.aliases.length ? { aliases: entry.aliases.slice() } : {}),
+      ...(tags.length ? { tags } : {}),
     };
     markIndexDirty();
     return { category, key, entry: index[category][key], previous, created: !previous };
@@ -769,6 +801,7 @@
       <label>Page<input data-ref="page" type="number" min="1" step="1"></label>
       <label>Highlight<textarea data-ref="highlight" rows="3"></textarea></label>
       <label>Aliases<input data-ref="aliases" placeholder="Optional, comma-separated"></label>
+      <label>Tags<input data-ref="tags" list="referenceTagSuggestions" placeholder="Optional, e.g. combat, magic, status"><datalist id="referenceTagSuggestions"></datalist></label>
       <div class="reference-entry-actions"><button type="button" data-action="pdf">Open in Book</button><button type="button" data-action="save" class="primary">Save to local index</button><button type="button" data-action="back">Back to Index</button><button type="button" data-action="cancel">Cancel</button></div>
     `;
     const bookSelect = root.querySelector('[data-ref="book"]');
@@ -782,6 +815,16 @@
     const typeInput = root.querySelector('[data-ref="type"]');
     const highlightInput = root.querySelector('[data-ref="highlight"]');
     const aliasesInput = root.querySelector('[data-ref="aliases"]');
+    const tagsInput = root.querySelector('[data-ref="tags"]');
+    const tagsDatalist = root.querySelector('#referenceTagSuggestions');
+    if (tagsDatalist) {
+      const suggestions = Array.from(new Set([...getAllTags(), ...SUGGESTED_TAGS])).sort((a, b) => a.localeCompare(b));
+      suggestions.forEach((tag) => {
+        const option = document.createElement('option');
+        option.value = tag;
+        tagsDatalist.appendChild(option);
+      });
+    }
 
     const seedSource = parseSource(seed.source || '');
     const preferredBook = seedSource.book || '';
@@ -816,6 +859,7 @@
     root.querySelector('[data-ref="page"]').value = source.page || Number(window.GM.pdfviewer?.getCurrentDisplayPage?.(source.book || window.GM.pdfviewer?.getActiveTab?.()) || 1);
     highlightInput.value = source.highlight || seed.label || '';
     aliasesInput.value = Array.isArray(seed.aliases) ? seed.aliases.join(', ') : '';
+    if (tagsInput) tagsInput.value = Array.isArray(seed.tags) ? seed.tags.join(', ') : (isExisting && Array.isArray(existing?.tags) ? existing.tags.join(', ') : '');
 
     typeInput.addEventListener('change', () => {
       saveReferenceEditorState({ ...getReferenceEditorState(), lastType: normalizeType(typeInput.value) });
@@ -898,6 +942,7 @@
       const page = Math.max(1, Number(root.querySelector('[data-ref="page"]').value) || 1);
       const highlight = root.querySelector('[data-ref="highlight"]').value.trim();
       const aliases = root.querySelector('[data-ref="aliases"]').value.split(',').map((v) => v.trim()).filter(Boolean);
+      const tags = normalizeTags(root.querySelector('[data-ref="tags"]')?.value || '');
       if (!name || !book) { window.alert('Name and book are required.'); return; }
       saveReferenceEditorState({ ...getReferenceEditorState(), lastType: normalizeType(type) });
       const sourceValue = `${book}/${page}${highlight ? `?highlight=${encodeURIComponent(highlight)}` : ''}`;
@@ -919,7 +964,7 @@
       }
 
       if (original && !sameRecord) removeEntry(original.category, original.key);
-      addEntry({ label: name, category: type, source: sourceValue, aliases });
+      addEntry({ label: name, category: type, source: sourceValue, aliases, tags });
 
       // Keep the reference editor open after saving. Update its identity so a
       // second save edits the same record even if the name/type changed.
@@ -929,6 +974,7 @@
       seed.key = targetKey;
       seed.source = sourceValue;
       seed.aliases = aliases;
+      seed.tags = tags;
       root.querySelector('[data-action="save"]').textContent = 'Saved';
       window.setTimeout(() => {
         const saveButton = root.querySelector('[data-action="save"]');
@@ -970,17 +1016,30 @@
       <div class="reference-index-toolbar">
         <input data-index-search type="search" placeholder="Search name, type, alias, book...">
         <select data-index-type><option value="">All types</option></select>
+        <select data-index-tag><option value="">All tags</option></select>
         <select data-index-book multiple size="3" aria-label="Filter by book"></select>
         <button type="button" data-index-reset-view>Reset View</button>
         <button type="button" data-index-add class="primary" ${serverReadOnly ? 'disabled title="Index editing is disabled for read-only server data."' : ''}>Add Entry</button><button type="button" data-index-save ${window.GM.data?.getStatus?.().connected && !window.GM.data?.getStatus?.().readOnly ? '' : 'disabled'}>Save to Data Folder</button><button type="button" data-index-reload ${window.GM.data?.getStatus?.().connected ? '' : 'disabled'}>Reload from Data Folder</button><button type="button" data-index-import ${serverReadOnly ? 'disabled title="Importing is disabled for read-only server data."' : ''}>Import Index</button><button type="button" data-index-export>Export Index</button>
       </div>
       <div class="reference-index-letter-nav" data-index-letter-nav role="group" aria-label="Jump to letter"></div>
+      <div class="reference-index-tags-collapsible" data-index-tags-wrap hidden>
+        <div class="reference-index-tags-header">
+          <button type="button" class="reference-index-tags-toggle" data-index-tags-toggle aria-expanded="false"></button>
+          <span class="reference-index-tags-active" data-index-tags-active></span>
+        </div>
+        <div class="reference-index-tag-bar" data-index-tag-bar role="group" aria-label="Filter by tag" hidden></div>
+      </div>
       <div class="reference-index-summary" data-index-summary></div>
       <div class="reference-index-table-head" data-index-table-head></div>
       <div class="reference-index-browser-list" data-index-list></div>
     `;
     const typeSelect = wrap.querySelector('[data-index-type]');
     typesForBrowser(types => { types.forEach((type) => { const o=document.createElement('option'); o.value=type; o.textContent=indexTypeLabel(type); typeSelect.appendChild(o); }); });
+    const tagSelect = wrap.querySelector('[data-index-tag]');
+    const tagsWrap = wrap.querySelector('[data-index-tags-wrap]');
+    const tagsToggle = wrap.querySelector('[data-index-tags-toggle]');
+    const tagsActive = wrap.querySelector('[data-index-tags-active]');
+    const tagBar = wrap.querySelector('[data-index-tag-bar]');
     const bookSelect = wrap.querySelector('[data-index-book]');
     const isMobileBookPicker = window.matchMedia?.('(max-width: 760px)')?.matches || window.innerWidth <= 760 || /iPad|iPhone|iPod/.test(navigator.userAgent || '');
     if (isMobileBookPicker) {
@@ -1017,6 +1076,8 @@
     let sortKey = savedView.sortKey || 'label';
     let sortDir = savedView.sortDir === 'desc' ? 'desc' : 'asc';
     let letterFilter = savedView.letter || '';
+    let tagFilter = savedView.tag || '';
+    let tagsExpanded = Boolean(savedView.tagsExpanded);
 
     function getSelectedBookKeys() {
       if (bookSelect.dataset.mobileSingle === 'true') {
@@ -1029,6 +1090,8 @@
       return {
         search: search.value,
         type: typeSelect.value,
+        tag: tagFilter,
+        tagsExpanded,
         books: getSelectedBookKeys(),
         sortKey,
         sortDir,
@@ -1069,15 +1132,74 @@
       const query = normalizeSearchText(search.value);
       const type = typeSelect.value;
       const selectedBooks = getSelectedBookKeys();
+      const allTags = getAllTags();
+      if (tagFilter && !allTags.includes(tagFilter)) tagFilter = '';
+      if (tagSelect) {
+        tagSelect.replaceChildren();
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = 'All tags';
+        tagSelect.appendChild(allOpt);
+        allTags.forEach((tag) => {
+          const opt = document.createElement('option');
+          opt.value = tag;
+          opt.textContent = `#${tag}`;
+          tagSelect.appendChild(opt);
+        });
+        tagSelect.value = tagFilter;
+      }
+      if (tagsWrap) tagsWrap.hidden = allTags.length === 0;
+      if (tagsToggle) {
+        tagsToggle.setAttribute('aria-expanded', String(tagsExpanded));
+        tagsToggle.textContent = `${tagsExpanded ? '▾ Hide' : '▸ Show'} tags (${allTags.length})`;
+      }
+      if (tagsActive) {
+        tagsActive.replaceChildren();
+        if (tagFilter) {
+          const activeChip = document.createElement('button');
+          activeChip.type = 'button';
+          activeChip.className = 'reference-index-letter-clear';
+          activeChip.textContent = `Clear #${tagFilter}`;
+          activeChip.addEventListener('click', () => {
+            tagFilter = '';
+            list.scrollTop = 0;
+            persistViewState();
+            render();
+          });
+          tagsActive.appendChild(activeChip);
+        }
+      }
+      if (tagBar) {
+        tagBar.replaceChildren();
+        tagBar.hidden = allTags.length === 0 || !tagsExpanded;
+        if (allTags.length && tagsExpanded) {
+          allTags.forEach((tag) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `reference-index-tag-chip${tagFilter === tag ? ' active' : ''}`;
+            chip.textContent = `#${tag}`;
+            chip.setAttribute('aria-pressed', tagFilter === tag ? 'true' : 'false');
+            chip.addEventListener('click', () => {
+              tagFilter = tagFilter === tag ? '' : tag;
+              list.scrollTop = 0;
+              persistViewState();
+              render();
+            });
+            tagBar.appendChild(chip);
+          });
+        }
+      }
       const entries = [];
       Object.entries(index).forEach(([category, bucket]) => {
         if (type && category !== type) return;
         Object.entries(bucket || {}).forEach(([key, entry]) => {
           const entryBook = String(parseSource(entry.source)?.book || '');
           if (selectedBooks.length && !selectedBooks.includes(entryBook)) return;
-          const haystack = normalizeSearchText([entry.label, category, entry.source, ...(entry.aliases || [])].join(' '));
+          const entryTags = normalizeTags(entry.tags);
+          if (tagFilter && !entryTags.includes(tagFilter)) return;
+          const haystack = normalizeSearchText([entry.label, category, entry.source, ...(entry.aliases || []), ...entryTags].join(' '));
           if (query && !haystack.includes(query)) return;
-          entries.push({ category, key, ...entry });
+          entries.push({ category, key, ...entry, ...(entryTags.length ? { tags: entryTags } : {}) });
         });
       });
       const getInitial = (label) => {
@@ -1192,7 +1314,29 @@
 
         const main = document.createElement('span');
         main.className = 'reference-index-row-main';
-        main.innerHTML = `<strong>${escapeHtml(entry.label)}</strong>`;
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = entry.label;
+        main.appendChild(titleEl);
+        if (Array.isArray(entry.tags) && entry.tags.length) {
+          const rowTags = document.createElement('span');
+          rowTags.className = 'reference-index-row-tags';
+          entry.tags.forEach((tag) => {
+            const tagBtn = document.createElement('button');
+            tagBtn.type = 'button';
+            tagBtn.className = `reference-index-tag-chip is-row${tagFilter === tag ? ' active' : ''}`;
+            tagBtn.textContent = `#${tag}`;
+            tagBtn.title = `Filter by #${tag}`;
+            tagBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              tagFilter = tagFilter === tag ? '' : tag;
+              list.scrollTop = 0;
+              persistViewState();
+              render();
+            });
+            rowTags.appendChild(tagBtn);
+          });
+          main.appendChild(rowTags);
+        }
 
         const edit = document.createElement('button');
         edit.type = 'button';
@@ -1291,6 +1435,8 @@
 
     search.addEventListener('input', () => { persistViewState(); render(); });
     typeSelect.addEventListener('change', () => { persistViewState(); render(); });
+    tagSelect?.addEventListener('change', () => { tagFilter = tagSelect.value; list.scrollTop = 0; persistViewState(); render(); });
+    tagsToggle?.addEventListener('click', () => { tagsExpanded = !tagsExpanded; persistViewState(); render(); });
     function handleBookFilterSelection() {
       if (bookSelect.dataset.mobileSingle !== 'true') {
         const selected = Array.from(bookSelect.options).filter((option) => option.selected);
@@ -1324,6 +1470,8 @@
       sortKey = 'label';
       sortDir = 'asc';
       letterFilter = '';
+      tagFilter = '';
+      tagsExpanded = false;
       list.scrollTop = 0;
       render();
     });
@@ -1508,6 +1656,7 @@
     jumpToEntry,
     buildConfigJs,
     downloadConfig,
+    getAllTags,
     getStats,
     getSaveStatus,
     markDirty: markIndexDirty,

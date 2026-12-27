@@ -1100,6 +1100,61 @@
     }
   }
 
+  function getCachedPageText(tab, displayPage) {
+    const idx = searchState.indexes.get(tab);
+    if (!idx || !Array.isArray(idx.pages)) return '';
+    const targetDisplay = Number(displayPage) || 0;
+    if (!targetDisplay) return '';
+    const found = idx.pages.find((p) => Number(p.displayPage) === targetDisplay);
+    return found ? String(found.text || '') : '';
+  }
+
+  async function getPageText(tab, displayPage) {
+    const cached = getCachedPageText(tab, displayPage);
+    if (cached) return cached;
+
+    const books = getBooks();
+    const book = books[tab];
+    if (!book) return '';
+
+    const pdfPageNum = Math.max(1, Number(window.GM.pdfviewer?.toPdfPage?.(book, Number(displayPage) || 1) || displayPage) || 1);
+    const pdfjsLib = await loadPdfJsModule();
+    const fileUrl = new URL(book.file, document.baseURI).href;
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
+    const documentOptions = isSafari
+      ? { url: fileUrl, disableStream: true, disableRange: true, disableAutoFetch: true }
+      : { url: fileUrl };
+
+    const loadingTask = pdfjsLib.getDocument(documentOptions);
+    try {
+      const doc = await loadingTask.promise;
+      if (pdfPageNum > doc.numPages) return '';
+      const page = await doc.getPage(pdfPageNum);
+      try {
+        if (isSafari && typeof page.streamTextContent === 'function') {
+          const reader = page.streamTextContent().getReader();
+          const chunks = [];
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value) chunks.push(value);
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          return chunks.flatMap((c) => c.items || []).map((i) => i.str || '').join(' ').replace(/\s+/g, ' ').trim();
+        }
+        const textContent = await page.getTextContent();
+        return (textContent.items || []).map((i) => i.str || '').join(' ').replace(/\s+/g, ' ').trim();
+      } finally {
+        page.cleanup();
+      }
+    } finally {
+      await loadingTask.destroy().catch(() => {});
+    }
+  }
+
   window.GM.search = {
     init,
     setupSearch,
@@ -1109,6 +1164,8 @@
     searchBooks,
     performSearch,
     clearResults,
+    getCachedPageText,
+    getPageText,
     refreshIndex: buildSidebarIndex,
   };
 
