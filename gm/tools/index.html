@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=clues-v6-20261226">
+  <link rel="stylesheet" href="styles.css?v=clues-v10-20261226">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -267,11 +267,12 @@
           <label class="button button-secondary clues-import-label">Import JSON<input type="file" id="cluesImportInput" accept=".json,application/json" hidden></label>
         </div>
       </div>
-      <p class="clues-intro">Track NPCs, clues, factions, locations, and how they connect. Toggle <strong>Player-safe</strong> vs <strong>GM secret</strong> on each item to keep track of what the party actually knows. Hidden from LAN players.</p>
+      <p class="clues-intro">Track PCs, NPCs, clues, factions, locations, and connections. Paste <code>[[book/page|Label]]</code> or note links in summaries. Hidden from LAN players.</p>
 
       <div class="clues-toolbar">
         <div class="clues-filter-group" role="group" aria-label="Filter by type">
           <button type="button" class="button button-secondary active" data-clue-kind-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="button button-secondary" data-clue-kind-filter="pc" aria-pressed="false">PCs</button>
           <button type="button" class="button button-secondary" data-clue-kind-filter="npc" aria-pressed="false">NPCs</button>
           <button type="button" class="button button-secondary" data-clue-kind-filter="clue" aria-pressed="false">Clues</button>
           <button type="button" class="button button-secondary" data-clue-kind-filter="faction" aria-pressed="false">Factions</button>
@@ -290,7 +291,7 @@
       <div class="clues-grid">
         <section class="clues-column" aria-label="Entries">
           <div class="clues-column-header">
-            <h2>Entries</h2>
+            <h2>Entries <span class="clues-count" id="cluesEntryCount"></span></h2>
             <button type="button" class="button button-primary" id="cluesToggleEntryForm" aria-expanded="false" aria-controls="clueEntryForm">＋ Add entry</button>
           </div>
           <form class="clues-form" id="clueEntryForm" hidden>
@@ -306,13 +307,20 @@
                 <div class="clues-note-picker-row">
                   <select id="clueNotePickerSelect" aria-label="Choose a character, monster, or note"></select>
                   <button type="button" class="button button-primary" id="clueNotePickerApply">Use</button>
+                  <button type="button" class="button button-secondary" id="clueNotePickerNewBtn" aria-expanded="false" aria-controls="clueNoteCreateRow">＋ New note</button>
                   <button type="button" class="button button-secondary" id="clueNotePickerCancel">Cancel</button>
+                </div>
+                <div class="clues-note-create-row" id="clueNoteCreateRow" hidden>
+                  <input id="clueNoteCreateName" maxlength="100" placeholder="New note name…">
+                  <button type="button" class="button button-primary" id="clueNoteCreateBtn">Create</button>
+                  <button type="button" class="button button-secondary" id="clueNoteCreateCancel">Cancel</button>
                 </div>
               </div>
             </div>
             <div class="clues-form-row">
               <label><span>Type</span>
                 <select id="clueEntryKind">
+                  <option value="pc">PC</option>
                   <option value="npc">NPC</option>
                   <option value="clue">Clue</option>
                   <option value="faction">Faction</option>
@@ -322,7 +330,7 @@
               <label><span>Status</span><select id="clueEntryStatus"></select></label>
             </div>
             <label><span>Name</span><input id="clueEntryName" maxlength="100" placeholder="e.g. Sheriff Pike, Torn Ledger, Red Hand" required></label>
-            <label><span>Summary / notes</span><textarea id="clueEntrySummary" rows="2" maxlength="600" placeholder="What it is, where it leads, or motive…"></textarea></label>
+            <label><span>Summary / notes</span><textarea id="clueEntrySummary" rows="3" maxlength="2000" placeholder="What it is, where it leads, or motive… (supports [[book/page|Label]] links)"></textarea></label>
             <div class="clues-form-footer">
               <label class="clues-checkbox"><input id="clueEntryPlayerSafe" type="checkbox"> Player-safe (known to party)</label>
               <div class="clues-form-buttons">
@@ -336,7 +344,7 @@
 
         <section class="clues-column" aria-label="Relationships">
           <div class="clues-column-header">
-            <h2>Connections</h2>
+            <h2>Connections <span class="clues-count" id="cluesLinkCount"></span></h2>
             <button type="button" class="button button-secondary" id="cluesToggleLinkForm" aria-expanded="false" aria-controls="clueLinkForm">＋ Add connection</button>
           </div>
           <form class="clues-form" id="clueLinkForm" hidden>
@@ -353,7 +361,6 @@
               </div>
             </div>
           </form>
-          <div class="clues-focus-bar" id="cluesFocusBar" hidden></div>
           <div class="clues-link-list" id="cluesLinkList"></div>
         </section>
       </div>
@@ -380,6 +387,6 @@
     </section>
   </main>
   <script src="app.js?v=clues-v1-20261226"></script>
-  <script src="clues.js?v=clues-v6-20261226"></script>
+  <script src="clues.js?v=clues-v10-20261226"></script>
 </body>
 </html>
