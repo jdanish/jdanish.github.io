@@ -26,6 +26,8 @@
   let editingId = '';
   let editingLinkId = '';
   const expandedEntryLinks = new Set();
+  const expandedEntrySummaries = new Set();
+  const expandedLinkSummaries = new Set();
   let initialized = false;
   let playerPollTimer = null;
   let lastPlayerSignature = '';
@@ -218,6 +220,7 @@
           fromId: String(l.fromId),
           toId: String(l.toId),
           label: String(l.label || 'linked to').trim(),
+          summary: String(l.summary || '').trim(),
           playerSafe: Boolean(l.playerSafe),
         }))
       : [];
@@ -271,6 +274,8 @@
     $('#clueLinkFrom').value = link.fromId;
     $('#clueLinkTo').value = link.toId;
     $('#clueLinkLabel').value = link.label;
+    const summaryEl = $('#clueLinkSummary');
+    if (summaryEl) summaryEl.value = link.summary || '';
     $('#clueLinkPlayerSafe').checked = Boolean(link.playerSafe);
     const submitBtn = $('#clueLinkForm button[type="submit"]');
     if (submitBtn) submitBtn.textContent = 'Update connection';
@@ -287,6 +292,8 @@
       $('#clueLinkPlayerSafe').checked = Boolean(fromEntry.playerSafe);
     }
     $('#clueLinkLabel').value = '';
+    const summaryEl = $('#clueLinkSummary');
+    if (summaryEl) summaryEl.value = '';
     const submitBtn = $('#clueLinkForm button[type="submit"]');
     if (submitBtn) submitBtn.textContent = '＋ Link';
     setLinkFormOpen(true, { scrollIntoView: true });
@@ -301,6 +308,7 @@
 
   function deleteLink(linkId) {
     store.links = store.links.filter((l) => l.id !== linkId);
+    expandedLinkSummaries.delete(linkId);
     if (editingLinkId === linkId) resetLinkForm();
     persistStore('Removed connection.');
     render();
@@ -568,6 +576,8 @@
     activeFile = candidate;
     store = nextStore;
     expandedEntryLinks.clear();
+    expandedEntrySummaries.clear();
+    expandedLinkSummaries.clear();
     resetEntryForm();
     resetLinkForm();
     closeFileCreateRow();
@@ -602,6 +612,8 @@
     try { localStorage.removeItem(ACTIVE_FILE_KEY); } catch {}
     availableFiles = availableFiles.filter((p) => p !== doomed);
     expandedEntryLinks.clear();
+    expandedEntrySummaries.clear();
+    expandedLinkSummaries.clear();
     resetEntryForm();
     resetLinkForm();
 
@@ -692,7 +704,8 @@
     if (safeLinks.length) {
       lines.push('', '## KNOWN CONNECTIONS');
       safeLinks.forEach((l) => {
-        lines.push(`- **${byId.get(l.fromId)?.name}** _${l.label}_ **${byId.get(l.toId)?.name}**`);
+        const desc = l.summary ? ` — ${l.summary}` : '';
+        lines.push(`- **${byId.get(l.fromId)?.name}** _${l.label}_ **${byId.get(l.toId)?.name}**${desc}`);
       });
     }
     return lines.join('\n');
@@ -734,7 +747,7 @@
       if (effectiveVisFilter === 'player' && (!l.playerSafe || !from.playerSafe || !to.playerSafe)) return false;
       if (effectiveVisFilter === 'gm' && l.playerSafe) return false;
       if (q) {
-        const hay = `${from.name} ${l.label} ${to.name}`.toLowerCase();
+        const hay = `${from.name} ${l.label} ${to.name} ${l.summary || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -772,6 +785,8 @@
         });
         const relCount = entryLinks.length;
         const isExpanded = expandedEntryLinks.has(entry.id);
+        const hasSummary = Boolean(entry.summary);
+        const isSummaryExpanded = hasSummary && expandedEntrySummaries.has(entry.id);
         const card = document.createElement('article');
         card.className = `clue-card is-${entry.kind}${entry.playerSafe ? ' is-player-safe' : ' is-gm-secret'}`;
         card.innerHTML = `
@@ -783,13 +798,14 @@
             </div>
             ${player ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-action="toggle-vis" title="Toggle Player-safe vs GM-only">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
           </div>
-          ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
           <div class="clue-card-footer">
+            ${hasSummary ? `<button type="button" class="text-button clue-summary-toggle" data-action="toggle-summary" aria-expanded="${isSummaryExpanded}" title="${isSummaryExpanded ? 'Hide details' : 'Show details'}">${isSummaryExpanded ? '▾' : '▸'} Details</button>` : ''}
             <button type="button" class="text-button clue-links-toggle" data-action="toggle-links" aria-expanded="${isExpanded}" title="${isExpanded ? 'Hide connections' : 'Show connections'}">${isExpanded ? '▾' : '▸'} ${relCount} link${relCount === 1 ? '' : 's'}</button>
             ${entry.notePath ? `<button type="button" class="text-button" data-action="open-note">Open note ↗</button>` : ''}
             ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">✎</button>
             <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete" title="Delete" aria-label="Delete">🗑</button>`}
           </div>
+          ${isSummaryExpanded ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
           ${isExpanded ? '<div class="clue-card-connections" data-role="connections"></div>' : ''}
         `;
         if (isExpanded) {
@@ -803,14 +819,18 @@
             entryLinks.forEach((link) => {
               const isOutgoing = link.fromId === entry.id;
               const other = byId.get(isOutgoing ? link.toId : link.fromId);
+              const hasLinkSummary = Boolean(link.summary);
+              const isLinkSummaryExpanded = hasLinkSummary && expandedLinkSummaries.has(link.id);
               const item = document.createElement('div');
               item.className = `clue-inline-link${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}`;
+              const mainRow = document.createElement('div');
+              mainRow.className = 'clue-inline-link-main';
               const text = document.createElement('span');
               text.className = 'clue-inline-link-text';
               text.innerHTML = isOutgoing
                 ? `<span class="clue-link-rel">${escapeHtml(link.label)}</span> → <strong>${escapeHtml(other?.name || 'Unknown')}</strong>`
                 : `<strong>${escapeHtml(other?.name || 'Unknown')}</strong> <span class="clue-link-rel">${escapeHtml(link.label)}</span> → this`;
-              item.appendChild(text);
+              mainRow.appendChild(text);
               if (!player) {
                 const acts = document.createElement('span');
                 acts.className = 'clue-link-actions';
@@ -834,7 +854,30 @@
                 delBtn.setAttribute('aria-label', 'Delete connection');
                 delBtn.addEventListener('click', () => deleteLink(link.id));
                 acts.append(vis, editBtn, delBtn);
-                item.appendChild(acts);
+                mainRow.appendChild(acts);
+              }
+              item.appendChild(mainRow);
+              if (hasLinkSummary) {
+                const footer = document.createElement('div');
+                footer.className = 'clue-link-footer';
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'text-button clue-summary-toggle';
+                toggleBtn.setAttribute('aria-expanded', String(isLinkSummaryExpanded));
+                toggleBtn.textContent = `${isLinkSummaryExpanded ? '▾' : '▸'} Details`;
+                toggleBtn.addEventListener('click', () => {
+                  if (expandedLinkSummaries.has(link.id)) expandedLinkSummaries.delete(link.id);
+                  else expandedLinkSummaries.add(link.id);
+                  render();
+                });
+                footer.appendChild(toggleBtn);
+                item.appendChild(footer);
+                if (isLinkSummaryExpanded) {
+                  const summaryP = document.createElement('p');
+                  summaryP.className = 'clue-card-summary clue-link-summary';
+                  summaryP.innerHTML = renderSummaryHtml(link.summary);
+                  item.appendChild(summaryP);
+                }
               }
               panel.appendChild(item);
             });
@@ -853,6 +896,14 @@
           entry.playerSafe = !entry.playerSafe;
           persistStore(`Marked "${entry.name}" as ${entry.playerSafe ? 'player-safe' : 'GM secret'}.`);
           render();
+        });
+        card.querySelectorAll('[data-action="toggle-summary"]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            if (e.target.closest?.('.clue-summary-link')) return;
+            if (expandedEntrySummaries.has(entry.id)) expandedEntrySummaries.delete(entry.id);
+            else expandedEntrySummaries.add(entry.id);
+            render();
+          });
         });
         card.querySelector('[data-action="toggle-links"]')?.addEventListener('click', () => {
           if (expandedEntryLinks.has(entry.id)) expandedEntryLinks.delete(entry.id);
@@ -880,6 +931,7 @@
           store.entries = store.entries.filter((e) => e.id !== entry.id);
           store.links = store.links.filter((l) => l.fromId !== entry.id && l.toId !== entry.id);
           expandedEntryLinks.delete(entry.id);
+          expandedEntrySummaries.delete(entry.id);
           if (editingId === entry.id) resetEntryForm();
           persistStore(`Deleted "${entry.name}".`);
           render();
@@ -900,20 +952,31 @@
       filteredLinks.forEach((link) => {
         const from = byId.get(link.fromId);
         const to = byId.get(link.toId);
+        const hasLinkSummary = Boolean(link.summary);
+        const isLinkSummaryExpanded = hasLinkSummary && expandedLinkSummaries.has(link.id);
         const row = document.createElement('div');
         row.className = `clue-link-row${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}`;
         row.innerHTML = `
-          <div class="clue-link-text">
-            <strong>${escapeHtml(from.name)}</strong>
-            <span class="clue-link-rel">${escapeHtml(link.label)}</span>
-            <strong>${escapeHtml(to.name)}</strong>
+          <div class="clue-link-main">
+            <div class="clue-link-text">
+              <strong>${escapeHtml(from.name)}</strong>
+              <span class="clue-link-rel">${escapeHtml(link.label)}</span>
+              <strong>${escapeHtml(to.name)}</strong>
+            </div>
+            ${player ? '' : `<div class="clue-link-actions">
+              <button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-action="toggle-link-vis">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>
+              <button type="button" class="text-button clue-icon-btn" data-action="edit-link" title="Edit connection" aria-label="Edit connection">✎</button>
+              <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete-link" title="Delete connection" aria-label="Delete connection">🗑</button>
+            </div>`}
           </div>
-          ${player ? '' : `<div class="clue-link-actions">
-            <button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-action="toggle-link-vis">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>
-            <button type="button" class="text-button clue-icon-btn" data-action="edit-link" title="Edit connection" aria-label="Edit connection">✎</button>
-            <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete-link" title="Delete connection" aria-label="Delete connection">🗑</button>
-          </div>`}
+          ${hasLinkSummary ? `<div class="clue-link-footer"><button type="button" class="text-button clue-summary-toggle" data-action="toggle-link-summary" aria-expanded="${isLinkSummaryExpanded}">${isLinkSummaryExpanded ? '▾' : '▸'} Details</button></div>` : ''}
+          ${isLinkSummaryExpanded ? `<p class="clue-card-summary clue-link-summary">${renderSummaryHtml(link.summary)}</p>` : ''}
         `;
+        row.querySelector('[data-action="toggle-link-summary"]')?.addEventListener('click', () => {
+          if (expandedLinkSummaries.has(link.id)) expandedLinkSummaries.delete(link.id);
+          else expandedLinkSummaries.add(link.id);
+          render();
+        });
         row.querySelector('[data-action="toggle-link-vis"]')?.addEventListener('click', () => {
           if (isLanPlayer()) return;
           toggleLinkVisibility(link);
@@ -1141,6 +1204,7 @@ ${summary}` : `# ${noteName}`;
       const fromId = $('#clueLinkFrom')?.value || '';
       const toId = $('#clueLinkTo')?.value || '';
       const label = ($('#clueLinkLabel')?.value || '').trim() || 'linked to';
+      const summary = ($('#clueLinkSummary')?.value || '').trim();
       const playerSafe = Boolean($('#clueLinkPlayerSafe')?.checked);
       if (!fromId || !toId) {
         setStatus('Add at least two entries before linking them.', true);
@@ -1152,11 +1216,11 @@ ${summary}` : `# ${noteName}`;
       }
       if (editingLinkId) {
         const existing = store.links.find((l) => l.id === editingLinkId);
-        if (existing) Object.assign(existing, { fromId, toId, label, playerSafe });
+        if (existing) Object.assign(existing, { fromId, toId, label, summary, playerSafe });
         resetLinkForm();
         persistStore('Updated connection.');
       } else {
-        store.links.push({ id: makeId('l'), fromId, toId, label, playerSafe });
+        store.links.push({ id: makeId('l'), fromId, toId, label, summary, playerSafe });
         resetLinkForm();
         persistStore('Added connection.');
       }
@@ -1177,7 +1241,7 @@ ${summary}` : `# ${noteName}`;
       });
     });
 
-    $('#cluesEntryList')?.addEventListener('click', (e) => {
+    const handleSummaryLinkClick = (e) => {
       const link = e.target.closest?.('.clue-summary-link');
       if (!link) return;
       e.preventDefault();
@@ -1197,13 +1261,17 @@ ${summary}` : `# ${noteName}`;
         gm?.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
         gm?.pdfviewer?.setTabAndPage?.(tab, page, { highlightText });
       }
-    });
+    };
+    $('#cluesEntryList')?.addEventListener('click', handleSummaryLinkClick);
+    $('#cluesLinkList')?.addEventListener('click', handleSummaryLinkClick);
 
     $('#cluesFileSelect')?.addEventListener('change', async (e) => {
       if (isLanPlayer()) return;
       const nextFile = e.target.value;
       if (!nextFile || nextFile === activeFile) return;
       expandedEntryLinks.clear();
+      expandedEntrySummaries.clear();
+    expandedLinkSummaries.clear();
       resetEntryForm();
       resetLinkForm();
       await loadStore(nextFile);
@@ -1343,7 +1411,7 @@ ${summary}` : `# ${noteName}`;
         await loadStore();
         render();
       });
-      targetWin.addEventListener('gm-lan-changed', async () => {
+      const handleLanSync = async () => {
         syncLanPolling();
         if (isLanPlayer()) {
           document.body.classList.add('lan-player');
@@ -1356,7 +1424,9 @@ ${summary}` : `# ${noteName}`;
           await loadStore();
           render();
         }
-      });
+      };
+      targetWin.addEventListener('gm-lan-ready', handleLanSync);
+      targetWin.addEventListener('gm-lan-changed', handleLanSync);
     } catch {}
   }
 

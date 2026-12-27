@@ -1125,7 +1125,8 @@ html[data-theme="light"] .clue-card.is-clue .clue-kind-badge { color: #b45309; }
 html[data-theme="light"] .clue-card.is-faction .clue-kind-badge { color: #7e22ce; }
 html[data-theme="light"] .clue-card.is-location .clue-kind-badge { color: #0f766e; }
 .clue-card-name { font-size: 13px; }
-.clue-card-summary { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--text); }
+.clue-card-summary { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.clue-summary-toggle { font-weight: 600; }
 .clue-summary-link { color: #79baff; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .clue-summary-link:hover { color: #b5d9ff; }
 html[data-theme="light"] .clue-summary-link { color: #1765a8; }
@@ -1136,12 +1137,16 @@ html[data-theme="light"] .clue-card-footer .text-button.is-danger, html[data-the
 html[data-theme="light"] .clue-card-footer .text-button.is-danger:hover, html[data-theme="light"] .clue-link-actions .text-button.is-danger:hover { color: #991b1b; }
 .clue-vis-toggle { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); color: inherit; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .clue-vis-toggle.is-safe { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.15); }
-.clue-link-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2, rgba(255,255,255,0.03)); }
+.clue-link-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2, rgba(255,255,255,0.03)); }
 .clue-link-row.is-player-safe { border-left: 3px solid #34d399; }
 .clue-link-row.is-gm-secret { border-left: 3px solid #f59e0b; }
+.clue-link-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .clue-link-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 12px; min-width: 0; }
 .clue-link-rel { font-style: italic; color: var(--muted); }
 .clue-link-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.clue-link-summary { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+.clue-link-footer { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.clue-link-footer .text-button { padding: 0; font-size: 11px; }
 
 .clues-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .clues-save-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2, rgba(255,255,255,0.04)); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -1179,14 +1184,19 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
 }
 .clue-inline-link {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 5px 8px;
   border-radius: 7px;
   border: 1px solid var(--line);
   background: var(--bg);
   font-size: 11px;
+}
+.clue-inline-link-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .clue-inline-link.is-player-safe { border-left: 3px solid #34d399; }
 .clue-inline-link.is-gm-secret { border-left: 3px solid #f59e0b; }

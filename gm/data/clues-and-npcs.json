@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "",
-  "updatedAt": 1798345937793,
+  "updatedAt": 1798386693564,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -17,9 +17,9 @@
       "kind": "npc",
       "name": "Bozrak",
       "status": "Unknown",
-      "summary": "",
+      "summary": "Here is a summary.\nHere is a summary.\nHere is a summary.\nHere is a summary.\nHere is a summary.\nHere is a summary.",
       "notePath": "monsters/sci-fi/bozrak-air-demon.md",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my5b0a2s_4bji5",
@@ -28,7 +28,7 @@
       "status": "Ally",
       "summary": "",
       "notePath": "characters/retired/Jean-Grayson.md",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my5bkz6o_w0jtd",

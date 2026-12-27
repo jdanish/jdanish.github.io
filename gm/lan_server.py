@@ -236,6 +236,7 @@ def filter_clues_for_player(user: dict, store: dict) -> dict:
                     "fromId": from_id,
                     "toId": to_id,
                     "label": str(link.get("label") or "linked to").strip(),
+                    "summary": str(link.get("summary") or "").strip(),
                     "playerSafe": True,
                 })
     return {
