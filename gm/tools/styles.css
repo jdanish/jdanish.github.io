@@ -1151,3 +1151,76 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
 .clue-inline-link.is-gm-secret { border-left: 3px solid #f59e0b; }
 .clue-inline-link-text { min-width: 0; overflow-wrap: anywhere; }
 .clue-inline-add-link { align-self: flex-start; font-size: 11px !important; padding: 2px 0 !important; }
+
+/* Independent scrolling for Entries and Connections panels */
+@media (min-width: 821px) {
+  body[data-active-tool-panel="clues"] {
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body[data-active-tool-panel="clues"] .topbar,
+  body[data-active-tool-panel="clues"] .tool-tabs {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  body[data-active-tool-panel="clues"] .layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    margin-top: 12px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  body[data-active-tool-panel="clues"] .clues-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 18px;
+  }
+  body[data-active-tool-panel="clues"] .clues-panel > :not(.clues-grid) {
+    flex: 0 0 auto;
+  }
+  body[data-active-tool-panel="clues"] .clues-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  body[data-active-tool-panel="clues"] .clues-column {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  body[data-active-tool-panel="clues"] .clues-column-header,
+  body[data-active-tool-panel="clues"] .clues-focus-bar {
+    flex: 0 0 auto;
+  }
+  body[data-active-tool-panel="clues"] .clues-form {
+    flex: 0 1 auto;
+    max-height: 58%;
+    overflow-y: auto;
+  }
+  body[data-active-tool-panel="clues"] .clues-entry-list,
+  body[data-active-tool-panel="clues"] .clues-link-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 820px) {
+  .clues-entry-list,
+  .clues-link-list {
+    max-height: 50dvh;
+    overflow-y: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
+  }
+}
