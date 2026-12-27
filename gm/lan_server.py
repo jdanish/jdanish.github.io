@@ -188,9 +188,70 @@ def chat_message_visible(message: dict, user: dict) -> bool:
     return recipient.casefold() == str(user["name"]).casefold()
 
 
+def is_clues_path(path: str) -> bool:
+    low = str(path or "").lower()
+    return low == "clues-and-npcs.json" or low.startswith("clues/") or low.startswith("system/clues/")
+
+
+def filter_clues_for_player(user: dict, store: dict) -> dict:
+    if not isinstance(store, dict):
+        return {"version": 1, "name": "", "updatedAt": 0, "entries": [], "links": []}
+    raw_entries = store.get("entries", [])
+    entries = []
+    if isinstance(raw_entries, list):
+        for entry in raw_entries:
+            if not isinstance(entry, dict) or entry.get("playerSafe") is not True:
+                continue
+            note_path = ""
+            raw_note = str(entry.get("notePath") or "").strip()
+            if raw_note:
+                try:
+                    cleaned = clean_path(raw_note)
+                    if visible_to(user, cleaned):
+                        note_path = cleaned
+                except ValueError:
+                    note_path = ""
+            entries.append({
+                "id": str(entry.get("id") or ""),
+                "kind": str(entry.get("kind") or "clue"),
+                "name": str(entry.get("name") or "").strip(),
+                "status": str(entry.get("status") or "Unknown").strip(),
+                "summary": str(entry.get("summary") or "").strip(),
+                "notePath": note_path,
+                "playerSafe": True,
+            })
+    safe_ids = {e["id"] for e in entries if e["id"]}
+    safe_ids.add("__the_party__")
+    raw_links = store.get("links", [])
+    links = []
+    if isinstance(raw_links, list):
+        for link in raw_links:
+            if not isinstance(link, dict) or link.get("playerSafe") is not True:
+                continue
+            from_id = str(link.get("fromId") or "")
+            to_id = str(link.get("toId") or "")
+            if from_id in safe_ids and to_id in safe_ids:
+                links.append({
+                    "id": str(link.get("id") or ""),
+                    "fromId": from_id,
+                    "toId": to_id,
+                    "label": str(link.get("label") or "linked to").strip(),
+                    "playerSafe": True,
+                })
+    return {
+        "version": 1,
+        "name": str(store.get("name") or "").strip(),
+        "updatedAt": int(store.get("updatedAt") or 0),
+        "entries": entries,
+        "links": links,
+    }
+
+
 def visible_to(user: dict, path: str) -> bool:
     if user["role"] == "gm":
         return True
+    if is_clues_path(path):
+        return False
     category = path.split("/", 1)[0].lower()
     if category not in {"characters", "notes", "monsters"}:
         return True
@@ -427,6 +488,35 @@ class Handler(SimpleHTTPRequestHandler):
                 try: shared = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
                 except (OSError, ValueError): shared = {}
                 self.send_json(200, {"state": shared, "revision": REVISION}); return
+            if path == "/api/clues":
+                meta_target = data_path("system/clues/lan-active.json")
+                active_file = ""
+                store = {"version": 1, "name": "", "updatedAt": 0, "entries": [], "links": []}
+                try:
+                    meta = json.loads(meta_target.read_text(encoding="utf-8")) if meta_target.is_file() else {}
+                    if isinstance(meta, dict):
+                        active_file = str(meta.get("activeFile") or "").strip()
+                except (OSError, ValueError):
+                    active_file = ""
+                if active_file:
+                    try:
+                        cleaned = clean_path(active_file)
+                        low = cleaned.lower()
+                        if low == "clues-and-npcs.json" or (low.startswith("clues/") and low.endswith(".json")):
+                            file_target = data_path(cleaned)
+                            if file_target.is_file():
+                                loaded = json.loads(file_target.read_text(encoding="utf-8"))
+                                if isinstance(loaded, dict):
+                                    store = loaded
+                            active_file = cleaned
+                        else:
+                            active_file = ""
+                    except (OSError, ValueError):
+                        active_file = ""
+                payload_store = store if user["role"] == "gm" else filter_clues_for_player(user, store)
+                with STATE_LOCK:
+                    rev = REVISION
+                self.send_json(200, {"activeFile": active_file, "store": payload_store, "revision": rev}); return
             if path == "/api/dice-history":
                 target = system_state_path("tools/lan-dice-history.json", "tools/lan-dice-history.json")
                 try:
@@ -815,6 +905,30 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save shared table tools: {error}"}); return
             self.send_json(200, {"ok": True, "revision": rev}); return
+        if path == "/api/clues":
+            if user["role"] != "gm":
+                self.send_json(403, {"error": "Only the GM can update the active clues set."}); return
+            raw_active = str(body.get("activeFile") or "").strip()
+            active_file = ""
+            if raw_active:
+                try:
+                    cleaned = clean_path(raw_active)
+                except ValueError as error:
+                    self.send_json(400, {"error": str(error)}); return
+                low = cleaned.lower()
+                if not (low == "clues-and-npcs.json" or (low.startswith("clues/") and low.endswith(".json"))):
+                    self.send_json(400, {"error": "Invalid clues set path."}); return
+                active_file = cleaned
+            target = data_path("system/clues/lan-active.json")
+            try:
+                with STATE_LOCK:
+                    atomic_write_text(target, json.dumps({"activeFile": active_file}, ensure_ascii=False, indent=2) + "\n")
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except (OSError, TypeError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not save active clues set: {error}"}); return
+            self.send_json(200, {"ok": True, "activeFile": active_file, "revision": rev}); return
         self.send_json(404, {"error": "Unknown API route."})
 
     def do_DELETE(self):

@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=clues-v10-20261226">
+  <link rel="stylesheet" href="styles.css?v=clues-v14-20261226">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -267,7 +267,21 @@
           <label class="button button-secondary clues-import-label">Import JSON<input type="file" id="cluesImportInput" accept=".json,application/json" hidden></label>
         </div>
       </div>
-      <p class="clues-intro">Track PCs, NPCs, clues, factions, locations, and connections. Paste <code>[[book/page|Label]]</code> or note links in summaries. Hidden from LAN players.</p>
+      <p class="clues-intro">Track PCs, NPCs, clues, factions, locations, and connections. Paste <code>[[book/page|Label]]</code> or note links in summaries. Only player-safe items are visible to LAN players.</p>
+
+      <div class="clues-file-bar" aria-label="Clue and NPC sets">
+        <label class="clues-file-select-wrap" for="cluesFileSelect"><span>Set</span>
+          <select id="cluesFileSelect" aria-label="Select clues and NPCs file"></select>
+        </label>
+        <button type="button" class="button button-secondary" id="cluesNewFileBtn" aria-expanded="false" aria-controls="cluesFileCreateRow">＋ New set</button>
+        <button type="button" class="button button-secondary" id="cluesSaveAsBtn" aria-expanded="false" aria-controls="cluesFileCreateRow" title="Save a copy of the current set to a new file">Save as…</button>
+        <button type="button" class="button button-secondary clues-file-delete-btn" id="cluesDeleteFileBtn" title="Delete current set" aria-label="Delete current set">🗑</button>
+        <div class="clues-file-create-row" id="cluesFileCreateRow" hidden>
+          <input id="cluesFileNameInput" maxlength="80" placeholder="Set name (e.g. Deadlands Act 1)…">
+          <button type="button" class="button button-primary" id="cluesFileCreateConfirm">Create</button>
+          <button type="button" class="button button-secondary" id="cluesFileCreateCancel">Cancel</button>
+        </div>
+      </div>
 
       <div class="clues-toolbar">
         <div class="clues-filter-group" role="group" aria-label="Filter by type">
@@ -387,6 +401,6 @@
     </section>
   </main>
   <script src="app.js?v=clues-v1-20261226"></script>
-  <script src="clues.js?v=clues-v10-20261226"></script>
+  <script src="clues.js?v=clues-v14-20261226"></script>
 </body>
 </html>

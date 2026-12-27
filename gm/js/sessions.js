@@ -5,6 +5,7 @@
   const SCREEN_KEY = 'gm_screen_state_v5';
   const SIDEBAR_KEY = 'gm_workspace_v1';
   const TOOLS_KEY = 'wildcard-table-v1';
+  const CLUES_ACTIVE_FILE_KEY = 'wildcard-clues-active-file-v1';
   const MAP_DB = 'gm-local-map-v1';
   const MAP_STORE = 'scene';
   const $ = (id) => document.getElementById(id);
@@ -105,16 +106,26 @@
     if (screen.workspaceMode === 'sessions') screen.workspaceMode = screen.previousWorkspaceMode || window.GM.ui?.getPreviousWorkspaceMode?.() || 'rulebooks';
     const toolFrame = document.getElementById('toolsFrame');
     let tools = null;
+    let cluesActiveFile = '';
     try {
       const activeToolsWindow = window.GM?.tools?.getWindow?.() || toolFrame?.contentWindow;
       tools = activeToolsWindow?.WildCardTools?.captureSessionState?.() || readJSON(TOOLS_KEY);
-    } catch { tools = readJSON(TOOLS_KEY); }
+      if (typeof activeToolsWindow?.WildCardClues?.getActiveFile === 'function') {
+        cluesActiveFile = activeToolsWindow.WildCardClues.getActiveFile() || '';
+      } else {
+        cluesActiveFile = localStorage.getItem(CLUES_ACTIVE_FILE_KEY) || '';
+      }
+    } catch {
+      tools = readJSON(TOOLS_KEY);
+      cluesActiveFile = localStorage.getItem(CLUES_ACTIVE_FILE_KEY) || '';
+    }
     return {
       version: 1,
       capturedAt: Date.now(),
       screen,
       sidebar: localStorage.getItem(SIDEBAR_KEY),
       tools,
+      cluesActiveFile,
       map: await readMapScene(),
       mapControlTab: localStorage.getItem('gm-map-control-tab-v1') || 'map',
     };
@@ -232,6 +243,10 @@
       : JSON.stringify({ activePath: '', openPaths: [] }));
     localStorage.setItem('gm-session-workspace-override-v1', '1');
     if (snapshot.tools) localStorage.setItem(TOOLS_KEY, JSON.stringify(snapshot.tools));
+    if (Object.prototype.hasOwnProperty.call(snapshot, 'cluesActiveFile')) {
+      if (snapshot.cluesActiveFile) localStorage.setItem(CLUES_ACTIVE_FILE_KEY, String(snapshot.cluesActiveFile));
+      else localStorage.removeItem(CLUES_ACTIVE_FILE_KEY);
+    }
     localStorage.setItem('gm-map-control-tab-v1', snapshot.mapControlTab || 'map');
     if (lan?.me?.role === 'gm') {
       await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene: snapshot.map || {} }) });

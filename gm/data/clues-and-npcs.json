@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "updatedAt": 1798344378278,
+  "name": "",
+  "updatedAt": 1798345937793,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -18,7 +19,7 @@
       "status": "Unknown",
       "summary": "",
       "notePath": "monsters/sci-fi/bozrak-air-demon.md",
-      "playerSafe": true
+      "playerSafe": false
     },
     {
       "id": "e_my5b0a2s_4bji5",

@@ -1,7 +1,10 @@
 /* Clue & NPC Relationship Tracker for Table Tools. */
 (() => {
   const STORAGE_KEY = 'wildcard-clues-npcs-v1';
-  const DATA_FILE = 'clues-and-npcs.json';
+  const ACTIVE_FILE_KEY = 'wildcard-clues-active-file-v1';
+  const LOCAL_SETS_KEY = 'wildcard-clues-sets-v1';
+  const DEFAULT_DATA_FILE = 'clues-and-npcs.json';
+  const SETS_DIR = 'clues';
   const KINDS = ['pc', 'npc', 'clue', 'faction', 'location'];
   const THE_PARTY_ID = '__the_party__';
   const THE_PARTY_ENTITY = { id: THE_PARTY_ID, kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '', playerSafe: true };
@@ -13,7 +16,10 @@
     location: ['Unvisited', 'Discovered', 'Safe', 'Dangerous', 'Cleared'],
   };
 
-  let store = { version: 1, updatedAt: 0, entries: [], links: [] };
+  let activeFile = DEFAULT_DATA_FILE;
+  let availableFiles = [];
+  let fileCreateMode = 'new';
+  let store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
   let activeKindFilter = 'all';
   let activeVisibilityFilter = 'all';
   let searchQuery = '';
@@ -21,11 +27,75 @@
   let editingLinkId = '';
   const expandedEntryLinks = new Set();
   let initialized = false;
+  let playerPollTimer = null;
+  let lastPlayerSignature = '';
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
   function parentGM() {
     try { return window.parent && window.parent !== window ? window.parent.GM : window.GM; } catch { return null; }
+  }
+
+  function isLanPlayer() {
+    return parentGM()?.lan?.me?.role === 'player';
+  }
+
+  function isLanGm() {
+    return parentGM()?.lan?.me?.role === 'gm';
+  }
+
+  function filterStoreForPlayer(raw) {
+    const normalized = normalizeStore(raw);
+    const entries = normalized.entries.filter((e) => e.playerSafe);
+    const safeIds = new Set(entries.map((e) => e.id));
+    safeIds.add(THE_PARTY_ID);
+    const links = normalized.links.filter(
+      (l) => l.playerSafe && safeIds.has(l.fromId) && safeIds.has(l.toId)
+    );
+    return { ...normalized, entries, links };
+  }
+
+  function pushLanActiveCluesSet(filePath) {
+    if (!isLanGm()) return;
+    const api = parentGM()?.lan?.api;
+    if (typeof api !== 'function') return;
+    api('/api/clues', {
+      method: 'PUT',
+      body: JSON.stringify({ activeFile: filePath || '' }),
+    }).catch(() => {});
+  }
+
+  async function syncPlayerCluesFromLan() {
+    if (!isLanPlayer()) return;
+    const api = parentGM()?.lan?.api;
+    if (typeof api !== 'function') return;
+    try {
+      const data = await api('/api/clues');
+      const nextActive = typeof data?.activeFile === 'string' ? data.activeFile : '';
+      const filtered = filterStoreForPlayer(data?.store || {});
+      const sig = JSON.stringify({ activeFile: nextActive, store: filtered });
+      if (sig === lastPlayerSignature) return;
+      lastPlayerSignature = sig;
+      activeFile = nextActive;
+      store = filtered;
+      setSaveBadge('saved', activeFile ? 'Shared by GM' : 'No active set');
+      setStatus('');
+      render();
+    } catch {
+      setSaveBadge('error', 'Sync unavailable');
+    }
+  }
+
+  function syncLanPolling() {
+    if (isLanPlayer()) {
+      if (!playerPollTimer) {
+        playerPollTimer = window.setInterval(syncPlayerCluesFromLan, 2000);
+      }
+    } else if (playerPollTimer) {
+      window.clearInterval(playerPollTimer);
+      playerPollTimer = null;
+      lastPlayerSignature = '';
+    }
   }
 
   function makeId(prefix = 'cn') {
@@ -128,7 +198,7 @@
 
   function normalizeStore(raw) {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!parsed || typeof parsed !== 'object') return { version: 1, updatedAt: 0, entries: [], links: [] };
+    if (!parsed || typeof parsed !== 'object') return { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
     const entries = Array.isArray(parsed.entries)
       ? parsed.entries.filter((e) => e && e.name).map((e) => ({
           id: String(e.id || makeId('e')),
@@ -153,6 +223,7 @@
       : [];
     return {
       version: 1,
+      name: String(parsed.name || '').trim(),
       updatedAt: Number(parsed.updatedAt) || 0,
       entries,
       links,
@@ -280,23 +351,120 @@
     }
   }
 
+  function fileStorageKey(filePath) {
+    return filePath === DEFAULT_DATA_FILE ? STORAGE_KEY : `${STORAGE_KEY}:${filePath}`;
+  }
+
+  function slugifySetName(name) {
+    return String(name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'clues-set';
+  }
+
+  function displayNameForFile(filePath, parsedName = '') {
+    if (parsedName) return parsedName;
+    if (!filePath) return 'No set selected';
+    return filePath
+      .replace(/^clues\//i, '')
+      .replace(/\.json$/i, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function loadLocalSetsList() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LOCAL_SETS_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter((p) => typeof p === 'string' && p.trim()) : [];
+    } catch { return []; }
+  }
+
+  function saveLocalSetsList(list) {
+    try { localStorage.setItem(LOCAL_SETS_KEY, JSON.stringify(list)); } catch {}
+  }
+
+  function rememberLocalSet(filePath) {
+    if (!filePath) return;
+    const list = loadLocalSetsList();
+    if (!list.includes(filePath)) {
+      list.push(filePath);
+      saveLocalSetsList(list);
+    }
+    try { localStorage.setItem(ACTIVE_FILE_KEY, filePath); } catch {}
+  }
+
+  function syncFileSelect() {
+    const select = $('#cluesFileSelect');
+    const delBtn = $('#cluesDeleteFileBtn');
+    const saveAsBtn = $('#cluesSaveAsBtn');
+    if (delBtn) delBtn.disabled = !activeFile;
+    if (saveAsBtn) saveAsBtn.disabled = !activeFile;
+    if (!select) return;
+    select.replaceChildren();
+    if (!availableFiles.length) {
+      select.appendChild(new Option('No sets yet', ''));
+      select.disabled = true;
+      return;
+    }
+    select.disabled = false;
+    availableFiles.forEach((filePath) => {
+      const label = filePath === activeFile && store.name
+        ? store.name
+        : displayNameForFile(filePath);
+      const opt = new Option(label, filePath);
+      opt.title = filePath;
+      select.appendChild(opt);
+    });
+    select.value = activeFile;
+  }
+
+  async function refreshAvailableFiles() {
+    const found = new Set(loadLocalSetsList());
+    // Include legacy localStorage data if present and no set list has tracked it yet.
+    try {
+      if (localStorage.getItem(STORAGE_KEY)) found.add(DEFAULT_DATA_FILE);
+    } catch {}
+    const data = parentGM()?.data;
+    if (data?.getStatus?.().connected && typeof data.listFiles === 'function') {
+      try {
+        const files = await data.listFiles();
+        files.forEach((p) => {
+          if (p === DEFAULT_DATA_FILE || /^clues\/.+\.json$/i.test(p)) found.add(p);
+        });
+      } catch {}
+    }
+    if (activeFile && found.size === 0) found.add(activeFile);
+    availableFiles = Array.from(found).sort((a, b) =>
+      displayNameForFile(a).localeCompare(displayNameForFile(b))
+    );
+    if (activeFile && !availableFiles.includes(activeFile)) {
+      activeFile = availableFiles[0] || '';
+    }
+    syncFileSelect();
+  }
+
   function saveLocal() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      localStorage.setItem(fileStorageKey(activeFile), JSON.stringify(store));
+      rememberLocalSet(activeFile);
     } catch {}
   }
 
   async function persistStore(statusMessage = 'Saved.', { showStatus = false } = {}) {
+    if (!activeFile) {
+      activeFile = `${SETS_DIR}/clues-and-npcs.json`;
+    }
     store.updatedAt = Date.now();
     setSaveBadge('pending', 'Saving…');
     saveLocal();
     const data = parentGM()?.data;
     if (data?.getStatus?.().connected && !data.getStatus().readOnly && typeof data.writeFile === 'function') {
       try {
-        await data.writeFile(DATA_FILE, JSON.stringify(store, null, 2) + '\n');
-        setSaveBadge('saved', 'Saved to folder');
-        if (showStatus) setStatus(`${statusMessage} (synced to ${DATA_FILE})`);
+        await data.writeFile(activeFile, JSON.stringify(store, null, 2) + '\n');
+        setSaveBadge('saved', `Saved: ${activeFile.replace(/^clues\//i, '')}`);
+        if (showStatus) setStatus(`${statusMessage} (synced to ${activeFile})`);
         else setStatus('');
+        pushLanActiveCluesSet(activeFile);
         return;
       } catch (err) {
         setSaveBadge('error', 'Sync failed');
@@ -305,14 +473,30 @@
       }
     }
     setSaveBadge('saved', 'Saved locally');
+    pushLanActiveCluesSet(activeFile);
     if (showStatus) setStatus(`${statusMessage} (saved in this browser)`);
     else setStatus('');
   }
 
-  async function loadStore() {
+  async function loadStore(targetFile = '') {
+    if (targetFile) {
+      activeFile = targetFile;
+    } else {
+      try { activeFile = localStorage.getItem(ACTIVE_FILE_KEY) || ''; } catch { activeFile = ''; }
+      if (!activeFile) {
+        await refreshAvailableFiles();
+        activeFile = availableFiles[0] || '';
+      }
+    }
+    if (!activeFile) {
+      store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
+      setSaveBadge('saved', 'No set');
+      await refreshAvailableFiles();
+      return;
+    }
     let local = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(fileStorageKey(activeFile));
       if (raw) local = normalizeStore(raw);
     } catch {}
 
@@ -320,7 +504,7 @@
     const data = parentGM()?.data;
     if (data?.getStatus?.().connected && typeof data.readFile === 'function') {
       try {
-        const raw = await data.readFile(DATA_FILE);
+        const raw = await data.readFile(activeFile);
         if (raw) remote = normalizeStore(raw);
       } catch {}
     }
@@ -328,13 +512,111 @@
     if (remote && (!local || remote.updatedAt >= local.updatedAt)) {
       store = remote;
       saveLocal();
-      setSaveBadge('saved', 'Saved to folder');
+      setSaveBadge('saved', `Saved: ${activeFile.replace(/^clues\//i, '')}`);
     } else if (local) {
       store = local;
       setSaveBadge('saved', 'Saved locally');
     } else {
+      store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
       setSaveBadge('saved', data?.getStatus?.().connected ? 'Ready' : 'Saved locally');
     }
+    rememberLocalSet(activeFile);
+    await refreshAvailableFiles();
+    pushLanActiveCluesSet(activeFile);
+  }
+
+  function closeFileCreateRow() {
+    const row = $('#cluesFileCreateRow');
+    const input = $('#cluesFileNameInput');
+    if (row) row.hidden = true;
+    if (input) input.value = '';
+    $('#cluesNewFileBtn')?.setAttribute('aria-expanded', 'false');
+    $('#cluesSaveAsBtn')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function openFileCreateRow(mode = 'new') {
+    fileCreateMode = mode;
+    const row = $('#cluesFileCreateRow');
+    const input = $('#cluesFileNameInput');
+    const confirmBtn = $('#cluesFileCreateConfirm');
+    if (!row || !input) return;
+    row.hidden = false;
+    $('#cluesNewFileBtn')?.setAttribute('aria-expanded', String(mode === 'new'));
+    $('#cluesSaveAsBtn')?.setAttribute('aria-expanded', String(mode === 'save-as'));
+    if (confirmBtn) confirmBtn.textContent = mode === 'save-as' ? 'Save copy' : 'Create';
+    input.value = mode === 'save-as' ? (store.name ? `${store.name} Copy` : '') : '';
+    input.placeholder = mode === 'save-as' ? 'New file name for copy…' : 'Set name (e.g. Deadlands Act 1)…';
+    input.focus();
+    input.select();
+  }
+
+  async function confirmFileCreate() {
+    const input = $('#cluesFileNameInput');
+    const rawName = (input?.value || '').trim();
+    if (!rawName) {
+      input?.focus();
+      setStatus('Enter a name for the set.', true);
+      return;
+    }
+    let candidate = `${SETS_DIR}/${slugifySetName(rawName)}.json`;
+    if (availableFiles.includes(candidate)) {
+      candidate = `${SETS_DIR}/${slugifySetName(rawName)}-${Date.now().toString(36).slice(-4)}.json`;
+    }
+    const nextStore = fileCreateMode === 'save-as'
+      ? { ...normalizeStore(store), name: rawName, updatedAt: Date.now() }
+      : { version: 1, name: rawName, updatedAt: Date.now(), entries: [], links: [] };
+    activeFile = candidate;
+    store = nextStore;
+    expandedEntryLinks.clear();
+    resetEntryForm();
+    resetLinkForm();
+    closeFileCreateRow();
+    await persistStore(fileCreateMode === 'save-as' ? `Saved copy as "${rawName}".` : `Created set "${rawName}".`, { showStatus: true });
+    await refreshAvailableFiles();
+    render();
+  }
+
+  async function deleteActiveSet() {
+    if (!activeFile) return;
+    const label = store.name || displayNameForFile(activeFile);
+    if (!window.confirm(`Delete set "${label}" (${activeFile})? This cannot be undone.`)) return;
+
+    const doomed = activeFile;
+    const data = parentGM()?.data;
+    if (data?.getStatus?.().connected && !data.getStatus().readOnly && typeof data.removeFile === 'function') {
+      try {
+        await data.removeFile(doomed);
+      } catch (err) {
+        if (err?.name !== 'NotFoundError') {
+          setStatus(`Could not delete file from folder: ${err?.message || err}`, true);
+          return;
+        }
+      }
+    }
+
+    try { localStorage.removeItem(fileStorageKey(doomed)); } catch {}
+    const remainingLocal = loadLocalSetsList().filter((p) => p !== doomed);
+    saveLocalSetsList(remainingLocal);
+
+    activeFile = '';
+    try { localStorage.removeItem(ACTIVE_FILE_KEY); } catch {}
+    availableFiles = availableFiles.filter((p) => p !== doomed);
+    expandedEntryLinks.clear();
+    resetEntryForm();
+    resetLinkForm();
+
+    await refreshAvailableFiles();
+    const nextFile = availableFiles[0] || '';
+    if (nextFile) {
+      await loadStore(nextFile);
+    } else {
+      store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
+      setSaveBadge('saved', 'No set');
+      syncFileSelect();
+      pushLanActiveCluesSet('');
+    }
+    setStatus(`Deleted set "${label}".`);
+    render();
   }
 
   function syncStatusDropdown(kindSelect, statusSelect, preferredValue = '') {
@@ -421,6 +703,13 @@
     const linksList = $('#cluesLinkList');
     if (!entriesList || !linksList) return;
 
+    const player = isLanPlayer();
+    const effectiveVisFilter = player ? 'player' : activeVisibilityFilter;
+    if (player) {
+      document.body.classList.add('lan-player');
+      activeVisibilityFilter = 'player';
+    }
+
     syncLinkEntitySelects();
 
     const byId = new Map(store.entries.map((e) => [e.id, e]));
@@ -429,8 +718,8 @@
     const q = searchQuery.trim().toLowerCase();
     const filteredEntries = store.entries.filter((e) => {
       if (activeKindFilter !== 'all' && e.kind !== activeKindFilter) return false;
-      if (activeVisibilityFilter === 'player' && !e.playerSafe) return false;
-      if (activeVisibilityFilter === 'gm' && e.playerSafe) return false;
+      if (effectiveVisFilter === 'player' && !e.playerSafe) return false;
+      if (effectiveVisFilter === 'gm' && e.playerSafe) return false;
       if (q) {
         const hay = `${e.name} ${e.kind} ${e.status} ${e.summary} ${e.notePath}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -442,8 +731,8 @@
       const from = byId.get(l.fromId);
       const to = byId.get(l.toId);
       if (!from || !to) return false;
-      if (activeVisibilityFilter === 'player' && (!l.playerSafe || !from.playerSafe || !to.playerSafe)) return false;
-      if (activeVisibilityFilter === 'gm' && l.playerSafe) return false;
+      if (effectiveVisFilter === 'player' && (!l.playerSafe || !from.playerSafe || !to.playerSafe)) return false;
+      if (effectiveVisFilter === 'gm' && l.playerSafe) return false;
       if (q) {
         const hay = `${from.name} ${l.label} ${to.name}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -468,11 +757,19 @@
     if (!filteredEntries.length) {
       const empty = document.createElement('p');
       empty.className = 'clues-empty';
-      empty.textContent = store.entries.length ? 'No entries match your current filter.' : 'No PCs, NPCs, clues, factions, or locations yet.';
+      empty.textContent = store.entries.length
+        ? 'No entries match your current filter.'
+        : (player ? 'No player-safe clues or contacts have been shared yet.' : 'No PCs, NPCs, clues, factions, or locations yet.');
       entriesList.appendChild(empty);
     } else {
       filteredEntries.forEach((entry) => {
-        const entryLinks = store.links.filter((l) => l.fromId === entry.id || l.toId === entry.id);
+        const entryLinks = store.links.filter((l) => {
+          if (l.fromId !== entry.id && l.toId !== entry.id) return false;
+          if (!player) return true;
+          const from = byId.get(l.fromId);
+          const to = byId.get(l.toId);
+          return Boolean(l.playerSafe && from?.playerSafe && to?.playerSafe);
+        });
         const relCount = entryLinks.length;
         const isExpanded = expandedEntryLinks.has(entry.id);
         const card = document.createElement('article');
@@ -484,14 +781,14 @@
               <strong class="clue-card-name">${escapeHtml(entry.name)}</strong>
               <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
             </div>
-            <button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-action="toggle-vis" title="Toggle Player-safe vs GM-only">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>
+            ${player ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-action="toggle-vis" title="Toggle Player-safe vs GM-only">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
           </div>
           ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
           <div class="clue-card-footer">
             <button type="button" class="text-button clue-links-toggle" data-action="toggle-links" aria-expanded="${isExpanded}" title="${isExpanded ? 'Hide connections' : 'Show connections'}">${isExpanded ? '▾' : '▸'} ${relCount} link${relCount === 1 ? '' : 's'}</button>
             ${entry.notePath ? `<button type="button" class="text-button" data-action="open-note">Open note ↗</button>` : ''}
-            <button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">✎</button>
-            <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete" title="Delete" aria-label="Delete">🗑</button>
+            ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">✎</button>
+            <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete" title="Delete" aria-label="Delete">🗑</button>`}
           </div>
           ${isExpanded ? '<div class="clue-card-connections" data-role="connections"></div>' : ''}
         `;
@@ -500,7 +797,7 @@
           if (!entryLinks.length) {
             const emptyMsg = document.createElement('p');
             emptyMsg.className = 'clues-empty';
-            emptyMsg.textContent = 'No connections yet.';
+            emptyMsg.textContent = player ? 'No player-safe connections yet.' : 'No connections yet.';
             panel.appendChild(emptyMsg);
           } else {
             entryLinks.forEach((link) => {
@@ -513,40 +810,46 @@
               text.innerHTML = isOutgoing
                 ? `<span class="clue-link-rel">${escapeHtml(link.label)}</span> → <strong>${escapeHtml(other?.name || 'Unknown')}</strong>`
                 : `<strong>${escapeHtml(other?.name || 'Unknown')}</strong> <span class="clue-link-rel">${escapeHtml(link.label)}</span> → this`;
-              const acts = document.createElement('span');
-              acts.className = 'clue-link-actions';
-              const vis = document.createElement('button');
-              vis.type = 'button';
-              vis.className = `clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}`;
-              vis.textContent = link.playerSafe ? 'Player-safe' : 'GM secret';
-              vis.addEventListener('click', () => toggleLinkVisibility(link));
-              const editBtn = document.createElement('button');
-              editBtn.type = 'button';
-              editBtn.className = 'text-button clue-icon-btn';
-              editBtn.textContent = '✎';
-              editBtn.title = 'Edit connection';
-              editBtn.setAttribute('aria-label', 'Edit connection');
-              editBtn.addEventListener('click', () => openLinkEditor(link));
-              const delBtn = document.createElement('button');
-              delBtn.type = 'button';
-              delBtn.className = 'text-button clue-icon-btn is-danger';
-              delBtn.textContent = '🗑';
-              delBtn.title = 'Delete connection';
-              delBtn.setAttribute('aria-label', 'Delete connection');
-              delBtn.addEventListener('click', () => deleteLink(link.id));
-              acts.append(vis, editBtn, delBtn);
-              item.append(text, acts);
+              item.appendChild(text);
+              if (!player) {
+                const acts = document.createElement('span');
+                acts.className = 'clue-link-actions';
+                const vis = document.createElement('button');
+                vis.type = 'button';
+                vis.className = `clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}`;
+                vis.textContent = link.playerSafe ? 'Player-safe' : 'GM secret';
+                vis.addEventListener('click', () => toggleLinkVisibility(link));
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'text-button clue-icon-btn';
+                editBtn.textContent = '✎';
+                editBtn.title = 'Edit connection';
+                editBtn.setAttribute('aria-label', 'Edit connection');
+                editBtn.addEventListener('click', () => openLinkEditor(link));
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'text-button clue-icon-btn is-danger';
+                delBtn.textContent = '🗑';
+                delBtn.title = 'Delete connection';
+                delBtn.setAttribute('aria-label', 'Delete connection');
+                delBtn.addEventListener('click', () => deleteLink(link.id));
+                acts.append(vis, editBtn, delBtn);
+                item.appendChild(acts);
+              }
               panel.appendChild(item);
             });
           }
-          const addBtn = document.createElement('button');
-          addBtn.type = 'button';
-          addBtn.className = 'text-button clue-inline-add-link';
-          addBtn.textContent = '＋ Add connection';
-          addBtn.addEventListener('click', () => openNewLinkForm(entry));
-          panel.appendChild(addBtn);
+          if (!player) {
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'text-button clue-inline-add-link';
+            addBtn.textContent = '＋ Add connection';
+            addBtn.addEventListener('click', () => openNewLinkForm(entry));
+            panel.appendChild(addBtn);
+          }
         }
         card.querySelector('[data-action="toggle-vis"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
           entry.playerSafe = !entry.playerSafe;
           persistStore(`Marked "${entry.name}" as ${entry.playerSafe ? 'player-safe' : 'GM secret'}.`);
           render();
@@ -558,6 +861,7 @@
         });
         card.querySelector('[data-action="open-note"]')?.addEventListener('click', () => openLinkedNote(entry.notePath));
         card.querySelector('[data-action="edit"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
           editingId = entry.id;
           $('#clueEntryKind').value = entry.kind;
           syncStatusDropdown($('#clueEntryKind'), $('#clueEntryStatus'), entry.status);
@@ -571,6 +875,7 @@
           $('#clueEntryName').focus();
         });
         card.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
           if (!window.confirm(`Delete "${entry.name}" and its connections?`)) return;
           store.entries = store.entries.filter((e) => e.id !== entry.id);
           store.links = store.links.filter((l) => l.fromId !== entry.id && l.toId !== entry.id);
@@ -587,7 +892,9 @@
     if (!filteredLinks.length) {
       const empty = document.createElement('p');
       empty.className = 'clues-empty';
-      empty.textContent = store.links.length ? 'No connections match your current filter.' : 'No relationships linked yet.';
+      empty.textContent = store.links.length
+        ? 'No connections match your current filter.'
+        : (player ? 'No player-safe connections yet.' : 'No relationships linked yet.');
       linksList.appendChild(empty);
     } else {
       filteredLinks.forEach((link) => {
@@ -601,15 +908,24 @@
             <span class="clue-link-rel">${escapeHtml(link.label)}</span>
             <strong>${escapeHtml(to.name)}</strong>
           </div>
-          <div class="clue-link-actions">
+          ${player ? '' : `<div class="clue-link-actions">
             <button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-action="toggle-link-vis">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>
             <button type="button" class="text-button clue-icon-btn" data-action="edit-link" title="Edit connection" aria-label="Edit connection">✎</button>
             <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete-link" title="Delete connection" aria-label="Delete connection">🗑</button>
-          </div>
+          </div>`}
         `;
-        row.querySelector('[data-action="toggle-link-vis"]')?.addEventListener('click', () => toggleLinkVisibility(link));
-        row.querySelector('[data-action="edit-link"]')?.addEventListener('click', () => openLinkEditor(link));
-        row.querySelector('[data-action="delete-link"]')?.addEventListener('click', () => deleteLink(link.id));
+        row.querySelector('[data-action="toggle-link-vis"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
+          toggleLinkVisibility(link);
+        });
+        row.querySelector('[data-action="edit-link"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
+          openLinkEditor(link);
+        });
+        row.querySelector('[data-action="delete-link"]')?.addEventListener('click', () => {
+          if (isLanPlayer()) return;
+          deleteLink(link.id);
+        });
         linksList.appendChild(row);
       });
     }
@@ -620,7 +936,7 @@
       btn.setAttribute('aria-pressed', String(active));
     });
     document.querySelectorAll('[data-clue-vis-filter]').forEach((btn) => {
-      const active = btn.dataset.clueVisFilter === activeVisibilityFilter;
+      const active = btn.dataset.clueVisFilter === effectiveVisFilter;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -653,8 +969,13 @@
     const statusSelect = $('#clueEntryStatus');
     kindSelect?.addEventListener('change', () => syncStatusDropdown(kindSelect, statusSelect));
 
+    $('#cluesTab')?.addEventListener('click', () => {
+      if (isLanPlayer()) syncPlayerCluesFromLan();
+    });
+
     $('#clueEntryForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (isLanPlayer()) return;
       const name = ($('#clueEntryName')?.value || '').trim();
       if (!name) return;
       const payload = {
@@ -678,6 +999,7 @@
     });
 
     $('#cluesToggleEntryForm')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
       const form = $('#clueEntryForm');
       if (!form) return;
       if (!form.hidden && !editingId) {
@@ -691,6 +1013,7 @@
     });
 
     $('#cluesToggleLinkForm')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
       const form = $('#clueLinkForm');
       if (!form) return;
       if (!form.hidden && !editingLinkId) {
@@ -876,8 +1199,55 @@ ${summary}` : `# ${noteName}`;
       }
     });
 
+    $('#cluesFileSelect')?.addEventListener('change', async (e) => {
+      if (isLanPlayer()) return;
+      const nextFile = e.target.value;
+      if (!nextFile || nextFile === activeFile) return;
+      expandedEntryLinks.clear();
+      resetEntryForm();
+      resetLinkForm();
+      await loadStore(nextFile);
+      render();
+    });
+
+    $('#cluesNewFileBtn')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
+      const row = $('#cluesFileCreateRow');
+      if (row && !row.hidden && fileCreateMode === 'new') closeFileCreateRow();
+      else openFileCreateRow('new');
+    });
+
+    $('#cluesSaveAsBtn')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
+      const row = $('#cluesFileCreateRow');
+      if (row && !row.hidden && fileCreateMode === 'save-as') closeFileCreateRow();
+      else openFileCreateRow('save-as');
+    });
+
+    $('#cluesFileCreateConfirm')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
+      confirmFileCreate();
+    });
+    $('#cluesFileCreateCancel')?.addEventListener('click', closeFileCreateRow);
+    $('#cluesDeleteFileBtn')?.addEventListener('click', () => {
+      if (isLanPlayer()) return;
+      deleteActiveSet();
+    });
+    $('#cluesFileNameInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmFileCreate();
+      }
+    });
+
     $('#cluesPanel')?.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
+      const fileRow = $('#cluesFileCreateRow');
+      if (fileRow && !fileRow.hidden) {
+        e.preventDefault();
+        closeFileCreateRow();
+        return;
+      }
       const createRow = $('#clueNoteCreateRow');
       if (createRow && !createRow.hidden) {
         e.preventDefault();
@@ -917,22 +1287,26 @@ ${summary}` : `# ${noteName}`;
     });
 
     $('#cluesExportBtn')?.addEventListener('click', () => {
+      const filename = activeFile.split('/').pop() || DEFAULT_DATA_FILE;
       const blob = new Blob([JSON.stringify(store, null, 2) + '\n'], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = DATA_FILE;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus(`Exported ${DATA_FILE}.`);
+      setStatus(`Exported ${filename}.`);
     });
 
     $('#cluesImportInput')?.addEventListener('change', async (e) => {
+      if (isLanPlayer()) return;
       const file = e.target.files?.[0];
       if (!file) return;
       try {
         const text = await file.text();
-        store = normalizeStore(text);
+        const imported = normalizeStore(text);
+        if (!imported.name && store.name) imported.name = store.name;
+        store = imported;
         persistStore(`Imported ${store.entries.length} entries and ${store.links.length} links.`, { showStatus: true });
         render();
       } catch (err) {
@@ -949,13 +1323,39 @@ ${summary}` : `# ${noteName}`;
     initialized = true;
     syncStatusDropdown($('#clueEntryKind'), $('#clueEntryStatus'));
     bindEvents();
-    await loadStore();
-    render();
+    if (isLanPlayer()) {
+      document.body.classList.add('lan-player');
+      await syncPlayerCluesFromLan();
+      syncLanPolling();
+      render();
+    } else {
+      await loadStore();
+      render();
+    }
     try {
       const targetWin = window.parent && window.parent !== window ? window.parent : window;
       targetWin.addEventListener('gm-data-connection-changed', async () => {
+        if (isLanPlayer()) {
+          await syncPlayerCluesFromLan();
+          render();
+          return;
+        }
         await loadStore();
         render();
+      });
+      targetWin.addEventListener('gm-lan-changed', async () => {
+        syncLanPolling();
+        if (isLanPlayer()) {
+          document.body.classList.add('lan-player');
+          resetEntryForm();
+          resetLinkForm();
+          await syncPlayerCluesFromLan();
+          render();
+        } else if (isLanGm()) {
+          pushLanActiveCluesSet(activeFile);
+          await loadStore();
+          render();
+        }
       });
     } catch {}
   }
@@ -966,5 +1366,11 @@ ${summary}` : `# ${noteName}`;
     init();
   }
 
-  window.WildCardClues = { init, render, getStore: () => store };
+  window.WildCardClues = {
+    init,
+    render,
+    getStore: () => store,
+    getActiveFile: () => activeFile,
+    setActiveFile: (filePath) => loadStore(filePath).then(render),
+  };
 })();

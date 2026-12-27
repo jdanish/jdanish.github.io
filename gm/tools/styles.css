@@ -1055,12 +1055,38 @@ html[data-theme="light"] .joker-move-btn{border-color:rgba(180,123,0,.45);backgr
 html[data-theme="light"] .joker-move-btn:hover:not(:disabled){background:rgba(180,123,0,.2)}
 
 /* Clue & NPC Relationship Tracker */
-body.lan-player #cluesTab,
-body.lan-player #cluesPanel { display: none !important; }
+body.lan-player #cluesPanel :is(
+  #cluesCopySummary,
+  #cluesExportBtn,
+  .clues-import-label,
+  .clues-file-bar,
+  [data-clue-vis-filter],
+  #cluesToggleEntryForm,
+  #clueEntryForm,
+  #cluesToggleLinkForm,
+  #clueLinkForm,
+  .clue-vis-toggle,
+  [data-action="edit"],
+  [data-action="delete"],
+  [data-action="edit-link"],
+  [data-action="delete-link"],
+  .clue-inline-add-link
+) { display: none !important; }
+body.lan-player #cluesPanel .clues-filter-group:has([data-clue-vis-filter]) { display: none !important; }
 .clues-intro { margin: 4px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .clues-intro code { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--panel2, rgba(255,255,255,0.06)); }
 .clues-top-actions { flex-wrap: wrap; gap: 6px; }
 .clues-import-label { cursor: pointer; display: inline-flex; align-items: center; }
+.clues-file-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2, rgba(255,255,255,0.03)); }
+.clues-file-select-wrap { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+.clues-file-select-wrap select { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 12px; }
+.clues-file-bar .button { min-height: 30px; padding: 4px 9px; font-size: 11px; white-space: nowrap; }
+.clues-file-delete-btn { color: #f87171; padding: 4px 8px !important; font-size: 13px !important; line-height: 1; }
+.clues-file-delete-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+html[data-theme="light"] .clues-file-delete-btn { color: #b91c1c; }
+.clues-file-create-row { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px dashed var(--line); }
+.clues-file-create-row[hidden] { display: none !important; }
+.clues-file-create-row input { flex: 1 1 180px; min-width: 0; min-height: 30px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 12px; }
 .clues-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .clues-filter-group { display: flex; flex-wrap: wrap; gap: 4px; }
 .clues-filter-group .button { min-height: 30px; padding: 4px 9px; font-size: 11px; }
