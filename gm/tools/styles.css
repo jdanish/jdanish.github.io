@@ -1248,15 +1248,17 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
   body[data-active-tool-panel="clues"] .clues-column {
     min-height: 0;
     height: 100%;
-    overflow: hidden;
+    overflow-y: auto;
+    padding-right: 2px;
+    overscroll-behavior: contain;
   }
   body[data-active-tool-panel="clues"] .clues-column-header {
     flex: 0 0 auto;
   }
   body[data-active-tool-panel="clues"] .clues-form {
-    flex: 0 1 auto;
-    max-height: 58%;
-    overflow-y: auto;
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: visible;
   }
   body[data-active-tool-panel="clues"] .clues-entry-list,
   body[data-active-tool-panel="clues"] .clues-link-list {
@@ -1265,6 +1267,11 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
     overflow-y: auto;
     padding-right: 4px;
     overscroll-behavior: contain;
+  }
+  body[data-active-tool-panel="clues"] .clues-column:has(.clues-form:not([hidden])) .clues-entry-list,
+  body[data-active-tool-panel="clues"] .clues-column:has(.clues-form:not([hidden])) .clues-link-list {
+    flex: 0 0 auto;
+    overflow-y: visible;
   }
 }
 @media (max-width: 820px) {
@@ -1380,7 +1387,18 @@ html[data-theme="light"] .clues-network-stage {
   user-select: none;
   cursor: grab;
 }
-.clues-network-svg.is-panning { cursor: grabbing; }
+.clues-network-svg.is-panning,
+.clues-network-svg.is-node-dragging { cursor: grabbing; }
+.clues-network-svg.is-node-dragging .clues-net-nodes,
+.clues-network-svg.is-node-dragging .clues-net-edges,
+.clues-network-svg.is-panning .clues-net-nodes,
+.clues-network-svg.is-panning .clues-net-edges {
+  pointer-events: none;
+}
+.clues-network-svg.is-node-dragging .clues-net-edge-path,
+.clues-network-svg.is-node-dragging .clues-net-node-shape {
+  transition: none;
+}
 .clues-network-empty {
   position: absolute;
   inset: 0;
@@ -1441,7 +1459,7 @@ html[data-theme="light"] .clues-net-edge-label-bg {
   user-select: none;
   -webkit-user-select: none;
 }
-.clues-net-node.is-dragging { cursor: grabbing; }
+.clues-net-node.is-dragging { cursor: grabbing; will-change: transform; }
 .clues-net-node-shape {
   stroke-width: 2;
   transition: stroke-width 0.12s;

@@ -37,6 +37,9 @@
   let initialized = false;
   let playerPollTimer = null;
   let lastPlayerSignature = '';
+  let lastPushedActiveCluesFile = null;
+  let activeNetworkDrag = false;
+  let isSavingStore = false;
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -68,14 +71,19 @@
     return { ...normalized, entries, links, networkLayout };
   }
 
-  function pushLanActiveCluesSet(filePath) {
+  function pushLanActiveCluesSet(filePath, { force = false } = {}) {
     if (!isLanGm()) return;
+    const normalized = filePath || '';
+    if (!force && normalized === lastPushedActiveCluesFile) return;
     const api = parentGM()?.lan?.api;
     if (typeof api !== 'function') return;
+    lastPushedActiveCluesFile = normalized;
     api('/api/clues', {
       method: 'PUT',
-      body: JSON.stringify({ activeFile: filePath || '' }),
-    }).catch(() => {});
+      body: JSON.stringify({ activeFile: normalized }),
+    }).catch(() => {
+      if (lastPushedActiveCluesFile === normalized) lastPushedActiveCluesFile = null;
+    });
   }
 
   async function syncPlayerCluesFromLan() {
@@ -594,6 +602,7 @@
     saveLocal();
     const data = parentGM()?.data;
     if (data?.getStatus?.().connected && !data.getStatus().readOnly && typeof data.writeFile === 'function') {
+      isSavingStore = true;
       try {
         await data.writeFile(activeFile, JSON.stringify(store, null, 2) + '\n');
         setSaveBadge('saved', `Saved: ${activeFile.replace(/^clues\//i, '')}`);
@@ -605,6 +614,8 @@
         setSaveBadge('error', 'Sync failed');
         setStatus(`Saved locally; folder sync failed: ${err?.message || err}`, true);
         return;
+      } finally {
+        isSavingStore = false;
       }
     }
     setSaveBadge('saved', 'Saved locally');
@@ -644,20 +655,27 @@
       } catch {}
     }
 
-    if (remote && (!local || remote.updatedAt >= local.updatedAt)) {
-      store = remote;
-      saveLocal();
-      setSaveBadge('saved', `Saved: ${activeFile.replace(/^clues\//i, '')}`);
-    } else if (local) {
-      store = local;
-      setSaveBadge('saved', 'Saved locally');
-    } else {
-      store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
-      setSaveBadge('saved', data?.getStatus?.().connected ? 'Ready' : 'Saved locally');
+    const switchingFile = Boolean(targetFile && targetFile !== activeFile);
+    const prevUpdatedAt = Number(store?.updatedAt) || 0;
+    const keepInMemory = !switchingFile && (activeNetworkDrag || isSavingStore || Boolean(persistNetworkLayoutTimer));
+    if (!keepInMemory) {
+      if (remote && (!local || remote.updatedAt >= local.updatedAt)) {
+        store = remote;
+        saveLocal();
+        setSaveBadge('saved', `Saved: ${activeFile.replace(/^clues\//i, '')}`);
+      } else if (local) {
+        store = local;
+        setSaveBadge('saved', 'Saved locally');
+      } else {
+        store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
+        setSaveBadge('saved', data?.getStatus?.().connected ? 'Ready' : 'Saved locally');
+      }
+      if (switchingFile || networkPositions.size === 0 || (Number(store.updatedAt) || 0) >= prevUpdatedAt) {
+        const storeLayout = normalizeNetworkLayout(store.networkLayout);
+        const hasStoreLayout = Object.keys(storeLayout.positions).length > 0 || Boolean(storeLayout.viewBox);
+        hydrateNetworkLayout(hasStoreLayout ? storeLayout : loadNetworkLayoutLocal(activeFile));
+      }
     }
-    const storeLayout = normalizeNetworkLayout(store.networkLayout);
-    const hasStoreLayout = Object.keys(storeLayout.positions).length > 0 || Boolean(storeLayout.viewBox);
-    hydrateNetworkLayout(hasStoreLayout ? storeLayout : loadNetworkLayoutLocal(activeFile));
     rememberLocalSet(activeFile);
     await refreshAvailableFiles();
     pushLanActiveCluesSet(activeFile);
@@ -1236,28 +1254,44 @@
       }
 
       let dragState = null;
-      const onDragMove = (e) => {
-        if (!dragState || e.pointerId !== dragState.pointerId) return;
-        const rect = svg.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const vb = getNetworkViewBox();
-        const rawDx = e.clientX - dragState.startClientX;
-        const rawDy = e.clientY - dragState.startClientY;
-        if (Math.hypot(rawDx, rawDy) > 4) dragState.moved = true;
-        const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
-        const next = {
-          x: dragState.startNodeX + rawDx * scale,
-          y: dragState.startNodeY + rawDy * scale,
-        };
+      const flushDragFrame = () => {
+        if (!dragState) return;
+        dragState.rafId = 0;
+        const next = dragState.pendingPos;
+        if (!next) return;
         networkPositions.set(node.id, next);
         g.setAttribute('transform', `translate(${next.x.toFixed(1)}, ${next.y.toFixed(1)})`);
         updateEdgesForNode(node.id);
       };
+      const onDragMove = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const rawDx = e.clientX - dragState.startClientX;
+        const rawDy = e.clientY - dragState.startClientY;
+        if (!dragState.moved && Math.hypot(rawDx, rawDy) > 4) dragState.moved = true;
+        dragState.pendingPos = {
+          x: dragState.startNodeX + rawDx * dragState.scale,
+          y: dragState.startNodeY + rawDy * dragState.scale,
+        };
+        if (!dragState.rafId) {
+          dragState.rafId = window.requestAnimationFrame(flushDragFrame);
+        }
+      };
       const finishDrag = (e) => {
         if (!dragState || e.pointerId !== dragState.pointerId) return;
+        if (dragState.rafId) {
+          window.cancelAnimationFrame(dragState.rafId);
+          dragState.rafId = 0;
+        }
+        if (dragState.moved && dragState.pendingPos) {
+          flushDragFrame();
+        }
         const wasClick = !dragState.moved;
+        const pointerId = dragState.pointerId;
         dragState = null;
+        activeNetworkDrag = false;
         g.classList.remove('is-dragging');
+        svg.classList.remove('is-node-dragging');
+        try { svg.releasePointerCapture?.(pointerId); } catch {}
         window.removeEventListener('pointermove', onDragMove);
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
@@ -1276,6 +1310,9 @@
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         e.preventDefault();
         e.stopPropagation();
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const vb = getNetworkViewBox();
         const startPos = networkPositions.get(node.id) || pos;
         dragState = {
           pointerId: e.pointerId,
@@ -1283,9 +1320,15 @@
           startNodeY: startPos.y,
           startClientX: e.clientX,
           startClientY: e.clientY,
+          scale: Math.max(vb.w / rect.width, vb.h / rect.height),
+          pendingPos: null,
+          rafId: 0,
           moved: false,
         };
+        activeNetworkDrag = true;
         g.classList.add('is-dragging');
+        svg.classList.add('is-node-dragging');
+        try { svg.setPointerCapture?.(e.pointerId); } catch {}
         window.addEventListener('pointermove', onDragMove);
         window.addEventListener('pointerup', finishDrag);
         window.addEventListener('pointercancel', finishDrag);
@@ -1875,24 +1918,38 @@ ${summary}` : `# ${noteName}`;
     const netSvg = $('#cluesNetworkSvg');
     if (netSvg) {
       let panState = null;
+      const flushPanFrame = () => {
+        if (!panState) return;
+        panState.rafId = 0;
+        if (panState.pendingX === null || panState.pendingY === null) return;
+        const vb = getNetworkViewBox();
+        vb.x = panState.pendingX;
+        vb.y = panState.pendingY;
+        applyNetworkViewBox(netSvg);
+      };
       const onPanMove = (e) => {
         if (!panState || e.pointerId !== panState.pointerId) return;
-        const rect = netSvg.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const vb = getNetworkViewBox();
         const rawDx = e.clientX - panState.startX;
         const rawDy = e.clientY - panState.startY;
-        if (Math.hypot(rawDx, rawDy) > 4) panState.moved = true;
-        const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
-        vb.x = panState.origX - rawDx * scale;
-        vb.y = panState.origY - rawDy * scale;
-        applyNetworkViewBox(netSvg);
+        if (!panState.moved && Math.hypot(rawDx, rawDy) > 4) panState.moved = true;
+        panState.pendingX = panState.origX - rawDx * panState.scale;
+        panState.pendingY = panState.origY - rawDy * panState.scale;
+        if (!panState.rafId) {
+          panState.rafId = window.requestAnimationFrame(flushPanFrame);
+        }
       };
       const finishPan = (e) => {
         if (!panState || e.pointerId !== panState.pointerId) return;
+        if (panState.rafId) {
+          window.cancelAnimationFrame(panState.rafId);
+          panState.rafId = 0;
+        }
+        if (panState.moved) flushPanFrame();
         const wasClick = !panState.moved;
+        const pointerId = panState.pointerId;
         panState = null;
         netSvg.classList.remove('is-panning');
+        try { netSvg.releasePointerCapture?.(pointerId); } catch {}
         window.removeEventListener('pointermove', onPanMove);
         window.removeEventListener('pointerup', finishPan);
         window.removeEventListener('pointercancel', finishPan);
@@ -1907,6 +1964,8 @@ ${summary}` : `# ${noteName}`;
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         if (e.target.closest?.('.clues-net-node, .clues-net-edge')) return;
         e.preventDefault();
+        const rect = netSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
         const vb = getNetworkViewBox();
         panState = {
           pointerId: e.pointerId,
@@ -1914,9 +1973,14 @@ ${summary}` : `# ${noteName}`;
           startY: e.clientY,
           origX: vb.x,
           origY: vb.y,
+          scale: Math.max(vb.w / rect.width, vb.h / rect.height),
+          pendingX: null,
+          pendingY: null,
+          rafId: 0,
           moved: false,
         };
         netSvg.classList.add('is-panning');
+        try { netSvg.setPointerCapture?.(e.pointerId); } catch {}
         window.addEventListener('pointermove', onPanMove);
         window.addEventListener('pointerup', finishPan);
         window.addEventListener('pointercancel', finishPan);
@@ -2089,7 +2153,7 @@ ${summary}` : `# ${noteName}`;
         await loadStore();
         render();
       });
-      const handleLanSync = async () => {
+      const handleLanSync = async (event) => {
         syncLanPolling();
         if (isLanPlayer()) {
           document.body.classList.add('lan-player');
@@ -2098,9 +2162,15 @@ ${summary}` : `# ${noteName}`;
           await syncPlayerCluesFromLan();
           render();
         } else if (isLanGm()) {
-          pushLanActiveCluesSet(activeFile);
+          if (event?.type === 'gm-lan-ready') {
+            pushLanActiveCluesSet(activeFile, { force: true });
+          }
+          if (activeNetworkDrag || isSavingStore || persistNetworkLayoutTimer) return;
+          const prevUpdatedAt = Number(store?.updatedAt) || 0;
           await loadStore();
-          render();
+          if ((Number(store?.updatedAt) || 0) !== prevUpdatedAt || event?.type === 'gm-lan-ready') {
+            render();
+          }
         }
       };
       targetWin.addEventListener('gm-lan-ready', handleLanSync);

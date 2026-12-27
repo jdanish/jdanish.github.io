@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "",
-  "updatedAt": 1798388959868,
+  "updatedAt": 1798389533998,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -66,5 +66,35 @@
       "summary": "",
       "playerSafe": true
     }
-  ]
+  ],
+  "networkLayout": {
+    "positions": {
+      "e_my61qwbf_13nk6": {
+        "x": 251.7,
+        "y": 270.5
+      },
+      "e_my5auxb6_rho86": {
+        "x": 556.8,
+        "y": 33.6
+      },
+      "e_my5aqc64_ddeuj": {
+        "x": 460.9,
+        "y": 341.2
+      },
+      "e_my5b0a2s_4bji5": {
+        "x": 198.8,
+        "y": 80.3
+      },
+      "e_my5bkz6o_w0jtd": {
+        "x": 350.2,
+        "y": 111
+      }
+    },
+    "viewBox": {
+      "x": 4,
+      "y": -56.3,
+      "w": 900,
+      "h": 500
+    }
+  }
 }
