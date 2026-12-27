@@ -1009,6 +1009,44 @@
     update();
   }
 
+  function applyDocumentVisibilityBadge(el, path) {
+    if (!el) return;
+    const isDot = el.dataset.visibilityCompact === 'dot';
+    const info = window.GM.data?.getStatus?.().mode === 'lan'
+      ? window.GM.lan?.getDocumentVisibilityInfo?.(path)
+      : null;
+    if (!info) {
+      el.hidden = true;
+      el.textContent = '';
+      el.removeAttribute('title');
+      el.removeAttribute('aria-label');
+      el.dataset.visibilityState = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = isDot ? '' : `${info.icon} ${info.label}`;
+    el.title = info.title;
+    el.setAttribute('aria-label', info.title);
+    el.dataset.visibilityState = info.state;
+  }
+
+  function createDocumentVisibilityBadge(path, { compact = false } = {}) {
+    const badge = document.createElement('span');
+    badge.className = compact ? 'gm-visibility-dot' : 'gm-visibility-badge';
+    badge.dataset.visibilityPath = String(path || '');
+    if (compact) badge.dataset.visibilityCompact = 'dot';
+    applyDocumentVisibilityBadge(badge, path);
+    return badge;
+  }
+
+  function refreshDocumentVisibilityBadges() {
+    document.querySelectorAll('[data-visibility-path]').forEach((el) => {
+      applyDocumentVisibilityBadge(el, el.dataset.visibilityPath);
+    });
+  }
+
+  window.addEventListener('gm-lan-visibility-changed', refreshDocumentVisibilityBadges);
+
   function renderCurrentDocumentStickyHeader(activeDocument) {
     const header = document.createElement('div');
     header.className = 'gm-current-document-sticky';
@@ -1022,7 +1060,7 @@
     const name = document.createElement('strong');
     name.className = 'gm-current-document-sticky-name';
     name.textContent = activeDocument.name || 'Untitled';
-    identity.append(type, name);
+    identity.append(type, name, createDocumentVisibilityBadge(activeDocument.path));
 
     const actions = document.createElement('div');
     actions.className = 'gm-current-document-sticky-actions';
@@ -2550,6 +2588,9 @@
         marker.setAttribute('aria-hidden', 'true');
         docButton.appendChild(marker);
       }
+      if (/^(characters|notes|monsters)\/.+\.md$/i.test(path)) {
+        docButton.appendChild(createDocumentVisibilityBadge(path, { compact: true }));
+      }
       docButton.appendChild(label);
 
       const edit = document.createElement('button');
@@ -3968,11 +4009,51 @@
     imageFileInput.accept = 'image/*';
     imageFileInput.hidden = true;
 
+    const isLanMode = window.GM.data?.getStatus?.().mode === 'lan';
+    const isLanDocPath = isLanMode && kind === 'current' && /^(characters|notes|monsters)\/.+\.md$/i.test(String(activeDoc?.path || ''));
+    const isOwnedLanNote = isLanMode && isNoteDocument && Boolean(window.GM.lan?.isNoteOwnedByMe?.(activeDoc?.path));
+    let privacyToggleBtn = null;
+    if (isOwnedLanNote) {
+      privacyToggleBtn = document.createElement('button');
+      privacyToggleBtn.type = 'button';
+      privacyToggleBtn.className = 'sidebar-md-privacy-toggle';
+      const syncPrivacyToggle = () => {
+        const entry = window.GM.lan?.getNotePrivacy?.(activeDoc.path);
+        const isPrivate = entry?.visibility === 'private';
+        privacyToggleBtn.textContent = isPrivate ? '🔒 Private' : '👁 Visible to all';
+        privacyToggleBtn.dataset.visibilityState = isPrivate ? 'private' : 'shared';
+        privacyToggleBtn.title = isPrivate
+          ? 'Hidden from other players and the GM. Click to make visible to everyone.'
+          : 'Visible to other players and the GM. Click to make private (only you).';
+      };
+      syncPrivacyToggle();
+      privacyToggleBtn.addEventListener('click', async () => {
+        const entry = window.GM.lan?.getNotePrivacy?.(activeDoc.path);
+        const nextVisibility = entry?.visibility === 'private' ? 'shared' : 'private';
+        privacyToggleBtn.disabled = true;
+        try {
+          await window.GM.lan.setNoteVisibility(activeDoc.path, nextVisibility);
+          syncPrivacyToggle();
+          window.GM.ui?.showToast?.(
+            nextVisibility === 'private'
+              ? 'Note is now hidden from other players and the GM.'
+              : 'Note is now visible to everyone.'
+          );
+        } catch (err) {
+          window.alert(`Could not update note visibility: ${err?.message || err}`);
+        } finally {
+          privacyToggleBtn.disabled = false;
+        }
+      });
+    }
+
     const statusEl = document.createElement('div');
     statusEl.className = 'sidebar-md-editor-status';
     statusEl.textContent = 'Saved';
 
     actions.appendChild(saveBtn);
+    if (privacyToggleBtn) actions.appendChild(privacyToggleBtn);
+    else if (isLanDocPath) actions.appendChild(createDocumentVisibilityBadge(activeDoc.path));
     actions.appendChild(linkNoteBtn);
     if (insertMapBtn) actions.appendChild(insertMapBtn);
     actions.appendChild(importImageBtn);
@@ -4758,7 +4839,7 @@
           open.addEventListener('click', () => openDocument(doc.path));
           const path = document.createElement('small');
           path.textContent = doc.path;
-          row.append(open, path);
+          row.append(open, createDocumentVisibilityBadge(doc.path), path);
           group.appendChild(row);
         });
         list.appendChild(group);
@@ -4908,6 +4989,9 @@
         open.title = entry.name.replace(/\.md$/i, '');
         open.addEventListener('click', () => openDocument(entry.path));
         row.appendChild(open);
+        if (/^(characters|notes|monsters)\/.+\.md$/i.test(entry.path)) {
+          row.appendChild(createDocumentVisibilityBadge(entry.path));
+        }
 
         const rename = document.createElement('button');
         rename.type = 'button';
@@ -5130,7 +5214,9 @@
         return;
       }
       const targetFolder = `${root}${subfolder ? `/${subfolder}` : ''}`;
-      const name = window.prompt(`${label} name (saved in ${targetFolder}/)`);
+      const isPlayerLanNote = type === 'note' && window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role !== 'gm';
+      const promptSuffix = isPlayerLanNote ? ' — starts private, toggle visibility in editor' : '';
+      const name = window.prompt(`${label} name (saved in ${targetFolder}/${promptSuffix})`);
       if (!name?.trim()) return;
       try {
         const path = type === 'note'

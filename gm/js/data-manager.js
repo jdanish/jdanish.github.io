@@ -238,10 +238,11 @@
     return true;
   }
 
-  async function writeFile(path, text, _retried = false, expectedText = undefined) {
+  async function writeFile(path, text, _retried = false, expectedText = undefined, options = {}) {
     if (state.lanMode) {
       const payload = { path: normalizePath(path), text: String(text || '') };
       if (expectedText !== undefined) payload.expectedText = String(expectedText ?? '');
+      if (options?.visibility) payload.visibility = String(options.visibility);
       const result = await window.GM.lan.api('/api/file', { method: 'PUT', body: JSON.stringify(payload) });
       return result.path || normalizePath(path);
     }
@@ -715,10 +716,11 @@
     }
   }
 
-  async function writeTextDocument(type, name, markdown, subfolder = '') {
+  async function writeTextDocument(type, name, markdown, subfolder = '', options = {}) {
     if (state.lanMode) {
-      if (window.GM.lan.me?.role !== 'gm') throw new Error('Only the GM can create documents.');
       const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
+      const isPlayer = window.GM.lan.me?.role !== 'gm';
+      if (isPlayer && safeType !== 'note') throw new Error('Only the GM can create characters and monsters.');
       const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'monsters' : 'notes';
       const slug = String(name || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
       const parts = String(subfolder || '').trim().replace(/\\/g, '/').split('/').filter(Boolean);
@@ -726,7 +728,12 @@
       let path = [folder, ...parts, `${slug}.md`].join('/');
       if ((await listFiles()).includes(path)) path = [folder, ...parts, `${slug}-${Date.now().toString(36)}.md`].join('/');
       const content = `---\ntype: ${safeType}\nname: ${String(name || slug).replace(/\n/g, ' ')}\n${['character', 'monster'].includes(safeType) ? 'portrait: \n' : ''}---\n\n${String(markdown || '').trim()}\n`;
-      await writeFile(path, content); return path;
+      const writeOptions = isPlayer && safeType === 'note' ? { visibility: options?.visibility === 'shared' ? 'shared' : 'private' } : {};
+      await writeFile(path, content, false, undefined, writeOptions);
+      if (isPlayer && safeType === 'note') {
+        await window.GM.lan.refreshNotePrivacy?.();
+      }
+      return path;
     }
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     await refreshStoredFolderHandle();

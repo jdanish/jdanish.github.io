@@ -115,6 +115,7 @@ def load_config() -> dict:
                 value.setdefault("visibilityDefaults", {"characters": True, "notes": True, "monsters": True})
                 value.setdefault("documentVisibilityDefaults", {})
                 value.setdefault("visibilityOverrides", {})
+                value.setdefault("notePrivacy", {})
                 value.setdefault("gm", {})
                 if not value.get("gm"):
                     code = value.get("bootstrapCode")
@@ -140,6 +141,7 @@ def load_config() -> dict:
         "visibilityDefaults": {"characters": True, "notes": True, "monsters": True},
         "documentVisibilityDefaults": {},
         "visibilityOverrides": {},
+        "notePrivacy": {},
     }
     save_config(value)
     if "--reset" not in sys.argv:
@@ -248,7 +250,32 @@ def filter_clues_for_player(user: dict, store: dict) -> dict:
     }
 
 
+def note_privacy_entry(path: str) -> Optional[dict]:
+    with STATE_LOCK:
+        privacy = CONFIG.setdefault("notePrivacy", {})
+        entry = privacy.get(path)
+        return dict(entry) if isinstance(entry, dict) else None
+
+
+def is_private_note_hidden_from(user: dict, path: str) -> bool:
+    entry = note_privacy_entry(path)
+    if not entry or entry.get("visibility") != "private":
+        return False
+    owner = str(entry.get("owner", "")).casefold()
+    return str(user.get("name", "")).casefold() != owner
+
+
+def is_note_owned_by(user: dict, path: str) -> bool:
+    entry = note_privacy_entry(path)
+    if not entry:
+        return False
+    owner = str(entry.get("owner", "")).casefold()
+    return str(user.get("name", "")).casefold() == owner
+
+
 def visible_to(user: dict, path: str) -> bool:
+    if is_private_note_hidden_from(user, path):
+        return False
     if user["role"] == "gm":
         return True
     if is_clues_path(path):
@@ -256,11 +283,74 @@ def visible_to(user: dict, path: str) -> bool:
     category = path.split("/", 1)[0].lower()
     if category not in {"characters", "notes", "monsters"}:
         return True
+    entry = note_privacy_entry(path)
+    if entry and entry.get("visibility") == "shared":
+        return True
     with STATE_LOCK:
         defaults = CONFIG["visibilityDefaults"]
         overrides = CONFIG["visibilityOverrides"].get(user["name"], {})
         document_default = CONFIG["documentVisibilityDefaults"].get(path, defaults.get(category, True))
     return bool(overrides.get(path, document_default))
+
+
+def build_visibility_summary(user: dict) -> dict:
+    with STATE_LOCK:
+        player_names = sorted(CONFIG["players"], key=str.casefold)
+        raw_privacy = {k: dict(v) for k, v in CONFIG.setdefault("notePrivacy", {}).items() if isinstance(v, dict)}
+    all_docs = [
+        name for name in list_data_files()
+        if name.lower().startswith(("characters/", "notes/", "monsters/"))
+        and name.lower().endswith(".md")
+        and visible_to(user, name)
+    ]
+    total_players = len(player_names)
+    summary = {}
+    for doc_path in all_docs:
+        entry = raw_privacy.get(doc_path)
+        if entry and entry.get("visibility") == "private":
+            summary[doc_path] = {
+                "state": "private",
+                "owner": str(entry.get("owner", "")),
+                "sharedCount": 0,
+                "totalPlayers": total_players,
+            }
+            continue
+        if user["role"] == "gm":
+            visible_players = [
+                pname for pname in player_names
+                if visible_to({"name": pname, "role": "player"}, doc_path)
+            ]
+            count = len(visible_players)
+            if total_players == 0:
+                doc_default = CONFIG["documentVisibilityDefaults"].get(
+                    doc_path, CONFIG["visibilityDefaults"].get(doc_path.split("/", 1)[0].lower(), True)
+                )
+                state = "shared" if (doc_default or (entry and entry.get("visibility") == "shared")) else "hidden"
+            elif count == 0:
+                state = "hidden"
+            elif count == total_players:
+                state = "shared"
+            else:
+                state = "partial"
+            summary[doc_path] = {
+                "state": state,
+                "owner": str(entry.get("owner", "")) if entry else "",
+                "sharedCount": count,
+                "totalPlayers": total_players,
+            }
+        else:
+            other_players = [pname for pname in player_names if pname.casefold() != str(user.get("name", "")).casefold()]
+            visible_others = [
+                pname for pname in other_players
+                if visible_to({"name": pname, "role": "player"}, doc_path)
+            ]
+            summary[doc_path] = {
+                "state": "shared" if (visible_others or not other_players) else "gm-only",
+                "owner": str(entry.get("owner", "")) if entry else "",
+                "sharedCount": len(visible_others),
+                "totalPlayers": len(other_players),
+            }
+    return summary
 
 
 def valid_session(token: str) -> Optional[dict]:
@@ -426,9 +516,23 @@ class Handler(SimpleHTTPRequestHandler):
                 visible = [message for message in messages if chat_message_visible(message, user)]
                 self.send_json(200, {"messages": visible, "players": public_players()})
                 return
+            if path == "/api/note-privacy":
+                with STATE_LOCK:
+                    raw_privacy = CONFIG.setdefault("notePrivacy", {})
+                    user_key = str(user.get("name", "")).casefold()
+                    filtered = {
+                        doc_path: {"owner": str(info.get("owner", "")), "visibility": "private" if info.get("visibility") == "private" else "shared"}
+                        for doc_path, info in raw_privacy.items()
+                        if isinstance(info, dict) and (
+                            str(info.get("owner", "")).casefold() == user_key
+                            or info.get("visibility") == "shared"
+                        )
+                    }
+                self.send_json(200, {"privacy": filtered, "visibility": build_visibility_summary(user)})
+                return
             if path == "/api/admin":
                 if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
-                documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md")]
+                documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)]
                 self.send_json(200, {"players": public_players(), "documents": documents, "dataFolder": str(DATA_ROOT), "defaults": CONFIG["visibilityDefaults"], "documentDefaults": CONFIG["documentVisibilityDefaults"], "overrides": CONFIG["visibilityOverrides"]})
                 return
             if path == "/api/files":
@@ -438,7 +542,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/file":
                 try: name = clean_path(query.get("path", [""])[0]); target = data_path(name)
                 except ValueError as error: self.send_json(400, {"error": str(error)}); return
-                if not visible_to(user, name): self.send_json(403, {"error": "This document is hidden by the GM."}); return
+                if not visible_to(user, name): self.send_json(403, {"error": "This document is private." if is_private_note_hidden_from(user, name) else "This document is hidden by the GM."}); return
                 if name == "server-data.json" or (name == "manifest.json" and user["role"] != "gm"):
                     self.send_json(403, {"error": "This internal data file is not available in a player session."}); return
                 if not target.is_file(): self.send_json(404, {"error": "File not found."}); return
@@ -446,7 +550,15 @@ class Handler(SimpleHTTPRequestHandler):
                 try: text = target.read_text(encoding="utf-8")
                 except UnicodeDecodeError:
                     self.send_json(415, {"error": "Binary file is not supported by /api/file; use /api/asset."}); return
-                if name == "workspace.json" and user["role"] != "gm":
+                if name == "manifest.json":
+                    try:
+                        manifest = json.loads(text)
+                        if isinstance(manifest, dict) and isinstance(manifest.get("files"), list):
+                            manifest["files"] = [p for p in manifest["files"] if visible_to(user, clean_path(p))]
+                            text = json.dumps(manifest, indent=2) + "\n"
+                    except (ValueError, TypeError):
+                        pass
+                if name == "workspace.json":
                     try:
                         workspace = json.loads(text)
                         workspace["openPaths"] = [p for p in workspace.get("openPaths", []) if visible_to(user, clean_path(p))]
@@ -731,6 +843,9 @@ class Handler(SimpleHTTPRequestHandler):
                     CONFIG["players"][new_name] = account
                     if current_key in CONFIG["visibilityOverrides"]:
                         CONFIG["visibilityOverrides"][new_name] = CONFIG["visibilityOverrides"].pop(current_key)
+                    for entry in CONFIG.setdefault("notePrivacy", {}).values():
+                        if isinstance(entry, dict) and str(entry.get("owner", "")).casefold() == current_key.casefold():
+                            entry["owner"] = new_name
                     for session in SESSIONS.values():
                         if session["role"] == "player" and session["name"] == current_key:
                             session["name"] = new_name
@@ -757,7 +872,7 @@ class Handler(SimpleHTTPRequestHandler):
             defaults = body.get("defaults", {}); document_defaults = body.get("documentDefaults", {}); overrides = body.get("overrides", {})
             keys = ("characters", "notes", "monsters")
             CONFIG["visibilityDefaults"] = {key: bool(defaults.get(key, True)) for key in keys}
-            allowed_documents = {name for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md")}
+            allowed_documents = {name for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)}
             CONFIG["documentVisibilityDefaults"] = {name: bool(value) for name, value in document_defaults.items() if name in allowed_documents} if isinstance(document_defaults, dict) else {}
             CONFIG["visibilityOverrides"] = {}
             if isinstance(overrides, dict):
@@ -788,6 +903,27 @@ class Handler(SimpleHTTPRequestHandler):
                 DISPLAY_STATE["updatedAt"] = int(time.time() * 1000)
                 updated_at = DISPLAY_STATE["updatedAt"]
             self.send_json(200, {"ok": True, "updatedAt": updated_at}); return
+        if path == "/api/note-privacy":
+            try: name = clean_path(body.get("path", ""))
+            except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            visibility = str(body.get("visibility", "")).strip().lower()
+            if visibility not in {"private", "shared"}:
+                self.send_json(400, {"error": "Visibility must be private or shared."}); return
+            if not name.lower().startswith("notes/") or not name.lower().endswith(".md"):
+                self.send_json(400, {"error": "Privacy settings apply to note documents only."}); return
+            if not data_path(name).is_file():
+                self.send_json(404, {"error": "Note not found."}); return
+            with STATE_LOCK:
+                privacy = CONFIG.setdefault("notePrivacy", {})
+                existing = privacy.get(name)
+                if not isinstance(existing, dict) or str(existing.get("owner", "")).casefold() != str(user.get("name", "")).casefold():
+                    self.send_json(403, {"error": "Only the note's owner can change its visibility."}); return
+                existing["visibility"] = visibility
+                privacy[name] = existing
+                save_config(CONFIG)
+                REVISION += 1
+                rev = REVISION
+            self.send_json(200, {"ok": True, "path": name, "owner": existing["owner"], "visibility": visibility, "revision": rev}); return
         if path == "/api/lock":
             try: name = clean_path(body.get("path", ""))
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
@@ -818,8 +954,14 @@ class Handler(SimpleHTTPRequestHandler):
                     and name.lower().endswith(".md")
                     and is_status_only_change(current_text, text)
                 )
+                is_new_player_note = (
+                    user["role"] != "gm"
+                    and current_text is None
+                    and name.lower().startswith("notes/")
+                    and name.lower().endswith(".md")
+                )
                 if user["role"] != "gm":
-                    if name != "external-links.json" and not status_only_edit:
+                    if name != "external-links.json" and not status_only_edit and not is_new_player_note:
                         lock = EDIT_LOCKS.get(name)
                         if not name.lower().startswith(("characters/", "notes/")) or not lock or lock["name"] != user["name"] or lock["expires"] < time.time():
                             self.send_json(423, {"error": "Lock this character or note before saving."}); return
@@ -830,6 +972,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if "expectedText" in body and current_text != str(body.get("expectedText", "")):
                     self.send_json(409, {"error": "This document changed in the shared data folder after you opened it. Your edits were not saved. Copy your text, close this editor, then reopen the latest version to merge your changes.", "code": "DOCUMENT_CONFLICT"}); return
                 atomic_write_text(target, text)
+                if is_new_player_note:
+                    requested_vis = str(body.get("visibility", "private")).strip().lower()
+                    visibility = requested_vis if requested_vis in {"private", "shared"} else "private"
+                    CONFIG.setdefault("notePrivacy", {})[name] = {"owner": user["name"], "visibility": visibility}
+                    save_config(CONFIG)
                 write_manifest()
                 REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
@@ -977,13 +1124,21 @@ class Handler(SimpleHTTPRequestHandler):
                     EDIT_LOCKS.pop(name, None)
             self.send_json(200, {"ok": True}); return
         if path == "/api/file":
-            if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: name = clean_path(query.get("path", [""])[0]); target = data_path(name)
             except ValueError as error: self.send_json(400, {"error": str(error)}); return
+            if is_private_note_hidden_from(user, name):
+                self.send_json(403, {"error": "This document is private."}); return
+            if user["role"] != "gm" and not is_note_owned_by(user, name):
+                self.send_json(403, {"error": "GM access required."}); return
             if not target.is_file(): self.send_json(404, {"error": "File not found."}); return
-            target.unlink(); write_manifest()
-            with STATE_LOCK: REVISION += 1
+            target.unlink()
+            with STATE_LOCK:
+                if name in CONFIG.setdefault("notePrivacy", {}):
+                    CONFIG["notePrivacy"].pop(name, None)
+                    save_config(CONFIG)
+                write_manifest()
+                REVISION += 1
             self.send_json(200, {"ok": True, "revision": REVISION}); return
         self.send_json(404, {"error": "Unknown API route."})
 

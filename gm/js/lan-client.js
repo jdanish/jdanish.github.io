@@ -10,6 +10,8 @@
   let saveState = 'idle';
   let presenceUsers = [];
   let hasConnectedOnce = false;
+  let notePrivacy = {};
+  let documentVisibility = {};
   const escapeHtml = (value) => (window.GM?.utils?.escapeHtml
     ? window.GM.utils.escapeHtml(value)
     : String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
@@ -153,10 +155,11 @@
       await showForm({ title: 'Set up GM access', intro: 'Enter the one-time setup code shown in the server window, then choose your GM password.', fields: [{ key: 'code', label: 'Setup code' }, { key: 'password', label: 'GM password (8 characters minimum)', type: 'password' }], submitLabel: 'Finish setup', onSubmit: async (value) => { await api('/api/setup', { method: 'POST', body: JSON.stringify(value) }); } });
     }
     if (token) {
-      try { const me = await api('/api/me'); revision = me.revision || 0; currentMe = me; startPolling(); addControls(me); window.dispatchEvent(new CustomEvent('gm-lan-ready', { detail: { me } })); return me; } catch { token = ''; sessionStorage.removeItem(TOKEN_KEY); }
+      try { const me = await api('/api/me'); revision = me.revision || 0; currentMe = me; await refreshNotePrivacy(); startPolling(); addControls(me); window.dispatchEvent(new CustomEvent('gm-lan-ready', { detail: { me } })); return me; } catch { token = ''; sessionStorage.removeItem(TOKEN_KEY); }
     }
     await showForm({ title: 'Join the game', intro: 'Use the name and password the GM gave you.', fields: [{ key: 'name', label: 'Name', value: needsInitialSetup ? 'GM' : '' }, { key: 'password', label: 'Password', type: 'password' }], submitLabel: 'Log in', onSubmit: async (value) => { const result = await api('/api/login', { method: 'POST', body: JSON.stringify(value) }); token = result.token; sessionStorage.setItem(TOKEN_KEY, token); } });
     const me = await api('/api/me'); revision = me.revision || 0; currentMe = me;
+    await refreshNotePrivacy();
     startPolling(); addControls(me); window.dispatchEvent(new CustomEvent('gm-lan-ready', { detail: { me } })); return me;
   }
   function applyPresence(users) {
@@ -210,6 +213,56 @@
     window.GM.lan.polling = true;
     syncSessionState();
     window.setInterval(syncSessionState, 1800);
+  }
+  async function refreshNotePrivacy() {
+    if (!token) return;
+    try {
+      const result = await api('/api/note-privacy');
+      notePrivacy = (result && typeof result.privacy === 'object' && result.privacy) ? result.privacy : {};
+      documentVisibility = (result && typeof result.visibility === 'object' && result.visibility) ? result.visibility : {};
+      window.dispatchEvent(new CustomEvent('gm-lan-visibility-changed', { detail: { notePrivacy, documentVisibility } }));
+    } catch {}
+  }
+  function getNotePrivacy(path) {
+    const key = String(path || '');
+    return notePrivacy[key] || null;
+  }
+  function isNoteOwnedByMe(path) {
+    const entry = getNotePrivacy(path);
+    if (!entry || !currentMe) return false;
+    return String(entry.owner || '').toLowerCase() === String(currentMe.name || '').toLowerCase();
+  }
+  async function setNoteVisibility(path, visibility) {
+    const result = await api('/api/note-privacy', { method: 'PUT', body: JSON.stringify({ path, visibility }) });
+    if (result?.path) {
+      notePrivacy[result.path] = { owner: result.owner, visibility: result.visibility };
+    }
+    await refreshNotePrivacy();
+    return result;
+  }
+  function getDocumentVisibilityInfo(path) {
+    const key = String(path || '');
+    if (!currentMe || !/^(characters|notes|monsters)\/.+\.md$/i.test(key)) return null;
+    const entry = documentVisibility[key];
+    if (!entry) return null;
+    if (entry.state === 'private') {
+      return { state: 'private', icon: '🔒', label: 'Private', title: 'Private note — hidden from other players and the GM' };
+    }
+    if (currentMe.role === 'gm') {
+      if (entry.state === 'hidden') {
+        return { state: 'hidden', icon: '🚫', label: 'GM only', title: 'Hidden from all players' };
+      }
+      if (entry.state === 'partial') {
+        const count = Number(entry.sharedCount) || 0;
+        const total = Number(entry.totalPlayers) || 0;
+        return { state: 'partial', icon: '👥', label: `Shared ${count}/${total}`, title: `Shared with ${count} of ${total} players` };
+      }
+      return { state: 'shared', icon: '👁', label: 'Shared', title: entry.totalPlayers > 0 ? 'Shared with all players' : 'Visible to players by default' };
+    }
+    if (entry.state === 'gm-only') {
+      return { state: 'gm-only', icon: '👁', label: 'GM + you', title: 'Visible to you and the GM (hidden from other players)' };
+    }
+    return { state: 'shared', icon: '👥', label: 'Shared', title: entry.totalPlayers > 0 ? 'Shared with others' : 'Visible to all' };
   }
   async function refreshPresence() {
     try {
@@ -390,7 +443,7 @@
           }
         });
       }
-      try { await api('/api/admin/visibility', { method: 'POST', body: JSON.stringify({ defaults: nextDefaults, documentDefaults: nextDocDefaults, overrides: nextOverrides }) }); clearDirty('Visibility saved.'); } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
+      try { await api('/api/admin/visibility', { method: 'POST', body: JSON.stringify({ defaults: nextDefaults, documentDefaults: nextDocDefaults, overrides: nextOverrides }) }); await refreshNotePrivacy(); clearDirty('Visibility saved.'); } catch (error) { card.querySelector('[data-status]').textContent = error.message; }
     };
   }
   function addControls(me) {
@@ -410,6 +463,7 @@
     setSave('idle', 'No recent saves');
   }
   window.addEventListener('gm-lan-changed', () => {
+    refreshNotePrivacy();
     const active = window.GM.sidebarData?.getActiveDocument?.();
     if (active?.path) {
       window.GM.ui?.refreshActiveDocumentFromLan?.().catch?.(() => window.location.reload());
@@ -421,6 +475,9 @@
   window.GM = window.GM || {};
   window.GM.lan = {
     api, ensureLogin, get me() { return currentMe; }, get token() { return token; }, startPolling,
+    get notePrivacy() { return notePrivacy; },
+    get documentVisibility() { return documentVisibility; },
+    refreshNotePrivacy, getNotePrivacy, isNoteOwnedByMe, setNoteVisibility, getDocumentVisibilityInfo,
     async acquireLock(path) { return api('/api/lock', { method: 'PUT', body: JSON.stringify({ path }) }); },
     async releaseLock(path) { return api(`/api/lock?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); },
   };
