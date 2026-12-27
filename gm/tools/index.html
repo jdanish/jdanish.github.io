@@ -60,7 +60,7 @@
   </script>
   <title>Table Tools — GM Reference</title>
   <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=clues-v18-20261227">
+  <link rel="stylesheet" href="styles.css?v=clues-v25-20261227">
   <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
@@ -298,6 +298,10 @@
           <button type="button" class="button button-secondary" data-clue-vis-filter="gm" aria-pressed="false">GM secret</button>
         </div>
         <input id="cluesSearch" type="search" placeholder="Search names, notes, links…" aria-label="Search clues and NPCs">
+        <div class="clues-filter-group clues-view-toggle" role="group" aria-label="View mode">
+          <button type="button" class="button button-secondary active" data-clue-view="list" aria-pressed="true">List</button>
+          <button type="button" class="button button-secondary" data-clue-view="network" aria-pressed="false">Network</button>
+        </div>
       </div>
 
       <div class="clues-status" id="cluesStatus" role="status" aria-live="polite"></div>
@@ -379,6 +383,28 @@
           <div class="clues-link-list" id="cluesLinkList"></div>
         </section>
       </div>
+
+      <div class="clues-network-view" id="cluesNetworkView" hidden>
+        <div class="clues-network-bar">
+          <div class="clues-network-legend" aria-label="Node legend">
+            <span class="clues-legend-item is-pc"><i class="clues-legend-shape"></i>PC</span>
+            <span class="clues-legend-item is-npc"><i class="clues-legend-shape"></i>NPC</span>
+            <span class="clues-legend-item is-clue"><i class="clues-legend-shape"></i>Clue</span>
+            <span class="clues-legend-item is-faction"><i class="clues-legend-shape"></i>Faction</span>
+            <span class="clues-legend-item is-location"><i class="clues-legend-shape"></i>Location</span>
+            <span class="clues-legend-item is-party"><i class="clues-legend-shape"></i>Party</span>
+          </div>
+          <div class="clues-network-actions">
+            <span class="clues-network-hint">Drag nodes · Drag background to pan · Scroll to zoom · Click to inspect</span>
+            <button type="button" class="button button-secondary" id="cluesNetworkResetBtn" title="Reset node positions">Reset layout</button>
+          </div>
+        </div>
+        <div class="clues-network-stage" id="cluesNetworkStage">
+          <svg class="clues-network-svg" id="cluesNetworkSvg" role="img" aria-label="Clues and NPCs network visualization"></svg>
+          <p class="clues-empty clues-network-empty" id="cluesNetworkEmpty" hidden></p>
+        </div>
+        <div class="clues-network-inspector" id="cluesNetworkInspector" hidden></div>
+      </div>
     </section>
     <section class="panel external-links-panel" id="externalLinksPanel" role="tabpanel" aria-labelledby="externalLinksTab externalLinksTitle">
       <div class="panel-heading">
@@ -402,6 +428,6 @@
     </section>
   </main>
   <script src="app.js?v=clues-v1-20261226"></script>
-  <script src="clues.js?v=clues-v18-20261227"></script>
+  <script src="clues.js?v=clues-v25-20261227"></script>
 </body>
 </html>

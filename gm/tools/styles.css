@@ -1096,6 +1096,7 @@ html[data-theme="light"] .clues-file-delete-btn { color: #b91c1c; }
 .clues-status:empty { display: none; }
 .clues-status.is-error { color: #f87171; }
 .clues-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.clues-grid[hidden] { display: none !important; }
 @media (max-width: 820px) { .clues-grid { grid-template-columns: 1fr; } .clues-panel { padding: 20px 16px; } }
 .clues-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .clues-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2, rgba(255,255,255,0.03)); }
@@ -1235,7 +1236,7 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
     overflow: hidden;
     padding-bottom: 18px;
   }
-  body[data-active-tool-panel="clues"] .clues-panel > :not(.clues-grid) {
+  body[data-active-tool-panel="clues"] .clues-panel > :not(.clues-grid):not(.clues-network-view) {
     flex: 0 0 auto;
   }
   body[data-active-tool-panel="clues"] .clues-grid {
@@ -1287,3 +1288,276 @@ html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b;
 }
 .clues-note-create-row[hidden] { display: none !important; }
 .clues-note-create-row input { flex: 1 1 160px; min-width: 0; }
+
+/* Clues & NPCs Network View */
+.clues-view-toggle { margin-left: auto; }
+.clues-network-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.clues-network-view[hidden] { display: none !important; }
+.clues-network-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.clues-network-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.clues-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.clues-legend-shape {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.clues-legend-item.is-pc { color: #34d399; }
+.clues-legend-item.is-pc .clues-legend-shape { border-radius: 999px; }
+.clues-legend-item.is-npc { color: #60a5fa; }
+.clues-legend-item.is-npc .clues-legend-shape { border-radius: 3px; width: 12px; height: 9px; }
+.clues-legend-item.is-clue { color: #fbbf24; }
+.clues-legend-item.is-clue .clues-legend-shape { transform: rotate(45deg); width: 9px; height: 9px; border-radius: 1px; }
+.clues-legend-item.is-faction { color: #c084fc; }
+.clues-legend-item.is-faction .clues-legend-shape { clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); border: 0; background: #c084fc; width: 12px; height: 10px; }
+.clues-legend-item.is-location { color: #2dd4bf; }
+.clues-legend-item.is-location .clues-legend-shape { border-radius: 2px; }
+.clues-legend-item.is-party { color: #7cc4ff; }
+.clues-legend-item.is-party .clues-legend-shape { border-radius: 999px; box-shadow: 0 0 0 2px color-mix(in srgb, #7cc4ff 35%, transparent); }
+html[data-theme="light"] .clues-legend-item.is-pc { color: #047857; }
+html[data-theme="light"] .clues-legend-item.is-npc { color: #1d4ed8; }
+html[data-theme="light"] .clues-legend-item.is-clue { color: #b45309; }
+html[data-theme="light"] .clues-legend-item.is-faction { color: #7e22ce; }
+html[data-theme="light"] .clues-legend-item.is-location { color: #0f766e; }
+html[data-theme="light"] .clues-legend-item.is-party { color: #0369a1; }
+.clues-network-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.clues-network-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+.clues-network-actions .button {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 11px;
+}
+.clues-network-stage {
+  position: relative;
+  min-height: 360px;
+  flex: 1 1 auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 45%, rgba(96, 165, 250, 0.06), transparent 65%), var(--bg);
+  overflow: hidden;
+}
+html[data-theme="light"] .clues-network-stage {
+  background: radial-gradient(circle at 50% 45%, rgba(37, 99, 235, 0.05), transparent 65%), #f8fafc;
+}
+.clues-network-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.clues-network-svg.is-panning { cursor: grabbing; }
+.clues-network-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+.clues-network-empty[hidden] { display: none !important; }
+.clues-net-edge {
+  cursor: pointer;
+}
+.clues-net-edge-path {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.65);
+  stroke-width: 1.8;
+  transition: stroke 0.15s, stroke-width 0.15s;
+}
+.clues-net-edge.is-gm-secret .clues-net-edge-path {
+  stroke: rgba(245, 158, 11, 0.72);
+  stroke-dasharray: 5 4;
+}
+.clues-net-edge.is-player-safe .clues-net-edge-path {
+  stroke: rgba(52, 211, 153, 0.7);
+}
+.clues-net-edge:hover .clues-net-edge-path,
+.clues-net-edge.is-selected .clues-net-edge-path {
+  stroke-width: 3;
+  stroke: var(--acid);
+}
+.clues-net-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.clues-net-edge-label-bg {
+  fill: var(--bg);
+  opacity: 0.92;
+  stroke: var(--line);
+  stroke-width: 0.8;
+}
+html[data-theme="light"] .clues-net-edge-label-bg {
+  fill: #ffffff;
+}
+.clues-net-edge-label {
+  fill: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.clues-net-node {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.clues-net-node.is-dragging { cursor: grabbing; }
+.clues-net-node-shape {
+  stroke-width: 2;
+  transition: stroke-width 0.12s;
+}
+.clues-net-node.is-gm-secret .clues-net-node-shape {
+  stroke-dasharray: 4 3;
+}
+.clues-net-node:hover .clues-net-node-shape,
+.clues-net-node.is-selected .clues-net-node-shape {
+  stroke-width: 3.5;
+}
+.clues-net-node.is-dragging .clues-net-node-shape {
+  stroke-width: 3.5;
+  transition: none;
+}
+.clues-net-node.is-pc .clues-net-node-shape { fill: rgba(52, 211, 153, 0.22); stroke: #34d399; }
+.clues-net-node.is-npc .clues-net-node-shape { fill: rgba(96, 165, 250, 0.22); stroke: #60a5fa; }
+.clues-net-node.is-clue .clues-net-node-shape { fill: rgba(251, 191, 36, 0.22); stroke: #fbbf24; }
+.clues-net-node.is-faction .clues-net-node-shape { fill: rgba(192, 132, 252, 0.22); stroke: #c084fc; }
+.clues-net-node.is-location .clues-net-node-shape { fill: rgba(45, 212, 191, 0.22); stroke: #2dd4bf; }
+.clues-net-node.is-party .clues-net-node-shape { fill: rgba(124, 196, 255, 0.22); stroke: #7cc4ff; }
+html[data-theme="light"] .clues-net-node.is-pc .clues-net-node-shape { fill: rgba(16, 185, 129, 0.18); stroke: #059669; }
+html[data-theme="light"] .clues-net-node.is-npc .clues-net-node-shape { fill: rgba(59, 130, 246, 0.16); stroke: #2563eb; }
+html[data-theme="light"] .clues-net-node.is-clue .clues-net-node-shape { fill: rgba(245, 158, 11, 0.18); stroke: #d97706; }
+html[data-theme="light"] .clues-net-node.is-faction .clues-net-node-shape { fill: rgba(168, 85, 247, 0.16); stroke: #7c3aed; }
+html[data-theme="light"] .clues-net-node.is-location .clues-net-node-shape { fill: rgba(20, 184, 166, 0.16); stroke: #0d9488; }
+html[data-theme="light"] .clues-net-node.is-party .clues-net-node-shape { fill: rgba(14, 165, 233, 0.16); stroke: #0284c7; }
+.clues-net-node-kind {
+  fill: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.clues-net-node-label {
+  fill: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: hanging;
+  pointer-events: none;
+}
+.clues-network-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel2, rgba(255, 255, 255, 0.03));
+  font-size: 12px;
+}
+.clues-network-inspector[hidden] { display: none !important; }
+.clues-network-inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.clues-network-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.clues-network-inspector-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.clues-network-inspector-actions .text-button {
+  font-size: 11px;
+  padding: 2px 0;
+}
+.clues-network-inspector .clue-card-summary {
+  margin-top: 2px;
+}
+@media (min-width: 821px) {
+  body[data-active-tool-panel="clues"] .clues-network-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  body[data-active-tool-panel="clues"] .clues-network-view:has(.clues-network-inspector[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-active-tool-panel="clues"] .clues-network-bar {
+    grid-column: 1 / -1;
+  }
+  body[data-active-tool-panel="clues"] .clues-network-stage {
+    min-height: 0;
+    height: 100%;
+  }
+  body[data-active-tool-panel="clues"] .clues-network-svg {
+    min-height: 0;
+  }
+  body[data-active-tool-panel="clues"] .clues-network-inspector {
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    border-color: rgba(124, 196, 255, 0.45);
+  }
+  body[data-active-tool-panel="clues"] .clues-network-inspector-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  body[data-active-tool-panel="clues"] .clues-network-inspector-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

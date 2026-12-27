@@ -3,7 +3,8 @@
   const STORAGE_KEY = 'wildcard-clues-npcs-v1';
   const ACTIVE_FILE_KEY = 'wildcard-clues-active-file-v1';
   const LOCAL_SETS_KEY = 'wildcard-clues-sets-v1';
-  const DEFAULT_DATA_FILE = 'clues-and-npcs.json';
+  const NETWORK_LAYOUT_KEY = 'wildcard-clues-net-layout-v1';
+  const DEFAULT_DATA_FILE = 'clues/clues-and-npcs.json';
   const SETS_DIR = 'clues';
   const KINDS = ['pc', 'npc', 'clue', 'faction', 'location'];
   const THE_PARTY_ID = '__the_party__';
@@ -28,6 +29,11 @@
   const expandedEntryLinks = new Set();
   const expandedEntrySummaries = new Set();
   const expandedLinkSummaries = new Set();
+  let activeView = 'list';
+  const networkPositions = new Map();
+  let selectedNetworkItem = null;
+  let networkViewBox = null;
+  let persistNetworkLayoutTimer = null;
   let initialized = false;
   let playerPollTimer = null;
   let lastPlayerSignature = '';
@@ -54,7 +60,12 @@
     const links = normalized.links.filter(
       (l) => l.playerSafe && safeIds.has(l.fromId) && safeIds.has(l.toId)
     );
-    return { ...normalized, entries, links };
+    const safePositions = {};
+    Object.entries(normalized.networkLayout?.positions || {}).forEach(([id, pos]) => {
+      if (safeIds.has(id)) safePositions[id] = pos;
+    });
+    const networkLayout = { positions: safePositions, viewBox: normalized.networkLayout?.viewBox || null };
+    return { ...normalized, entries, links, networkLayout };
   }
 
   function pushLanActiveCluesSet(filePath) {
@@ -75,11 +86,17 @@
       const data = await api('/api/clues');
       const nextActive = typeof data?.activeFile === 'string' ? data.activeFile : '';
       const filtered = filterStoreForPlayer(data?.store || {});
-      const sig = JSON.stringify({ activeFile: nextActive, store: filtered });
+      const sig = JSON.stringify({ activeFile: nextActive, entries: filtered.entries, links: filtered.links, name: filtered.name });
       if (sig === lastPlayerSignature) return;
+      const switchedFile = nextActive !== activeFile;
       lastPlayerSignature = sig;
       activeFile = nextActive;
       store = filtered;
+      if (switchedFile || networkPositions.size === 0) {
+        const localLayout = loadNetworkLayoutLocal(activeFile);
+        const hasLocal = Object.keys(localLayout.positions).length > 0 || Boolean(localLayout.viewBox);
+        hydrateNetworkLayout(hasLocal ? localLayout : store.networkLayout);
+      }
       setSaveBadge('saved', activeFile ? 'Shared by GM' : 'No active set');
       setStatus('');
       render();
@@ -224,12 +241,18 @@
           playerSafe: Boolean(l.playerSafe),
         }))
       : [];
+    const rawLayout = normalizeNetworkLayout(parsed.networkLayout);
+    const positions = {};
+    Object.entries(rawLayout.positions).forEach(([id, pos]) => {
+      if (validIds.has(id)) positions[id] = pos;
+    });
     return {
       version: 1,
       name: String(parsed.name || '').trim(),
       updatedAt: Number(parsed.updatedAt) || 0,
       entries,
       links,
+      networkLayout: { positions, viewBox: rawLayout.viewBox },
     };
   }
 
@@ -309,6 +332,7 @@
   function deleteLink(linkId) {
     store.links = store.links.filter((l) => l.id !== linkId);
     expandedLinkSummaries.delete(linkId);
+    if (selectedNetworkItem?.type === 'edge' && selectedNetworkItem.id === linkId) selectedNetworkItem = null;
     if (editingLinkId === linkId) resetLinkForm();
     persistStore('Removed connection.');
     render();
@@ -361,6 +385,90 @@
 
   function fileStorageKey(filePath) {
     return filePath === DEFAULT_DATA_FILE ? STORAGE_KEY : `${STORAGE_KEY}:${filePath}`;
+  }
+
+  function networkLayoutStorageKey(filePath) {
+    return `${NETWORK_LAYOUT_KEY}:${filePath || DEFAULT_DATA_FILE}`;
+  }
+
+  function round1(n) {
+    return Math.round(Number(n) * 10) / 10;
+  }
+
+  function normalizeNetworkLayout(raw) {
+    const positions = {};
+    if (raw && typeof raw === 'object' && raw.positions && typeof raw.positions === 'object') {
+      Object.entries(raw.positions).forEach(([id, pos]) => {
+        if (!pos || typeof pos !== 'object') return;
+        const x = Number(pos.x);
+        const y = Number(pos.y);
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          positions[String(id)] = { x: round1(x), y: round1(y) };
+        }
+      });
+    }
+    let viewBox = null;
+    const vb = raw && typeof raw === 'object' ? raw.viewBox : null;
+    if (vb && typeof vb === 'object') {
+      const x = Number(vb.x);
+      const y = Number(vb.y);
+      const w = Number(vb.w);
+      const h = Number(vb.h);
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        viewBox = { x: round1(x), y: round1(y), w: round1(w), h: round1(h) };
+      }
+    }
+    return { positions, viewBox };
+  }
+
+  function snapshotNetworkLayout() {
+    const positions = {};
+    networkPositions.forEach((pos, id) => {
+      if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+        positions[id] = { x: round1(pos.x), y: round1(pos.y) };
+      }
+    });
+    const viewBox = networkViewBox && Number.isFinite(networkViewBox.x) && Number.isFinite(networkViewBox.y) && Number.isFinite(networkViewBox.w) && Number.isFinite(networkViewBox.h) && networkViewBox.w > 0 && networkViewBox.h > 0
+      ? { x: round1(networkViewBox.x), y: round1(networkViewBox.y), w: round1(networkViewBox.w), h: round1(networkViewBox.h) }
+      : null;
+    return { positions, viewBox };
+  }
+
+  function hydrateNetworkLayout(raw) {
+    const layout = normalizeNetworkLayout(raw);
+    networkPositions.clear();
+    Object.entries(layout.positions).forEach(([id, pos]) => {
+      networkPositions.set(id, { x: pos.x, y: pos.y });
+    });
+    networkViewBox = layout.viewBox ? { ...layout.viewBox } : null;
+  }
+
+  function loadNetworkLayoutLocal(filePath) {
+    try {
+      const raw = localStorage.getItem(networkLayoutStorageKey(filePath));
+      return raw ? normalizeNetworkLayout(JSON.parse(raw)) : { positions: {}, viewBox: null };
+    } catch {
+      return { positions: {}, viewBox: null };
+    }
+  }
+
+  function saveNetworkLayoutLocal(layout = snapshotNetworkLayout()) {
+    if (!activeFile) return;
+    try {
+      localStorage.setItem(networkLayoutStorageKey(activeFile), JSON.stringify(layout));
+    } catch {}
+  }
+
+  function schedulePersistNetworkLayout() {
+    const layout = snapshotNetworkLayout();
+    saveNetworkLayoutLocal(layout);
+    store.networkLayout = layout;
+    if (isLanPlayer()) return;
+    if (persistNetworkLayoutTimer) window.clearTimeout(persistNetworkLayoutTimer);
+    persistNetworkLayoutTimer = window.setTimeout(() => {
+      persistNetworkLayoutTimer = null;
+      persistStore('Saved network layout.');
+    }, 300);
   }
 
   function slugifySetName(name) {
@@ -427,26 +535,45 @@
   }
 
   async function refreshAvailableFiles() {
-    const found = new Set(loadLocalSetsList());
-    // Include legacy localStorage data if present and no set list has tracked it yet.
-    try {
-      if (localStorage.getItem(STORAGE_KEY)) found.add(DEFAULT_DATA_FILE);
-    } catch {}
     const data = parentGM()?.data;
+    let found = null;
     if (data?.getStatus?.().connected && typeof data.listFiles === 'function') {
       try {
         const files = await data.listFiles();
+        found = new Set();
         files.forEach((p) => {
           if (p === DEFAULT_DATA_FILE || /^clues\/.+\.json$/i.test(p)) found.add(p);
         });
-      } catch {}
+        // Prune stale localStorage entries for sets that were moved or deleted on disk.
+        const pruned = Array.from(found).sort((a, b) =>
+          displayNameForFile(a).localeCompare(displayNameForFile(b))
+        );
+        saveLocalSetsList(pruned);
+        try {
+          if (activeFile && !found.has(activeFile)) {
+            localStorage.removeItem(fileStorageKey(activeFile));
+          }
+        } catch {}
+      } catch {
+        found = null;
+      }
     }
-    if (activeFile && found.size === 0) found.add(activeFile);
+    if (!found) {
+      found = new Set(loadLocalSetsList());
+      try {
+        if (localStorage.getItem(STORAGE_KEY)) found.add(DEFAULT_DATA_FILE);
+      } catch {}
+      if (activeFile && found.size === 0) found.add(activeFile);
+    }
     availableFiles = Array.from(found).sort((a, b) =>
       displayNameForFile(a).localeCompare(displayNameForFile(b))
     );
     if (activeFile && !availableFiles.includes(activeFile)) {
       activeFile = availableFiles[0] || '';
+      try {
+        if (activeFile) localStorage.setItem(ACTIVE_FILE_KEY, activeFile);
+        else localStorage.removeItem(ACTIVE_FILE_KEY);
+      } catch {}
     }
     syncFileSelect();
   }
@@ -528,6 +655,9 @@
       store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
       setSaveBadge('saved', data?.getStatus?.().connected ? 'Ready' : 'Saved locally');
     }
+    const storeLayout = normalizeNetworkLayout(store.networkLayout);
+    const hasStoreLayout = Object.keys(storeLayout.positions).length > 0 || Boolean(storeLayout.viewBox);
+    hydrateNetworkLayout(hasStoreLayout ? storeLayout : loadNetworkLayoutLocal(activeFile));
     rememberLocalSet(activeFile);
     await refreshAvailableFiles();
     pushLanActiveCluesSet(activeFile);
@@ -578,6 +708,9 @@
     expandedEntryLinks.clear();
     expandedEntrySummaries.clear();
     expandedLinkSummaries.clear();
+    networkPositions.clear();
+    networkViewBox = null;
+    selectedNetworkItem = null;
     resetEntryForm();
     resetLinkForm();
     closeFileCreateRow();
@@ -604,7 +737,10 @@
       }
     }
 
-    try { localStorage.removeItem(fileStorageKey(doomed)); } catch {}
+    try {
+      localStorage.removeItem(fileStorageKey(doomed));
+      localStorage.removeItem(networkLayoutStorageKey(doomed));
+    } catch {}
     const remainingLocal = loadLocalSetsList().filter((p) => p !== doomed);
     saveLocalSetsList(remainingLocal);
 
@@ -614,6 +750,9 @@
     expandedEntryLinks.clear();
     expandedEntrySummaries.clear();
     expandedLinkSummaries.clear();
+    networkPositions.clear();
+    networkViewBox = null;
+    selectedNetworkItem = null;
     resetEntryForm();
     resetLinkForm();
 
@@ -709,6 +848,461 @@
       });
     }
     return lines.join('\n');
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const NET_WIDTH = 900;
+  const NET_HEIGHT = 500;
+  const NET_PAD_X = 78;
+  const NET_PAD_Y = 58;
+
+  function svgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+    });
+    return el;
+  }
+
+  function getNetworkViewBox() {
+    if (!networkViewBox) {
+      networkViewBox = { x: 0, y: 0, w: NET_WIDTH, h: NET_HEIGHT };
+    }
+    return networkViewBox;
+  }
+
+  function resetNetworkViewBox() {
+    networkViewBox = { x: 0, y: 0, w: NET_WIDTH, h: NET_HEIGHT };
+  }
+
+  function applyNetworkViewBox(svg) {
+    const vb = getNetworkViewBox();
+    svg.setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+  }
+
+  function clampNetworkPos(x, y) {
+    return {
+      x: Math.max(NET_PAD_X, Math.min(NET_WIDTH - NET_PAD_X, x)),
+      y: Math.max(NET_PAD_Y, Math.min(NET_HEIGHT - NET_PAD_Y, y)),
+    };
+  }
+
+  function ensureNetworkLayout(nodes, edges) {
+    const unplaced = nodes.filter((n) => !networkPositions.has(n.id));
+    if (!unplaced.length) return;
+    const cx = NET_WIDTH / 2;
+    const cy = NET_HEIGHT / 2;
+    const rx = Math.max(120, (NET_WIDTH - NET_PAD_X * 2) * 0.36);
+    const ry = Math.max(90, (NET_HEIGHT - NET_PAD_Y * 2) * 0.36);
+    const total = nodes.length || 1;
+    nodes.forEach((n, idx) => {
+      if (networkPositions.has(n.id)) return;
+      if (total === 1) {
+        networkPositions.set(n.id, { x: cx, y: cy });
+        return;
+      }
+      const angle = (idx / total) * Math.PI * 2 - Math.PI / 2;
+      networkPositions.set(n.id, clampNetworkPos(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry));
+    });
+    if (nodes.length < 2) return;
+    const disp = new Map();
+    const k = Math.sqrt((NET_WIDTH * NET_HEIGHT) / Math.max(nodes.length, 1)) * 0.42;
+    const iterations = 65;
+    const edgePairs = edges.filter((e) => e.fromId !== e.toId && networkPositions.has(e.fromId) && networkPositions.has(e.toId));
+    const fixedIds = new Set(nodes.filter((n) => !unplaced.includes(n)).map((n) => n.id));
+    for (let iter = 0; iter < iterations; iter++) {
+      const temp = Math.max(1.2, 22 * (1 - iter / iterations));
+      nodes.forEach((n) => disp.set(n.id, { x: 0, y: 0 }));
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        const pa = networkPositions.get(a.id);
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const pb = networkPositions.get(b.id);
+          let dx = pa.x - pb.x;
+          let dy = pa.y - pb.y;
+          const dist = Math.hypot(dx, dy) || 0.01;
+          const rep = (k * k) / dist;
+          dx = (dx / dist) * rep;
+          dy = (dy / dist) * rep;
+          disp.get(a.id).x += dx;
+          disp.get(a.id).y += dy;
+          disp.get(b.id).x -= dx;
+          disp.get(b.id).y -= dy;
+        }
+      }
+      edgePairs.forEach((e) => {
+        const pa = networkPositions.get(e.fromId);
+        const pb = networkPositions.get(e.toId);
+        let dx = pa.x - pb.x;
+        let dy = pa.y - pb.y;
+        const dist = Math.hypot(dx, dy) || 0.01;
+        const att = (dist * dist) / Math.max(k * 1.15, 1);
+        dx = (dx / dist) * att;
+        dy = (dy / dist) * att;
+        disp.get(e.fromId).x -= dx;
+        disp.get(e.fromId).y -= dy;
+        disp.get(e.toId).x += dx;
+        disp.get(e.toId).y += dy;
+      });
+      nodes.forEach((n) => {
+        if (fixedIds.has(n.id)) return;
+        const pPos = networkPositions.get(n.id);
+        const d = disp.get(n.id);
+        d.x += (cx - pPos.x) * 0.03;
+        d.y += (cy - pPos.y) * 0.03;
+        const mag = Math.hypot(d.x, d.y) || 1;
+        const step = Math.min(mag, temp);
+        networkPositions.set(n.id, clampNetworkPos(pPos.x + (d.x / mag) * step, pPos.y + (d.y / mag) * step));
+      });
+    }
+  }
+
+  function buildEdgeGeometry(link, posA, posB, curveOffset) {
+    const dx = posB.x - posA.x;
+    const dy = posB.y - posA.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dist;
+    const ny = dx / dist;
+    const mx = (posA.x + posB.x) / 2 + nx * curveOffset;
+    const my = (posA.y + posB.y) / 2 + ny * curveOffset;
+    const d = curveOffset === 0
+      ? `M ${posA.x.toFixed(1)} ${posA.y.toFixed(1)} L ${posB.x.toFixed(1)} ${posB.y.toFixed(1)}`
+      : `M ${posA.x.toFixed(1)} ${posA.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${posB.x.toFixed(1)} ${posB.y.toFixed(1)}`;
+    const lx = curveOffset === 0 ? (posA.x + posB.x) / 2 : 0.25 * posA.x + 0.5 * mx + 0.25 * posB.x;
+    const ly = curveOffset === 0 ? (posA.y + posB.y) / 2 : 0.25 * posA.y + 0.5 * my + 0.25 * posB.y;
+    return { d, lx, ly };
+  }
+
+  function createNodeShape(kind) {
+    if (kind === 'pc') return svgEl('circle', { r: 22, class: 'clues-net-node-shape' });
+    if (kind === 'npc') return svgEl('rect', { x: -28, y: -18, width: 56, height: 36, rx: 10, class: 'clues-net-node-shape' });
+    if (kind === 'clue') return svgEl('polygon', { points: '0,-24 27,0 0,24 -27,0', class: 'clues-net-node-shape' });
+    if (kind === 'faction') return svgEl('polygon', { points: '-14,-21 14,-21 27,0 14,21 -14,21 -27,0', class: 'clues-net-node-shape' });
+    if (kind === 'location') return svgEl('rect', { x: -22, y: -20, width: 44, height: 40, rx: 5, class: 'clues-net-node-shape' });
+    return svgEl('circle', { r: 24, class: 'clues-net-node-shape' });
+  }
+
+  function truncateSvgLabel(text, max = 22) {
+    const s = String(text || '');
+    return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+  }
+
+  function renderNetworkInspector(byId, player) {
+    const inspector = $('#cluesNetworkInspector');
+    if (!inspector) return;
+    if (!selectedNetworkItem) {
+      inspector.hidden = true;
+      inspector.replaceChildren();
+      return;
+    }
+    if (selectedNetworkItem.type === 'node') {
+      const entry = byId.get(selectedNetworkItem.id);
+      if (!entry) {
+        selectedNetworkItem = null;
+        inspector.hidden = true;
+        return;
+      }
+      const isParty = entry.id === THE_PARTY_ID;
+      inspector.hidden = false;
+      inspector.innerHTML = `
+        <div class="clues-network-inspector-head">
+          <div class="clues-network-inspector-title">
+            <span class="clue-kind-badge">${escapeHtml(entry.kind.toUpperCase())}</span>
+            <strong>${escapeHtml(entry.name)}</strong>
+            <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
+            ${player || isParty ? '' : `<span class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</span>`}
+          </div>
+          <div class="clues-network-inspector-actions">
+            ${entry.notePath ? `<button type="button" class="text-button" data-net-action="open-note">Open note ↗</button>` : ''}
+            ${!player && !isParty ? `<button type="button" class="text-button" data-net-action="edit-entry">Edit</button>` : ''}
+            <button type="button" class="text-button" data-net-action="close" aria-label="Close details">×</button>
+          </div>
+        </div>
+        ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
+      `;
+      inspector.querySelector('[data-net-action="open-note"]')?.addEventListener('click', () => openLinkedNote(entry.notePath));
+      inspector.querySelector('[data-net-action="edit-entry"]')?.addEventListener('click', () => {
+        activeView = 'list';
+        editingId = entry.id;
+        $('#clueEntryKind').value = entry.kind;
+        syncStatusDropdown($('#clueEntryKind'), $('#clueEntryStatus'), entry.status);
+        $('#clueEntryName').value = entry.name;
+        $('#clueEntrySummary').value = entry.summary;
+        $('#clueEntryNotePath').value = entry.notePath;
+        $('#clueEntryPlayerSafe').checked = entry.playerSafe;
+        $('#clueEntrySubmit').textContent = 'Update entry';
+        syncClearNoteButton();
+        setEntryFormOpen(true);
+        render();
+        $('#clueEntryName')?.focus();
+      });
+      inspector.querySelector('[data-net-action="close"]')?.addEventListener('click', () => {
+        selectedNetworkItem = null;
+        renderNetwork(lastFilteredEntries, lastFilteredLinks, byId, player);
+      });
+      return;
+    }
+    const link = store.links.find((l) => l.id === selectedNetworkItem.id);
+    if (!link) {
+      selectedNetworkItem = null;
+      inspector.hidden = true;
+      return;
+    }
+    const from = byId.get(link.fromId);
+    const to = byId.get(link.toId);
+    inspector.hidden = false;
+    inspector.innerHTML = `
+      <div class="clues-network-inspector-head">
+        <div class="clues-network-inspector-title">
+          <strong>${escapeHtml(from?.name || 'Unknown')}</strong>
+          <span class="clue-link-rel">${escapeHtml(link.label)}</span>
+          <strong>${escapeHtml(to?.name || 'Unknown')}</strong>
+          ${player ? '' : `<span class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}">${link.playerSafe ? 'Player-safe' : 'GM secret'}</span>`}
+        </div>
+        <div class="clues-network-inspector-actions">
+          ${player ? '' : `<button type="button" class="text-button" data-net-action="edit-link">Edit</button>`}
+          <button type="button" class="text-button" data-net-action="close" aria-label="Close details">×</button>
+        </div>
+      </div>
+      ${link.summary ? `<p class="clue-card-summary">${renderSummaryHtml(link.summary)}</p>` : ''}
+    `;
+    inspector.querySelector('[data-net-action="edit-link"]')?.addEventListener('click', () => {
+      activeView = 'list';
+      render();
+      openLinkEditor(link);
+    });
+    inspector.querySelector('[data-net-action="close"]')?.addEventListener('click', () => {
+      selectedNetworkItem = null;
+      renderNetwork(lastFilteredEntries, lastFilteredLinks, byId, player);
+    });
+  }
+
+  let lastFilteredEntries = [];
+  let lastFilteredLinks = [];
+
+  function renderNetwork(filteredEntries, filteredLinks, byId, player) {
+    lastFilteredEntries = filteredEntries;
+    lastFilteredLinks = filteredLinks;
+    const svg = $('#cluesNetworkSvg');
+    const emptyEl = $('#cluesNetworkEmpty');
+    if (!svg) return;
+    applyNetworkViewBox(svg);
+    svg.replaceChildren();
+
+    const nodeMap = new Map();
+    filteredEntries.forEach((e) => nodeMap.set(e.id, e));
+    filteredLinks.forEach((l) => {
+      if (!nodeMap.has(l.fromId) && byId.has(l.fromId)) nodeMap.set(l.fromId, byId.get(l.fromId));
+      if (!nodeMap.has(l.toId) && byId.has(l.toId)) nodeMap.set(l.toId, byId.get(l.toId));
+    });
+    const nodes = Array.from(nodeMap.values());
+
+    if (!nodes.length) {
+      if (emptyEl) {
+        emptyEl.hidden = false;
+        emptyEl.textContent = store.entries.length
+          ? 'No entries match your current filter.'
+          : (player ? 'No player-safe clues or contacts have been shared yet.' : 'Add entries and connections to see the network.');
+      }
+      renderNetworkInspector(byId, player);
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+
+    ensureNetworkLayout(nodes, filteredLinks);
+
+    const pairCounts = new Map();
+    const edgeOffsets = new Map();
+    filteredLinks.forEach((l) => {
+      const key = [l.fromId, l.toId].sort().join('|');
+      pairCounts.set(key, (pairCounts.get(key) || 0) + 1);
+    });
+    const pairSeen = new Map();
+    filteredLinks.forEach((l) => {
+      const key = [l.fromId, l.toId].sort().join('|');
+      const count = pairCounts.get(key) || 1;
+      const idx = pairSeen.get(key) || 0;
+      pairSeen.set(key, idx + 1);
+      const offset = count === 1 ? 0 : (idx - (count - 1) / 2) * 34;
+      edgeOffsets.set(l.id, offset);
+    });
+
+    const defs = svgEl('defs');
+    const marker = svgEl('marker', {
+      id: 'clues-net-arrow',
+      viewBox: '0 0 10 10',
+      refX: 28,
+      refY: 5,
+      markerWidth: 6,
+      markerHeight: 6,
+      orient: 'auto-start-reverse',
+    });
+    marker.appendChild(svgEl('path', { d: 'M 0 1.5 L 10 5 L 0 8.5 z', fill: 'rgba(148, 163, 184, 0.8)' }));
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+
+    const edgesLayer = svgEl('g', { class: 'clues-net-edges' });
+    const nodesLayer = svgEl('g', { class: 'clues-net-nodes' });
+    svg.append(edgesLayer, nodesLayer);
+
+    const edgeRefs = [];
+    filteredLinks.forEach((link) => {
+      const posA = networkPositions.get(link.fromId);
+      const posB = networkPositions.get(link.toId);
+      if (!posA || !posB) return;
+      const offset = edgeOffsets.get(link.id) || 0;
+      const isSelected = selectedNetworkItem?.type === 'edge' && selectedNetworkItem.id === link.id;
+      const g = svgEl('g', {
+        class: `clues-net-edge${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}`,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${byId.get(link.fromId)?.name || ''} ${link.label} ${byId.get(link.toId)?.name || ''}`,
+      });
+      const geom = buildEdgeGeometry(link, posA, posB, offset);
+      const hit = svgEl('path', { d: geom.d, class: 'clues-net-edge-hit' });
+      const path = svgEl('path', { d: geom.d, class: 'clues-net-edge-path', 'marker-end': 'url(#clues-net-arrow)' });
+      const labelText = truncateSvgLabel(link.label, 20);
+      const labelW = Math.max(38, labelText.length * 6.4 + 12);
+      const bg = svgEl('rect', {
+        x: geom.lx - labelW / 2,
+        y: geom.ly - 9,
+        width: labelW,
+        height: 18,
+        rx: 9,
+        class: 'clues-net-edge-label-bg',
+      });
+      const txt = svgEl('text', { x: geom.lx, y: geom.ly, class: 'clues-net-edge-label' });
+      txt.textContent = labelText;
+      g.append(hit, path, bg, txt);
+      const selectEdge = (e) => {
+        e.stopPropagation();
+        selectedNetworkItem = { type: 'edge', id: link.id };
+        renderNetwork(filteredEntries, filteredLinks, byId, player);
+      };
+      g.addEventListener('pointerdown', (e) => e.stopPropagation());
+      g.addEventListener('click', selectEdge);
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectEdge(e); }
+      });
+      edgesLayer.appendChild(g);
+      edgeRefs.push({ link, offset, hit, path, bg, txt, labelW });
+    });
+
+    const updateEdgesForNode = (nodeId) => {
+      edgeRefs.forEach((ref) => {
+        if (ref.link.fromId !== nodeId && ref.link.toId !== nodeId) return;
+        const posA = networkPositions.get(ref.link.fromId);
+        const posB = networkPositions.get(ref.link.toId);
+        if (!posA || !posB) return;
+        const geom = buildEdgeGeometry(ref.link, posA, posB, ref.offset);
+        ref.hit.setAttribute('d', geom.d);
+        ref.path.setAttribute('d', geom.d);
+        ref.bg.setAttribute('x', (geom.lx - ref.labelW / 2).toFixed(1));
+        ref.bg.setAttribute('y', (geom.ly - 9).toFixed(1));
+        ref.txt.setAttribute('x', geom.lx.toFixed(1));
+        ref.txt.setAttribute('y', geom.ly.toFixed(1));
+      });
+    };
+
+    const clientToSvg = (clientX, clientY) => {
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return { x: NET_WIDTH / 2, y: NET_HEIGHT / 2 };
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const transformed = pt.matrixTransform(ctm.inverse());
+      return { x: transformed.x, y: transformed.y };
+    };
+
+    nodes.forEach((node) => {
+      const pos = networkPositions.get(node.id) || { x: NET_WIDTH / 2, y: NET_HEIGHT / 2 };
+      const isSelected = selectedNetworkItem?.type === 'node' && selectedNetworkItem.id === node.id;
+      const g = svgEl('g', {
+        class: `clues-net-node is-${node.kind}${node.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}`,
+        transform: `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${node.kind}: ${node.name}`,
+      });
+      const shape = createNodeShape(node.kind);
+      const kindTxt = svgEl('text', { y: 0, class: 'clues-net-node-kind' });
+      kindTxt.textContent = node.kind === 'party' ? 'PARTY' : node.kind.toUpperCase();
+      const nameTxt = svgEl('text', { y: 29, class: 'clues-net-node-label' });
+      nameTxt.textContent = truncateSvgLabel(node.name, 20);
+      g.append(shape, kindTxt, nameTxt);
+      if (node.kind === 'party') {
+        g.insertBefore(svgEl('circle', { r: 28, fill: 'none', stroke: 'rgba(124, 196, 255, 0.35)', 'stroke-width': 1.5 }), shape);
+      }
+
+      let dragState = null;
+      const onDragMove = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const vb = getNetworkViewBox();
+        const rawDx = e.clientX - dragState.startClientX;
+        const rawDy = e.clientY - dragState.startClientY;
+        if (Math.hypot(rawDx, rawDy) > 4) dragState.moved = true;
+        const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
+        const next = {
+          x: dragState.startNodeX + rawDx * scale,
+          y: dragState.startNodeY + rawDy * scale,
+        };
+        networkPositions.set(node.id, next);
+        g.setAttribute('transform', `translate(${next.x.toFixed(1)}, ${next.y.toFixed(1)})`);
+        updateEdgesForNode(node.id);
+      };
+      const finishDrag = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const wasClick = !dragState.moved;
+        dragState = null;
+        g.classList.remove('is-dragging');
+        window.removeEventListener('pointermove', onDragMove);
+        window.removeEventListener('pointerup', finishDrag);
+        window.removeEventListener('pointercancel', finishDrag);
+        if (wasClick) {
+          selectedNetworkItem = { type: 'node', id: node.id };
+          svg.querySelectorAll('.clues-net-node.is-selected, .clues-net-edge.is-selected').forEach((el) => {
+            el.classList.remove('is-selected');
+          });
+          g.classList.add('is-selected');
+          renderNetworkInspector(byId, player);
+        } else {
+          schedulePersistNetworkLayout();
+        }
+      };
+      g.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startPos = networkPositions.get(node.id) || pos;
+        dragState = {
+          pointerId: e.pointerId,
+          startNodeX: startPos.x,
+          startNodeY: startPos.y,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          moved: false,
+        };
+        g.classList.add('is-dragging');
+        window.addEventListener('pointermove', onDragMove);
+        window.addEventListener('pointerup', finishDrag);
+        window.addEventListener('pointercancel', finishDrag);
+      });
+      g.addEventListener('click', (e) => e.stopPropagation());
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectedNetworkItem = { type: 'node', id: node.id };
+          renderNetwork(filteredEntries, filteredLinks, byId, player);
+        }
+      });
+
+      nodesLayer.appendChild(g);
+    });
+
+    renderNetworkInspector(byId, player);
   }
 
   function render() {
@@ -908,6 +1502,8 @@
           store.links = store.links.filter((l) => l.fromId !== entry.id && l.toId !== entry.id);
           expandedEntryLinks.delete(entry.id);
           expandedEntrySummaries.delete(entry.id);
+          networkPositions.delete(entry.id);
+          if (selectedNetworkItem?.type === 'node' && selectedNetworkItem.id === entry.id) selectedNetworkItem = null;
           if (editingId === entry.id) resetEntryForm();
           persistStore(`Deleted "${entry.name}".`);
           render();
@@ -979,6 +1575,18 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    document.querySelectorAll('[data-clue-view]').forEach((btn) => {
+      const active = btn.dataset.clueView === activeView;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const gridEl = $('.clues-grid');
+    const netEl = $('#cluesNetworkView');
+    if (gridEl) gridEl.hidden = activeView === 'network';
+    if (netEl) netEl.hidden = activeView !== 'network';
+    if (activeView === 'network') {
+      renderNetwork(filteredEntries, filteredLinks, byId, player);
+    }
   }
 
   function resetLinkForm() {
@@ -1240,6 +1848,97 @@ ${summary}` : `# ${noteName}`;
     };
     $('#cluesEntryList')?.addEventListener('click', handleSummaryLinkClick);
     $('#cluesLinkList')?.addEventListener('click', handleSummaryLinkClick);
+    $('#cluesNetworkInspector')?.addEventListener('click', handleSummaryLinkClick);
+
+    document.querySelectorAll('[data-clue-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextView = btn.dataset.clueView === 'network' ? 'network' : 'list';
+        if (nextView === activeView) return;
+        activeView = nextView;
+        render();
+      });
+    });
+
+    $('#cluesNetworkResetBtn')?.addEventListener('click', () => {
+      networkPositions.clear();
+      resetNetworkViewBox();
+      if (persistNetworkLayoutTimer) {
+        window.clearTimeout(persistNetworkLayoutTimer);
+        persistNetworkLayoutTimer = null;
+      }
+      try { localStorage.removeItem(networkLayoutStorageKey(activeFile)); } catch {}
+      store.networkLayout = { positions: {}, viewBox: null };
+      if (!isLanPlayer()) persistStore('Reset network layout.');
+      render();
+    });
+
+    const netSvg = $('#cluesNetworkSvg');
+    if (netSvg) {
+      let panState = null;
+      const onPanMove = (e) => {
+        if (!panState || e.pointerId !== panState.pointerId) return;
+        const rect = netSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const vb = getNetworkViewBox();
+        const rawDx = e.clientX - panState.startX;
+        const rawDy = e.clientY - panState.startY;
+        if (Math.hypot(rawDx, rawDy) > 4) panState.moved = true;
+        const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
+        vb.x = panState.origX - rawDx * scale;
+        vb.y = panState.origY - rawDy * scale;
+        applyNetworkViewBox(netSvg);
+      };
+      const finishPan = (e) => {
+        if (!panState || e.pointerId !== panState.pointerId) return;
+        const wasClick = !panState.moved;
+        panState = null;
+        netSvg.classList.remove('is-panning');
+        window.removeEventListener('pointermove', onPanMove);
+        window.removeEventListener('pointerup', finishPan);
+        window.removeEventListener('pointercancel', finishPan);
+        if (wasClick && selectedNetworkItem) {
+          selectedNetworkItem = null;
+          render();
+        } else if (!wasClick) {
+          schedulePersistNetworkLayout();
+        }
+      };
+      netSvg.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.target.closest?.('.clues-net-node, .clues-net-edge')) return;
+        e.preventDefault();
+        const vb = getNetworkViewBox();
+        panState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          origX: vb.x,
+          origY: vb.y,
+          moved: false,
+        };
+        netSvg.classList.add('is-panning');
+        window.addEventListener('pointermove', onPanMove);
+        window.addEventListener('pointerup', finishPan);
+        window.addEventListener('pointercancel', finishPan);
+      });
+      netSvg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = netSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const vb = getNetworkViewBox();
+        const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+        const nextW = Math.max(360, Math.min(2400, vb.w * factor));
+        const nextH = nextW * (NET_HEIGHT / NET_WIDTH);
+        const relX = (e.clientX - rect.left) / rect.width;
+        const relY = (e.clientY - rect.top) / rect.height;
+        vb.x += (vb.w - nextW) * relX;
+        vb.y += (vb.h - nextH) * relY;
+        vb.w = nextW;
+        vb.h = nextH;
+        applyNetworkViewBox(netSvg);
+        schedulePersistNetworkLayout();
+      }, { passive: false });
+    }
 
     $('#cluesFileSelect')?.addEventListener('change', async (e) => {
       if (isLanPlayer()) return;
@@ -1247,7 +1946,10 @@ ${summary}` : `# ${noteName}`;
       if (!nextFile || nextFile === activeFile) return;
       expandedEntryLinks.clear();
       expandedEntrySummaries.clear();
-    expandedLinkSummaries.clear();
+      expandedLinkSummaries.clear();
+      networkPositions.clear();
+      networkViewBox = null;
+      selectedNetworkItem = null;
       resetEntryForm();
       resetLinkForm();
       await loadStore(nextFile);

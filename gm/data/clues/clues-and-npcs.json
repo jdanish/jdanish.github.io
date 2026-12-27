@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "",
-  "updatedAt": 1798387448757,
+  "updatedAt": 1798388959868,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -10,7 +10,7 @@
       "status": "Unknown",
       "summary": "",
       "notePath": "",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my5auxb6_rho86",
@@ -38,6 +38,15 @@
       "summary": "",
       "notePath": "characters/darq-night.md",
       "playerSafe": true
+    },
+    {
+      "id": "e_my61qwbf_13nk6",
+      "kind": "location",
+      "name": "Some place",
+      "status": "Discovered",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": true
     }
   ],
   "links": [
@@ -47,6 +56,14 @@
       "toId": "e_my5auxb6_rho86",
       "label": "Knows",
       "summary": "Summary\nSummary\nSummary\nSummary",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my61mj5t_5mly7",
+      "fromId": "e_my5bkz6o_w0jtd",
+      "toId": "e_my5aqc64_ddeuj",
+      "label": "Something",
+      "summary": "",
       "playerSafe": true
     }
   ]
