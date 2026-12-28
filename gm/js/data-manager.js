@@ -277,10 +277,27 @@
 
   async function importImageFile(file) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
-    if (!state.directoryHandle) throw new Error('Connect a writable data folder before importing images.');
     if (!file || !String(file.type || '').toLowerCase().startsWith('image/')) {
       throw new Error('Choose an image file to import.');
     }
+    if (state.lanMode) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const chunks = [];
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 0x8000)));
+      }
+      const data = btoa(chunks.join(''));
+      const result = await window.GM.lan.api('/api/asset', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: file.name || 'image',
+          contentType: file.type || 'image/png',
+          data,
+        }),
+      });
+      return result.path;
+    }
+    if (!state.directoryHandle) throw new Error('Connect a writable data folder before importing images.');
     await verifyPermission(state.directoryHandle, true);
     const imagesDir = await getDirectoryHandle('images', { create: true });
     const originalName = String(file.name || 'image').split(/[\\/]/).pop();

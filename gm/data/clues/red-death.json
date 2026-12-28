@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798478984748,
+  "updatedAt": 1798479255559,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -18,7 +18,7 @@
       "name": "Spatula",
       "status": "Active",
       "summary": "",
-      "notePath": "",
+      "notePath": "notes/red-death.md#Spatula",
       "playerSafe": true
     },
     {
@@ -127,10 +127,10 @@
       }
     },
     "viewBox": {
-      "x": -57.1,
-      "y": -28.6,
-      "w": 616,
-      "h": 342.2
+      "x": -37.1,
+      "y": -0.6,
+      "w": 566.5,
+      "h": 314.7
     }
   }
 }

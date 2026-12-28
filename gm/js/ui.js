@@ -4385,7 +4385,7 @@
       if (existing) existing.remove();
 
       const dataStatus = window.GM.data?.getStatus?.() || {};
-      const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && dataStatus.mode !== 'lan' && typeof window.GM.data?.importImageFile === 'function';
+      const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && typeof window.GM.data?.importImageFile === 'function';
 
       const dialog = document.createElement('dialog');
       dialog.id = 'portraitPickerDialog';
@@ -5007,7 +5007,7 @@
       importImageBtn.disabled = !status.connected;
       importImageBtn.title = !status.connected
         ? 'Connect a data folder before choosing or importing images'
-        : (status.readOnly || status.mode === 'lan'
+        : (status.readOnly
           ? 'Reuse an existing image from the gallery (new uploads require a writable local data folder)'
           : 'Reuse an existing image or import new art into the data folder');
       saveBtn.title = !status.connected

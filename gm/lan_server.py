@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.parse
 import webbrowser
 from typing import List, Optional
@@ -36,6 +37,8 @@ CONFIG_FILE = HOME_STATE / "session.json"
 CHAT_HISTORY_FILE = HOME_STATE / "chat-history.json"
 PBKDF_ROUNDS = 310_000
 MAX_BODY = 32 * 1024 * 1024
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
+ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"}
 SESSION_TTL = 12 * 60 * 60
 LOCK_TTL = 90
 PRESENCE_TTL = 20
@@ -59,6 +62,22 @@ def atomic_write_text(target: Path, text: str, mode: Optional[int] = None) -> No
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
+        if mode is not None:
+            os.chmod(temp_path, mode)
+        temp_path.replace(target)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+def atomic_write_bytes(target: Path, data: bytes, mode: Optional[int] = None) -> None:
+    """Write raw bytes atomically using a unique temp file in the target folder."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
         if mode is not None:
             os.chmod(temp_path, mode)
         temp_path.replace(target)
@@ -807,6 +826,63 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as error:
                 self.send_json(500, {"error": f"Could not save chat message: {error}"}); return
             self.send_json(200, {"message": message}); return
+        if path == "/api/asset":
+            content_type = str(body.get("contentType", "")).strip().lower()
+            raw_name = str(body.get("name", "image")).replace("\\", "/").split("/")[-1]
+            normalized_name = unicodedata.normalize("NFKD", raw_name).encode("ascii", "ignore").decode("ascii")
+            safe_name = re.sub(r"[^a-zA-Z0-9._-]+", "-", normalized_name).strip("-") or "image"
+            dot = safe_name.rfind(".")
+            base = safe_name[:dot] if dot > 0 else safe_name
+            ext = safe_name[dot:].lower() if dot > 0 else ""
+            if not ext and content_type.startswith("image/"):
+                guessed = mimetypes.guess_extension(content_type.split(";", 1)[0].strip()) or ""
+                if guessed == ".jpe":
+                    guessed = ".jpg"
+                if guessed in ALLOWED_IMAGE_EXTS:
+                    ext = guessed
+            if not (content_type.startswith("image/") or ext in ALLOWED_IMAGE_EXTS):
+                self.send_json(400, {"error": "Choose an image file to import."}); return
+            if ext and ext not in ALLOWED_IMAGE_EXTS:
+                self.send_json(400, {"error": "Unsupported image file type."}); return
+            raw_data = body.get("data")
+            if not isinstance(raw_data, str) or not raw_data:
+                self.send_json(400, {"error": "Image data is missing."}); return
+            try:
+                payload = base64.b64decode(raw_data, validate=True)
+            except (ValueError, TypeError):
+                self.send_json(400, {"error": "Invalid image data encoding."}); return
+            if not payload:
+                self.send_json(400, {"error": "Image file is empty."}); return
+            if len(payload) > MAX_IMAGE_BYTES:
+                self.send_json(413, {"error": "Image is too large (max 20 MB)."} ); return
+            try:
+                images_dir = data_path("images")
+                with STATE_LOCK:
+                    images_dir.mkdir(parents=True, exist_ok=True)
+                    for existing in sorted(images_dir.iterdir()):
+                        if not existing.is_file():
+                            continue
+                        try:
+                            if existing.stat().st_size == len(payload) and existing.read_bytes() == payload:
+                                self.send_json(200, {"path": f"images/{existing.name}", "revision": REVISION}); return
+                        except OSError:
+                            continue
+                    chosen = ""
+                    for index in range(1, 1000):
+                        candidate_name = f"{base}{ext}" if index == 1 else f"{base}-{index}{ext}"
+                        candidate_path = data_path(f"images/{candidate_name}")
+                        if not candidate_path.exists():
+                            atomic_write_bytes(candidate_path, payload)
+                            chosen = candidate_name
+                            break
+                    if not chosen:
+                        self.send_json(409, {"error": "Could not find an available image filename."}); return
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except (OSError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not save image: {error}"}); return
+            self.send_json(200, {"path": f"images/{chosen}", "revision": rev}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
         if path == "/api/directory":
             try: name = clean_path(body.get("path", "")); target = data_path(name)

@@ -7,13 +7,21 @@ name: Red Death
 
 My character: [[note:characters/darq-night.md|Darq Night]]
 
+## PCs
+
+### Spatula
+
+![spatula](images/spatula.png){width=240}
+
+Chef killer with the knives, grifter so be careful ;)
+
 ## Fake Ids
 
 ### Summary
 
 "One thing I would like for you to do, is give me three names and a one line description/background for each name. These will be your default fake IDs that have already been established by Krix. Other aliases can be created later, but the more time Krix has to build them up, the more scrutiny they'll be likely to stand up to. If you're using a believable alias and become wanted, the wanted status will (normally) be attached to the alias and not the PC. You should put some thought into the alias backgrounds so they'll be useful to help your PC get into a variety of places (Alliance, other government, military/mercenary, scientific, corporate, pirate or syndicate, etc) without drawing attention."
 
-### Mine
+### My Aliases
 
 Marshall D'alias - well-regarded tech from the equivalent of corporate "geek squad" known to do good work when you have tech that just isn't working, one of many contractors to regualrly be called in for security patches and the like.
 
@@ -21,7 +29,7 @@ Joe Maintenance - generic custodial staff working in government / fleet operatio
 
 Renfield Igor - well known assistant to the famous scientist Lord Darqula. He is often on sabbatical sharing / learning new lab teqhniques in engineering / scientific enterprises.
 
-### Spatula
+### Spatula's Aliases
 
 Hans Cook’thulu- An in demand baker in the corporate sector, his seafood pies are legendary 
 
