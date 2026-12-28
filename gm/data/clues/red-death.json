@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798478396836,
+  "updatedAt": 1798478958002,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -10,7 +10,7 @@
       "status": "Active",
       "summary": "",
       "notePath": "characters/darq-night.md",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my7i4diq_li03x",
@@ -19,7 +19,7 @@
       "status": "Active",
       "summary": "",
       "notePath": "",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my7i4wwn_xmtld",
@@ -28,7 +28,7 @@
       "status": "Ally",
       "summary": "Our boss!",
       "notePath": "notes/red-death.md#Red Death",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my7i5927_mjvzt",
@@ -37,7 +37,7 @@
       "status": "Ally",
       "summary": "",
       "notePath": "notes/red-death.md#Krix Venom",
-      "playerSafe": false
+      "playerSafe": true
     },
     {
       "id": "e_my7iixmp_2i48l",
@@ -46,7 +46,7 @@
       "status": "Neutral",
       "summary": "See more at [[starbreaker_core/153?highlight=VOID|VOID]]",
       "notePath": "",
-      "playerSafe": false
+      "playerSafe": true
     }
   ],
   "links": [
@@ -56,37 +56,81 @@
       "toId": "e_my7i4wwn_xmtld",
       "label": "Works for",
       "summary": "",
-      "playerSafe": false
+      "playerSafe": true
+    },
+    {
+      "id": "l_my7jp03s_8jdok",
+      "fromId": "e_my7i5927_mjvzt",
+      "toId": "e_my7iixmp_2i48l",
+      "label": "Works for",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my7jp9em_xcy3y",
+      "fromId": "__the_party__",
+      "toId": "e_my7i5927_mjvzt",
+      "label": "shares ship",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my7jrpxg_kexcv",
+      "fromId": "e_my7i43k1_7kl4y",
+      "toId": "__the_party__",
+      "label": "Part of",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my7jrxz5_0a2e1",
+      "fromId": "e_my7i4diq_li03x",
+      "toId": "__the_party__",
+      "label": "Part of",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my7jt655_fyzkg",
+      "fromId": "e_my7i4wwn_xmtld",
+      "toId": "e_my7i5927_mjvzt",
+      "label": "shares ship",
+      "summary": "",
+      "playerSafe": true
     }
   ],
   "networkLayout": {
     "positions": {
       "e_my7i5927_mjvzt": {
-        "x": 450,
-        "y": 58
+        "x": 247.1,
+        "y": 178.1
       },
       "e_my7i4wwn_xmtld": {
         "x": 239.7,
         "y": 50.4
       },
       "e_my7i43k1_7kl4y": {
-        "x": 822,
-        "y": 442
+        "x": 88.3,
+        "y": 236.2
       },
       "e_my7i4diq_li03x": {
-        "x": 78,
-        "y": 442
+        "x": 0.6,
+        "y": 230.9
       },
       "__the_party__": {
         "x": 34.8,
         "y": 50.3
+      },
+      "e_my7iixmp_2i48l": {
+        "x": 506.8,
+        "y": 178.4
       }
     },
     "viewBox": {
-      "x": 0,
-      "y": 0,
-      "w": 900,
-      "h": 500
+      "x": -57.1,
+      "y": -28.6,
+      "w": 616,
+      "h": 342.2
     }
   }
 }

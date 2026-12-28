@@ -341,9 +341,13 @@
     $('#clueLinkLabel')?.focus();
   }
 
-  function toggleLinkVisibility(link) {
-    link.playerSafe = !link.playerSafe;
-    persistStore('Updated connection visibility.');
+  function toggleLinkVisibility(linkOrId) {
+    const id = typeof linkOrId === 'string' ? linkOrId : linkOrId?.id;
+    if (!id) return;
+    const live = store.links.find((item) => item.id === id);
+    if (!live) return;
+    live.playerSafe = !live.playerSafe;
+    persistStore(`Marked connection as ${live.playerSafe ? 'player-safe' : 'GM secret'}.`);
     render();
   }
 
@@ -1585,7 +1589,11 @@
                 vis.type = 'button';
                 vis.className = `clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}`;
                 vis.textContent = link.playerSafe ? 'Player-safe' : 'GM secret';
-                vis.addEventListener('click', () => toggleLinkVisibility(link));
+                vis.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  if (isLanPlayer()) return;
+                  toggleLinkVisibility(link.id);
+                });
                 const editBtn = document.createElement('button');
                 editBtn.type = 'button';
                 editBtn.className = 'text-button clue-icon-btn';
@@ -1707,9 +1715,10 @@
           else expandedLinkSummaries.add(link.id);
           render();
         });
-        row.querySelector('[data-action="toggle-link-vis"]')?.addEventListener('click', () => {
+        row.querySelector('[data-action="toggle-link-vis"]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
           if (isLanPlayer()) return;
-          toggleLinkVisibility(link);
+          toggleLinkVisibility(link.id);
         });
         row.querySelector('[data-action="edit-link"]')?.addEventListener('click', () => {
           if (isLanPlayer()) return;
