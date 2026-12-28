@@ -250,7 +250,7 @@
     }
     if (currentMe.role === 'gm') {
       if (entry.state === 'hidden') {
-        return { state: 'hidden', icon: '🚫', label: 'GM only', title: 'Hidden from all players' };
+        return { state: 'hidden', icon: '🔒', label: 'GM only', title: 'Hidden from all players' };
       }
       if (entry.state === 'partial') {
         const count = Number(entry.sharedCount) || 0;

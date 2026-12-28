@@ -625,6 +625,7 @@
   }
 
   async function loadStore(targetFile = '') {
+    const prevActiveFile = activeFile;
     if (targetFile) {
       activeFile = targetFile;
     } else {
@@ -655,7 +656,7 @@
       } catch {}
     }
 
-    const switchingFile = Boolean(targetFile && targetFile !== activeFile);
+    const switchingFile = Boolean(targetFile && targetFile !== prevActiveFile);
     const prevUpdatedAt = Number(store?.updatedAt) || 0;
     const keepInMemory = !switchingFile && (activeNetworkDrag || isSavingStore || Boolean(persistNetworkLayoutTimer));
     if (!keepInMemory) {
@@ -1006,6 +1007,12 @@
     return s.length > max ? `${s.slice(0, max - 1)}…` : s;
   }
 
+  function getCurrentById() {
+    const map = new Map(store.entries.map((e) => [e.id, e]));
+    map.set(THE_PARTY_ID, THE_PARTY_ENTITY);
+    return map;
+  }
+
   function renderNetworkInspector(byId, player) {
     const inspector = $('#cluesNetworkInspector');
     if (!inspector) return;
@@ -1014,8 +1021,9 @@
       inspector.replaceChildren();
       return;
     }
+    const liveById = getCurrentById();
     if (selectedNetworkItem.type === 'node') {
-      const entry = byId.get(selectedNetworkItem.id);
+      const entry = liveById.get(selectedNetworkItem.id);
       if (!entry) {
         selectedNetworkItem = null;
         inspector.hidden = true;
@@ -1029,7 +1037,7 @@
             <span class="clue-kind-badge">${escapeHtml(entry.kind.toUpperCase())}</span>
             <strong>${escapeHtml(entry.name)}</strong>
             <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
-            ${player || isParty ? '' : `<span class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</span>`}
+            ${player || isParty ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-entry-vis" title="Toggle player visibility">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
           </div>
           <div class="clues-network-inspector-actions">
             ${entry.notePath ? `<button type="button" class="text-button" data-net-action="open-note">Open note ↗</button>` : ''}
@@ -1039,6 +1047,15 @@
         </div>
         ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
       `;
+      inspector.querySelector('[data-net-action="toggle-entry-vis"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isLanPlayer()) return;
+        const current = store.entries.find((item) => item.id === entry.id);
+        if (!current) return;
+        current.playerSafe = !current.playerSafe;
+        persistStore(`Marked "${current.name}" as ${current.playerSafe ? 'player-safe' : 'GM secret'}.`);
+        render();
+      });
       inspector.querySelector('[data-net-action="open-note"]')?.addEventListener('click', () => openLinkedNote(entry.notePath));
       inspector.querySelector('[data-net-action="edit-entry"]')?.addEventListener('click', () => {
         activeView = 'list';
@@ -1067,8 +1084,8 @@
       inspector.hidden = true;
       return;
     }
-    const from = byId.get(link.fromId);
-    const to = byId.get(link.toId);
+    const from = liveById.get(link.fromId);
+    const to = liveById.get(link.toId);
     inspector.hidden = false;
     inspector.innerHTML = `
       <div class="clues-network-inspector-head">
@@ -1076,7 +1093,7 @@
           <strong>${escapeHtml(from?.name || 'Unknown')}</strong>
           <span class="clue-link-rel">${escapeHtml(link.label)}</span>
           <strong>${escapeHtml(to?.name || 'Unknown')}</strong>
-          ${player ? '' : `<span class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}">${link.playerSafe ? 'Player-safe' : 'GM secret'}</span>`}
+          ${player ? '' : `<button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-link-vis" title="Toggle player visibility">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
         </div>
         <div class="clues-network-inspector-actions">
           ${player ? '' : `<button type="button" class="text-button" data-net-action="edit-link">Edit</button>`}
@@ -1085,6 +1102,13 @@
       </div>
       ${link.summary ? `<p class="clue-card-summary">${renderSummaryHtml(link.summary)}</p>` : ''}
     `;
+    inspector.querySelector('[data-net-action="toggle-link-vis"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isLanPlayer()) return;
+      const current = store.links.find((item) => item.id === link.id);
+      if (!current) return;
+      toggleLinkVisibility(current);
+    });
     inspector.querySelector('[data-net-action="edit-link"]')?.addEventListener('click', () => {
       activeView = 'list';
       render();
@@ -1504,10 +1528,13 @@
             panel.appendChild(addBtn);
           }
         }
-        card.querySelector('[data-action="toggle-vis"]')?.addEventListener('click', () => {
+        card.querySelector('[data-action="toggle-vis"]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
           if (isLanPlayer()) return;
-          entry.playerSafe = !entry.playerSafe;
-          persistStore(`Marked "${entry.name}" as ${entry.playerSafe ? 'player-safe' : 'GM secret'}.`);
+          const current = store.entries.find((item) => item.id === entry.id);
+          if (!current) return;
+          current.playerSafe = !current.playerSafe;
+          persistStore(`Marked "${current.name}" as ${current.playerSafe ? 'player-safe' : 'GM secret'}.`);
           render();
         });
         card.querySelectorAll('[data-action="toggle-summary"]').forEach((el) => {

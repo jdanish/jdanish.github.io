@@ -3187,7 +3187,7 @@
       if (entry.isPrivate) {
         const badge = document.createElement('span');
         badge.className = 'dice-private-badge';
-        badge.textContent = 'PRIVATE';
+        badge.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>PRIVATE</span>';
         meta.appendChild(badge);
       }
       const date = new Date(Number(entry.timestamp));

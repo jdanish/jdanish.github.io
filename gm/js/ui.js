@@ -1009,6 +1009,14 @@
     update();
   }
 
+  const VISIBILITY_ICON_SVGS = {
+    shared: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    private: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    hidden: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    partial: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 13c0-2.1 1.8-3.6 4-3.6s4 1.5 4 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11 4.2a2 2 0 0 1 0 3.6M13.5 13c0-1.5-1-2.8-2.4-3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    'gm-only': '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 13c0-2.1 1.8-3.6 4-3.6s4 1.5 4 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11 4.2a2 2 0 0 1 0 3.6M13.5 13c0-1.5-1-2.8-2.4-3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  };
+
   function applyDocumentVisibilityBadge(el, path) {
     if (!el) return;
     const isDot = el.dataset.visibilityCompact === 'dot';
@@ -1024,7 +1032,15 @@
       return;
     }
     el.hidden = false;
-    el.textContent = isDot ? '' : `${info.icon} ${info.label}`;
+    const iconSvg = VISIBILITY_ICON_SVGS[info.state] || VISIBILITY_ICON_SVGS.shared;
+    if (isDot) {
+      el.innerHTML = iconSvg;
+    } else {
+      el.innerHTML = iconSvg;
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = info.label;
+      el.appendChild(labelSpan);
+    }
     el.title = info.title;
     el.setAttribute('aria-label', info.title);
     el.dataset.visibilityState = info.state;

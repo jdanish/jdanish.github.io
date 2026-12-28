@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "",
-  "updatedAt": 1798406821272,
+  "updatedAt": 1798429849177,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -10,7 +10,7 @@
       "status": "Unknown",
       "summary": "",
       "notePath": "",
-      "playerSafe": true
+      "playerSafe": false
     },
     {
       "id": "e_my5auxb6_rho86",
