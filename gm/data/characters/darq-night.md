@@ -1,7 +1,7 @@
 ---
 type: character
 name: Darq Night
-portrait: images/darqnight.png
+portrait: images/darqnight_portrait.png
 statuses: []
 ---
 
