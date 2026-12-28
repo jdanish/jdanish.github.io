@@ -8,6 +8,9 @@
   const atmosphereCanvas = $('atmosphereCanvas');
   const atmosphereCtx = atmosphereCanvas ? atmosphereCanvas.getContext('2d') : null;
   const atmosphereTint = $('atmosphereTint');
+  const mapFxCanvas = $('mapFxCanvas');
+  const mapFxCtx = mapFxCanvas ? mapFxCanvas.getContext('2d') : null;
+  const mapFxFlash = $('mapFxFlash');
   const workspace = $('mapWorkspace'), stage = $('stageWrap');
   const defaultObjectIcons = [
     { icon: '🌲', name: 'Tree' }, { icon: '🚪', name: 'Door' }, { icon: '🏠', name: 'Building' },
@@ -475,6 +478,738 @@
     });
   }
 
+  // ---- Whole-Map Visual Effects & Management ----
+  const MAP_FX_STORAGE_KEY = 'gm-map-fx-config-v1';
+  const MAP_FX_LIBRARY = [
+    { id: 'earthquake', label: 'Quake', icon: '🌋', desc: 'Shaking ground, falling dust & low rumble', duration: 2200, defaultQuick: true },
+    { id: 'explosion-fire', label: 'Fire Blast', icon: '💥', desc: 'Bright flash, shockwave, fireballs & boom', duration: 2100, defaultQuick: true },
+    { id: 'explosion-smoke', label: 'Smoke Blast', icon: '💨', desc: 'Flash, pressure ring & fast-clearing smoke', duration: 2600, defaultQuick: true },
+    { id: 'lightning', label: 'Lightning', icon: '⚡', desc: 'Forked bolt, double flash & thunderclap', duration: 1500, defaultQuick: true },
+    { id: 'pulse-red', label: 'Red Alert', icon: '🚨', desc: 'Crimson impact pulse & klaxon thud', duration: 1800, defaultQuick: false },
+    { id: 'arcane', label: 'Arcane Surge', icon: '✨', desc: 'Radiant energy rings, motes & chime whoosh', duration: 2000, defaultQuick: false },
+  ];
+  const MAP_FX_BY_ID = new Map(MAP_FX_LIBRARY.map((fx) => [fx.id, fx]));
+
+  function defaultMapFxConfig() {
+    return {
+      intensity: 1,
+      durationScale: 1,
+      soundEnabled: true,
+      broadcastEnabled: true,
+      volume: 0.7,
+      quickIds: MAP_FX_LIBRARY.filter((fx) => fx.defaultQuick).map((fx) => fx.id),
+      presets: [],
+    };
+  }
+  function loadMapFxConfig() {
+    const base = defaultMapFxConfig();
+    try {
+      const saved = JSON.parse(localStorage.getItem(MAP_FX_STORAGE_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return base;
+      const intensity = Number(saved.intensity);
+      const durationScale = Number(saved.durationScale);
+      const volume = Number(saved.volume);
+      return {
+        intensity: Number.isFinite(intensity) ? Math.max(0.4, Math.min(1.6, intensity)) : base.intensity,
+        durationScale: Number.isFinite(durationScale) ? Math.max(0.5, Math.min(2, durationScale)) : base.durationScale,
+        soundEnabled: saved.soundEnabled !== false,
+        broadcastEnabled: saved.broadcastEnabled !== false,
+        volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : base.volume,
+        quickIds: Array.isArray(saved.quickIds) ? saved.quickIds.filter((id) => MAP_FX_BY_ID.has(id)) : base.quickIds,
+        presets: Array.isArray(saved.presets)
+          ? saved.presets.filter((p) => p && typeof p.name === 'string' && MAP_FX_BY_ID.has(p.type)).slice(0, 24)
+          : [],
+      };
+    } catch {
+      return base;
+    }
+  }
+  let mapFxConfig = loadMapFxConfig();
+  function saveMapFxConfig() {
+    try { localStorage.setItem(MAP_FX_STORAGE_KEY, JSON.stringify(mapFxConfig)); } catch {}
+  }
+
+  let activeMapFx = null;
+  let mapFxRafId = 0;
+  let lastPlayedFxId = '';
+  let activeFxAudioNodes = [];
+  const reducedMotionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  function markFxSeen(id) {
+    if (id) lastPlayedFxId = String(id);
+  }
+  function stopFxAudio() {
+    activeFxAudioNodes.forEach((node) => {
+      try { node.stop?.(); } catch {}
+      try { node.disconnect?.(); } catch {}
+    });
+    activeFxAudioNodes = [];
+  }
+  function trackFxNode(node) {
+    activeFxAudioNodes.push(node);
+    return node;
+  }
+  function playMapFxSound(type, intensity = 1, durationScale = 1) {
+    if (!mapFxConfig.soundEnabled) return;
+    const ac = getAudioCtx();
+    if (!ac) return;
+    stopFxAudio();
+    const vol = Math.max(0, Math.min(1, Number(mapFxConfig.volume ?? 0.7))) * Math.min(1.15, Math.max(0.55, intensity));
+    if (vol <= 0.005) return;
+    const now = ac.currentTime;
+    const master = trackFxNode(ac.createGain());
+    master.gain.setValueAtTime(Math.min(0.95, vol * 0.72), now);
+    master.connect(ac.destination);
+
+    if (type === 'earthquake') {
+      const dur = 2.1 * durationScale;
+      const noise = trackFxNode(ac.createBufferSource());
+      noise.buffer = createNoiseBuffer(ac, Math.ceil(dur) + 1);
+      const lp = trackFxNode(ac.createBiquadFilter());
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(95, now);
+      lp.frequency.exponentialRampToValueAtTime(160, now + dur * 0.25);
+      lp.frequency.exponentialRampToValueAtTime(65, now + dur);
+      const nGain = trackFxNode(ac.createGain());
+      nGain.gain.setValueAtTime(0.01, now);
+      nGain.gain.linearRampToValueAtTime(0.85, now + 0.18);
+      nGain.gain.setValueAtTime(0.75, now + dur * 0.55);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(lp); lp.connect(nGain); nGain.connect(master);
+      noise.start(now); noise.stop(now + dur + 0.05);
+
+      const sub = trackFxNode(ac.createOscillator());
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(52, now);
+      sub.frequency.linearRampToValueAtTime(38, now + dur);
+      const sGain = trackFxNode(ac.createGain());
+      sGain.gain.setValueAtTime(0.01, now);
+      sGain.gain.linearRampToValueAtTime(0.5, now + 0.14);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      sub.connect(sGain); sGain.connect(master);
+      sub.start(now); sub.stop(now + dur + 0.05);
+    } else if (type === 'explosion-fire' || type === 'explosion-smoke') {
+      const isSmoke = type === 'explosion-smoke';
+      const dur = (isSmoke ? 1.8 : 1.55) * durationScale;
+      const noise = trackFxNode(ac.createBufferSource());
+      noise.buffer = createNoiseBuffer(ac, Math.ceil(dur) + 1);
+      const filter = trackFxNode(ac.createBiquadFilter());
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(isSmoke ? 900 : 1800, now);
+      filter.frequency.exponentialRampToValueAtTime(isSmoke ? 180 : 120, now + dur);
+      const nGain = trackFxNode(ac.createGain());
+      nGain.gain.setValueAtTime(0.95, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter); filter.connect(nGain); nGain.connect(master);
+      noise.start(now); noise.stop(now + dur + 0.05);
+
+      const boom = trackFxNode(ac.createOscillator());
+      boom.type = 'triangle';
+      boom.frequency.setValueAtTime(110, now);
+      boom.frequency.exponentialRampToValueAtTime(28, now + 0.45 * durationScale);
+      const bGain = trackFxNode(ac.createGain());
+      bGain.gain.setValueAtTime(0.85, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52 * durationScale);
+      boom.connect(bGain); bGain.connect(master);
+      boom.start(now); boom.stop(now + 0.58 * durationScale);
+
+      if (isSmoke) {
+        const hiss = trackFxNode(ac.createBufferSource());
+        hiss.buffer = createNoiseBuffer(ac, Math.ceil(dur) + 1);
+        const hp = trackFxNode(ac.createBiquadFilter());
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(2200, now + 0.08);
+        hp.Q.value = 0.8;
+        const hGain = trackFxNode(ac.createGain());
+        hGain.gain.setValueAtTime(0.001, now);
+        hGain.gain.linearRampToValueAtTime(0.28, now + 0.14);
+        hGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        hiss.connect(hp); hp.connect(hGain); hGain.connect(master);
+        hiss.start(now); hiss.stop(now + dur + 0.05);
+      }
+    } else if (type === 'lightning') {
+      const dur = 1.45 * durationScale;
+      const crack = trackFxNode(ac.createBufferSource());
+      crack.buffer = createNoiseBuffer(ac, 1);
+      const hp = trackFxNode(ac.createBiquadFilter());
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(1400, now);
+      const cGain = trackFxNode(ac.createGain());
+      cGain.gain.setValueAtTime(0.9, now);
+      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      crack.connect(hp); hp.connect(cGain); cGain.connect(master);
+      crack.start(now); crack.stop(now + 0.22);
+
+      const thunder = trackFxNode(ac.createBufferSource());
+      thunder.buffer = createNoiseBuffer(ac, Math.ceil(dur) + 1);
+      const lp = trackFxNode(ac.createBiquadFilter());
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, now + 0.06);
+      lp.frequency.exponentialRampToValueAtTime(85, now + dur);
+      const tGain = trackFxNode(ac.createGain());
+      tGain.gain.setValueAtTime(0.01, now);
+      tGain.gain.linearRampToValueAtTime(0.75, now + 0.12);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      thunder.connect(lp); lp.connect(tGain); tGain.connect(master);
+      thunder.start(now); thunder.stop(now + dur + 0.05);
+    } else if (type === 'pulse-red') {
+      const dur = 1.2 * durationScale;
+      [0, 0.42 * durationScale].forEach((offset) => {
+        const osc = trackFxNode(ac.createOscillator());
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(290, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(195, now + offset + 0.28 * durationScale);
+        const lp = trackFxNode(ac.createBiquadFilter());
+        lp.type = 'lowpass'; lp.frequency.value = 900;
+        const g = trackFxNode(ac.createGain());
+        g.gain.setValueAtTime(0.001, now + offset);
+        g.gain.linearRampToValueAtTime(0.32, now + offset + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.34 * durationScale);
+        osc.connect(lp); lp.connect(g); g.connect(master);
+        osc.start(now + offset); osc.stop(now + offset + 0.38 * durationScale);
+      });
+    } else if (type === 'arcane') {
+      const dur = 1.5 * durationScale;
+      [392, 523.25, 659.25].forEach((freq, i) => {
+        const osc = trackFxNode(ac.createOscillator());
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq * 0.9, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + dur);
+        const g = trackFxNode(ac.createGain());
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.18 / (i * 0.5 + 1), now + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g); g.connect(master);
+        osc.start(now); osc.stop(now + dur + 0.05);
+      });
+    }
+  }
+
+  function buildMapFxParticles(type, intensity) {
+    const list = [];
+    const scale = Math.max(0.55, Math.min(1.5, intensity));
+    if (type === 'earthquake') {
+      const count = Math.round(70 * scale);
+      for (let i = 0; i < count; i++) {
+        list.push({
+          x: Math.random() * W,
+          y: Math.random() * H * 0.85,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 120 + Math.random() * 240,
+          r: 2 + Math.random() * 5,
+          alpha: 0.35 + Math.random() * 0.45,
+          hue: Math.random() < 0.45 ? '180,155,120' : '115,105,95',
+        });
+      }
+    } else if (type === 'explosion-fire') {
+      const count = Math.round(48 * scale);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 140 + Math.random() * 640 * scale;
+        list.push({
+          kind: i < count * 0.42 ? 'fireball' : 'ember',
+          x: W / 2 + (Math.random() - 0.5) * 160,
+          y: H / 2 + (Math.random() - 0.5) * 120,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: i < count * 0.42 ? (55 + Math.random() * 125) * scale : (3 + Math.random() * 7),
+          alpha: 0.65 + Math.random() * 0.3,
+          delay: Math.random() * 0.1,
+        });
+      }
+    } else if (type === 'explosion-smoke') {
+      const count = Math.round(34 * scale);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 80 + Math.random() * 440 * scale;
+        list.push({
+          x: W / 2 + (Math.random() - 0.5) * 140,
+          y: H / 2 + (Math.random() - 0.5) * 110,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 35,
+          r: (110 + Math.random() * 170) * scale,
+          grow: 95 + Math.random() * 90,
+          alpha: 0.55 + Math.random() * 0.25,
+          shade: Math.round(185 + Math.random() * 55),
+        });
+      }
+    } else if (type === 'lightning') {
+      const makeBolt = (startX) => {
+        const pts = [{ x: startX, y: 0 }];
+        let cx = startX, cy = 0;
+        const segs = 12;
+        for (let i = 1; i <= segs; i++) {
+          cx += (Math.random() - 0.5) * 170;
+          cy = (i / segs) * H;
+          pts.push({ x: cx, y: cy });
+        }
+        return pts;
+      };
+      list.push(makeBolt(W * (0.28 + Math.random() * 0.44)));
+      if (Math.random() > 0.3) list.push(makeBolt(W * (0.2 + Math.random() * 0.6)));
+    } else if (type === 'arcane') {
+      const count = Math.round(52 * scale);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 110 + Math.random() * 520;
+        list.push({
+          x: W / 2,
+          y: H / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 3 + Math.random() * 7,
+          color: Math.random() < 0.5 ? '192,132,252' : '56,189,248',
+        });
+      }
+    }
+    return list;
+  }
+
+  function syncMapFxActiveUI() {
+    const isActive = Boolean(activeMapFx);
+    const stopBtn = $('mapFxStopBtn');
+    if (stopBtn) stopBtn.hidden = !isActive;
+    document.querySelectorAll('.map-fx-button').forEach((btn) => {
+      btn.classList.toggle('is-active', isActive && btn.dataset.fx === activeMapFx?.type);
+    });
+  }
+
+  function clearMapFxVisuals() {
+    if (stage) stage.style.transform = '';
+    if (mapFxFlash) { mapFxFlash.style.opacity = '0'; mapFxFlash.style.background = 'transparent'; }
+    if (mapFxCtx) mapFxCtx.clearRect(0, 0, W, H);
+  }
+
+  function stopMapFx() {
+    if (mapFxRafId) { cancelAnimationFrame(mapFxRafId); mapFxRafId = 0; }
+    activeMapFx = null;
+    stopFxAudio();
+    clearMapFxVisuals();
+    syncMapFxActiveUI();
+  }
+
+  function stepMapFx(now) {
+    if (!activeMapFx) { mapFxRafId = 0; return; }
+    const fx = activeMapFx;
+    const elapsed = Math.max(0, now - fx.startedAt);
+    const t = Math.min(1, elapsed / fx.duration);
+    const reduce = Boolean(reducedMotionQuery?.matches);
+    const intensity = fx.intensity;
+    let dx = 0, dy = 0, rot = 0;
+    let flashAlpha = 0, flashColor = '255,255,255';
+
+    if (mapFxCtx) mapFxCtx.clearRect(0, 0, W, H);
+
+    if (fx.type === 'earthquake') {
+      const env = t < 0.14 ? (t / 0.14) : Math.pow(1 - (t - 0.14) / 0.86, 1.15);
+      const amp = (reduce ? 2 : 18) * intensity * env;
+      dx = (Math.sin(now * 0.061) + Math.sin(now * 0.137) * 0.5) * amp;
+      dy = (Math.cos(now * 0.073) + Math.sin(now * 0.113) * 0.5) * amp * 0.8;
+      rot = reduce ? 0 : Math.sin(now * 0.043) * 0.7 * intensity * env;
+      if (mapFxCtx) {
+        mapFxCtx.save();
+        for (const p of fx.particles) {
+          const px = p.x + p.vx * (elapsed / 1000);
+          const py = p.y + p.vy * (elapsed / 1000);
+          const a = p.alpha * env;
+          mapFxCtx.fillStyle = `rgba(${p.hue},${a.toFixed(3)})`;
+          mapFxCtx.beginPath();
+          mapFxCtx.arc(px, py % H, p.r, 0, Math.PI * 2);
+          mapFxCtx.fill();
+        }
+        mapFxCtx.restore();
+      }
+    } else if (fx.type === 'explosion-fire') {
+      flashColor = t < 0.16 ? '255,248,220' : '255,140,40';
+      flashAlpha = t < 0.08 ? 0.9 * (t / 0.08) : Math.max(0, 0.9 * Math.pow(1 - (t - 0.08) / 0.42, 1.8));
+      if (mapFxCtx) {
+        const ringR = Math.pow(t, 0.55) * Math.hypot(W, H) * 0.65;
+        const ringA = Math.max(0, (1 - t) * 0.75);
+        mapFxCtx.save();
+        mapFxCtx.strokeStyle = `rgba(255,214,120,${ringA.toFixed(3)})`;
+        mapFxCtx.lineWidth = Math.max(2, 26 * (1 - t));
+        mapFxCtx.beginPath(); mapFxCtx.arc(W / 2, H / 2, ringR, 0, Math.PI * 2); mapFxCtx.stroke();
+        const sec = elapsed / 1000;
+        for (const p of fx.particles) {
+          const pt = Math.max(0, sec - p.delay);
+          if (pt <= 0) continue;
+          const life = Math.min(1, pt / (fx.duration / 1000));
+          const px = p.x + p.vx * pt * (1 - life * 0.35);
+          const py = p.y + p.vy * pt * (1 - life * 0.35);
+          if (p.kind === 'fireball') {
+            const r = p.r * (0.45 + life * 1.15);
+            const a = Math.max(0, p.alpha * (1 - Math.pow(life, 1.35)));
+            const grad = mapFxCtx.createRadialGradient(px, py, 0, px, py, r);
+            grad.addColorStop(0, `rgba(255,250,205,${a.toFixed(3)})`);
+            grad.addColorStop(0.35, `rgba(251,146,60,${(a * 0.85).toFixed(3)})`);
+            grad.addColorStop(0.75, `rgba(185,28,28,${(a * 0.45).toFixed(3)})`);
+            grad.addColorStop(1, 'rgba(60,20,10,0)');
+            mapFxCtx.fillStyle = grad;
+            mapFxCtx.beginPath(); mapFxCtx.arc(px, py, r, 0, Math.PI * 2); mapFxCtx.fill();
+          } else {
+            const a = Math.max(0, p.alpha * (1 - life));
+            mapFxCtx.fillStyle = `rgba(254,215,102,${a.toFixed(3)})`;
+            mapFxCtx.beginPath(); mapFxCtx.arc(px, py, p.r, 0, Math.PI * 2); mapFxCtx.fill();
+          }
+        }
+        mapFxCtx.restore();
+      }
+    } else if (fx.type === 'explosion-smoke') {
+      flashColor = '248,250,252';
+      flashAlpha = t < 0.06 ? 0.92 * (t / 0.06) : Math.max(0, 0.92 * Math.pow(1 - (t - 0.06) / 0.22, 1.7));
+      if (mapFxCtx) {
+        const ringR = Math.pow(t, 0.5) * Math.hypot(W, H) * 0.62;
+        const ringA = Math.max(0, (1 - t * 1.4) * 0.65);
+        mapFxCtx.save();
+        if (ringA > 0) {
+          mapFxCtx.strokeStyle = `rgba(226,232,240,${ringA.toFixed(3)})`;
+          mapFxCtx.lineWidth = Math.max(2, 20 * (1 - t));
+          mapFxCtx.beginPath(); mapFxCtx.arc(W / 2, H / 2, ringR, 0, Math.PI * 2); mapFxCtx.stroke();
+        }
+        const sec = elapsed / 1000;
+        const clearEnv = t < 0.12 ? (t / 0.12) : Math.pow(1 - (t - 0.12) / 0.88, 1.25);
+        for (const p of fx.particles) {
+          const px = p.x + p.vx * sec * (1 - t * 0.45);
+          const py = p.y + p.vy * sec * (1 - t * 0.45);
+          const r = p.r + p.grow * t;
+          const a = Math.max(0, p.alpha * clearEnv);
+          const grad = mapFxCtx.createRadialGradient(px, py, 0, px, py, r);
+          grad.addColorStop(0, `rgba(${p.shade},${p.shade},${p.shade},${a.toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(${p.shade - 30},${p.shade - 26},${p.shade - 22},${(a * 0.55).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(120,126,134,0)');
+          mapFxCtx.fillStyle = grad;
+          mapFxCtx.beginPath(); mapFxCtx.arc(px, py, r, 0, Math.PI * 2); mapFxCtx.fill();
+        }
+        mapFxCtx.restore();
+      }
+    } else if (fx.type === 'lightning') {
+      flashColor = '219,234,254';
+      const pulse1 = t < 0.1 ? 0.92 * (1 - t / 0.1) : 0;
+      const pulse2 = t > 0.16 && t < 0.34 ? 0.72 * (1 - (t - 0.16) / 0.18) : 0;
+      flashAlpha = Math.max(pulse1, pulse2);
+      if (mapFxCtx && (pulse1 > 0.08 || pulse2 > 0.08)) {
+        const boltA = Math.min(1, Math.max(pulse1, pulse2) * 1.2);
+        mapFxCtx.save();
+        for (const pts of fx.particles) {
+          mapFxCtx.strokeStyle = `rgba(96,165,250,${(boltA * 0.65).toFixed(3)})`;
+          mapFxCtx.lineWidth = 18;
+          mapFxCtx.lineJoin = 'round';
+          mapFxCtx.beginPath();
+          pts.forEach((pt, idx) => idx ? mapFxCtx.lineTo(pt.x, pt.y) : mapFxCtx.moveTo(pt.x, pt.y));
+          mapFxCtx.stroke();
+          mapFxCtx.strokeStyle = `rgba(255,255,255,${boltA.toFixed(3)})`;
+          mapFxCtx.lineWidth = 5;
+          mapFxCtx.stroke();
+        }
+        mapFxCtx.restore();
+      }
+    } else if (fx.type === 'pulse-red') {
+      const wave = Math.max(0, Math.sin(t * Math.PI * 2) * (1 - t * 0.35));
+      flashColor = '220,38,38';
+      flashAlpha = Math.min(0.65, wave * 0.55 * intensity);
+      if (mapFxCtx) {
+        mapFxCtx.save();
+        const r = t * Math.hypot(W, H) * 0.62;
+        mapFxCtx.strokeStyle = `rgba(248,113,113,${((1 - t) * 0.85).toFixed(3)})`;
+        mapFxCtx.lineWidth = 16 * (1 - t * 0.5);
+        mapFxCtx.beginPath(); mapFxCtx.arc(W / 2, H / 2, r, 0, Math.PI * 2); mapFxCtx.stroke();
+        mapFxCtx.restore();
+      }
+    } else if (fx.type === 'arcane') {
+      flashColor = '192,132,252';
+      flashAlpha = t < 0.14 ? 0.55 * (t / 0.14) : Math.max(0, 0.55 * Math.pow(1 - (t - 0.14) / 0.6, 1.5));
+      if (mapFxCtx) {
+        mapFxCtx.save();
+        [0, 0.12].forEach((offset) => {
+          const lt = Math.max(0, Math.min(1, (t - offset) / (1 - offset)));
+          if (lt <= 0) return;
+          const r = lt * Math.hypot(W, H) * 0.55;
+          mapFxCtx.strokeStyle = offset === 0 ? `rgba(192,132,252,${((1 - lt) * 0.85).toFixed(3)})` : `rgba(56,189,248,${((1 - lt) * 0.75).toFixed(3)})`;
+          mapFxCtx.lineWidth = Math.max(2, 14 * (1 - lt));
+          mapFxCtx.beginPath(); mapFxCtx.arc(W / 2, H / 2, r, 0, Math.PI * 2); mapFxCtx.stroke();
+        });
+        const sec = elapsed / 1000;
+        for (const p of fx.particles) {
+          const px = p.x + p.vx * sec;
+          const py = p.y + p.vy * sec;
+          const a = Math.max(0, 1 - t);
+          mapFxCtx.fillStyle = `rgba(${p.color},${a.toFixed(3)})`;
+          mapFxCtx.beginPath(); mapFxCtx.arc(px, py, p.r, 0, Math.PI * 2); mapFxCtx.fill();
+        }
+        mapFxCtx.restore();
+      }
+    }
+
+    if (stage) {
+      stage.style.transform = (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05 || Math.abs(rot) > 0.01)
+        ? `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg)`
+        : '';
+    }
+    if (mapFxFlash) {
+      mapFxFlash.style.opacity = flashAlpha > 0.01 ? flashAlpha.toFixed(3) : '0';
+      mapFxFlash.style.background = `rgba(${flashColor}, 1)`;
+    }
+
+    if (t >= 1) {
+      stopMapFx();
+      return;
+    }
+    mapFxRafId = requestAnimationFrame(stepMapFx);
+  }
+
+  function playMapFxLocal(fx) {
+    const def = MAP_FX_BY_ID.get(fx?.type);
+    if (!def) return;
+    stopMapFx();
+    const intensity = Number.isFinite(Number(fx.intensity)) ? Math.max(0.4, Math.min(1.6, Number(fx.intensity))) : 1;
+    const durationScale = Number.isFinite(Number(fx.durationScale)) ? Math.max(0.5, Math.min(2, Number(fx.durationScale))) : 1;
+    const duration = def.duration * durationScale;
+    activeMapFx = {
+      id: fx.id,
+      type: def.id,
+      intensity,
+      durationScale,
+      duration,
+      startedAt: performance.now(),
+      particles: buildMapFxParticles(def.id, intensity),
+    };
+    if (fx.sound !== false) playMapFxSound(def.id, intensity, durationScale);
+    syncMapFxActiveUI();
+    mapFxRafId = requestAnimationFrame(stepMapFx);
+  }
+
+  function maybePlaySyncedFx(fx) {
+    if (!fx || !fx.id || !MAP_FX_BY_ID.has(fx.type)) return;
+    if (fx.id === lastPlayedFxId) return;
+    if (fx.at && Date.now() - Number(fx.at) > 15000) {
+      lastPlayedFxId = fx.id;
+      return;
+    }
+    lastPlayedFxId = fx.id;
+    playMapFxLocal(fx);
+  }
+
+  function triggerMapFx(type, overrides = {}) {
+    const def = MAP_FX_BY_ID.get(type);
+    if (!def) return;
+    const fx = {
+      id: `fx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type: def.id,
+      intensity: Number.isFinite(Number(overrides.intensity)) ? Number(overrides.intensity) : mapFxConfig.intensity,
+      durationScale: Number.isFinite(Number(overrides.durationScale)) ? Number(overrides.durationScale) : mapFxConfig.durationScale,
+      sound: overrides.sound !== undefined ? Boolean(overrides.sound) : mapFxConfig.soundEnabled,
+      at: Date.now(),
+    };
+    markFxSeen(fx.id);
+    playMapFxLocal(fx);
+    const shouldBroadcast = !isDisplayMode && (overrides.broadcast !== undefined ? Boolean(overrides.broadcast) : mapFxConfig.broadcastEnabled);
+    if (shouldBroadcast) {
+      try { displayChannel?.postMessage({ type: 'map-fx', fx }); } catch {}
+      const lan = hostGM()?.lan;
+      if (lan?.me?.role === 'gm') {
+        scene.lastFx = fx;
+        saveImmediately();
+      }
+    }
+    status(`Playing map FX: ${def.label}.`);
+  }
+
+  function renderMapFxQuickButtons() {
+    const wrap = $('mapFxQuickButtons');
+    if (!wrap) return;
+    wrap.replaceChildren();
+    const visible = (mapFxConfig.quickIds || []).map((id) => MAP_FX_BY_ID.get(id)).filter(Boolean);
+    visible.forEach((def) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tool-button map-fx-button';
+      btn.dataset.fx = def.id;
+      btn.title = def.desc;
+      btn.textContent = `${def.icon} ${def.label}`;
+      btn.addEventListener('click', () => triggerMapFx(def.id));
+      wrap.appendChild(btn);
+    });
+    (mapFxConfig.presets || []).forEach((preset) => {
+      const def = MAP_FX_BY_ID.get(preset.type);
+      if (!def) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tool-button map-fx-button';
+      btn.dataset.fx = def.id;
+      btn.title = `Preset: ${preset.name} (${def.label})`;
+      btn.textContent = `${def.icon} ${preset.name}`;
+      btn.addEventListener('click', () => triggerMapFx(def.id, {
+        intensity: preset.intensity,
+        durationScale: preset.durationScale,
+        sound: preset.sound,
+      }));
+      wrap.appendChild(btn);
+    });
+    syncMapFxActiveUI();
+  }
+
+  function renderMapFxDialog() {
+    if ($('mapFxIntensity')) $('mapFxIntensity').value = String(mapFxConfig.intensity);
+    if ($('mapFxDuration')) $('mapFxDuration').value = String(mapFxConfig.durationScale);
+    if ($('mapFxSoundEnabled')) $('mapFxSoundEnabled').checked = Boolean(mapFxConfig.soundEnabled);
+    if ($('mapFxBroadcastEnabled')) $('mapFxBroadcastEnabled').checked = Boolean(mapFxConfig.broadcastEnabled);
+    if ($('mapFxVolume')) $('mapFxVolume').value = String(Math.round((mapFxConfig.volume ?? 0.7) * 100));
+    if ($('mapFxVolumeValue')) $('mapFxVolumeValue').value = `${Math.round((mapFxConfig.volume ?? 0.7) * 100)}%`;
+
+    const presetType = $('mapFxPresetType');
+    if (presetType && !presetType.options.length) {
+      MAP_FX_LIBRARY.forEach((def) => presetType.appendChild(new Option(`${def.icon} ${def.label}`, def.id)));
+    }
+
+    const libList = $('mapFxLibraryList');
+    if (libList) {
+      libList.replaceChildren();
+      MAP_FX_LIBRARY.forEach((def) => {
+        const row = document.createElement('div');
+        row.className = 'map-fx-row';
+        const info = document.createElement('div');
+        info.className = 'map-fx-row-info';
+        const title = document.createElement('strong');
+        title.textContent = `${def.icon} ${def.label}`;
+        const desc = document.createElement('small');
+        desc.textContent = def.desc;
+        info.append(title, desc);
+
+        const acts = document.createElement('div');
+        acts.className = 'map-fx-row-actions';
+        const pinLabel = document.createElement('label');
+        pinLabel.className = 'map-fx-check';
+        pinLabel.title = 'Show in Atmosphere toolbar';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = mapFxConfig.quickIds.includes(def.id);
+        cb.addEventListener('change', () => {
+          const set = new Set(mapFxConfig.quickIds);
+          if (cb.checked) set.add(def.id); else set.delete(def.id);
+          mapFxConfig.quickIds = MAP_FX_LIBRARY.map((d) => d.id).filter((id) => set.has(id));
+          saveMapFxConfig();
+          renderMapFxQuickButtons();
+        });
+        const pinText = document.createElement('span');
+        pinText.textContent = 'Bar';
+        pinLabel.append(cb, pinText);
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'tool-button';
+        playBtn.textContent = 'Play';
+        playBtn.addEventListener('click', () => triggerMapFx(def.id));
+        acts.append(pinLabel, playBtn);
+        row.append(info, acts);
+        libList.appendChild(row);
+      });
+    }
+
+    const presetList = $('mapFxPresetList');
+    if (presetList) {
+      presetList.replaceChildren();
+      if (!mapFxConfig.presets.length) {
+        const empty = document.createElement('p');
+        empty.className = 'map-fx-empty';
+        empty.textContent = 'No custom presets yet. Save current intensity, duration, and sound settings as a named button.';
+        presetList.appendChild(empty);
+      } else {
+        mapFxConfig.presets.forEach((preset, idx) => {
+          const def = MAP_FX_BY_ID.get(preset.type);
+          const row = document.createElement('div');
+          row.className = 'map-fx-row';
+          const info = document.createElement('div');
+          info.className = 'map-fx-row-info';
+          const title = document.createElement('strong');
+          title.textContent = `${def?.icon || '✨'} ${preset.name}`;
+          const meta = document.createElement('small');
+          meta.textContent = `${def?.label || preset.type} · ${Math.round((preset.intensity || 1) * 100)}% · ${preset.durationScale || 1}× · ${preset.sound === false ? 'Muted' : 'Sound'}`;
+          info.append(title, meta);
+
+          const acts = document.createElement('div');
+          acts.className = 'map-fx-row-actions';
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'tool-button';
+          playBtn.textContent = 'Play';
+          playBtn.addEventListener('click', () => triggerMapFx(preset.type, {
+            intensity: preset.intensity,
+            durationScale: preset.durationScale,
+            sound: preset.sound,
+          }));
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'tool-button danger-action';
+          delBtn.textContent = 'Remove';
+          delBtn.addEventListener('click', () => {
+            mapFxConfig.presets.splice(idx, 1);
+            saveMapFxConfig();
+            renderMapFxQuickButtons();
+            renderMapFxDialog();
+          });
+          acts.append(playBtn, delBtn);
+          row.append(info, acts);
+          presetList.appendChild(row);
+        });
+      }
+    }
+  }
+
+  function bindMapFxControls() {
+    renderMapFxQuickButtons();
+    const dialog = $('mapFxDialog');
+    $('mapFxForm')?.addEventListener('submit', (e) => e.preventDefault());
+    $('mapFxStopBtn')?.addEventListener('click', stopMapFx);
+    $('mapFxDialogStopBtn')?.addEventListener('click', stopMapFx);
+    $('manageMapFxBtn')?.addEventListener('click', () => {
+      renderMapFxDialog();
+      dialog?.showModal?.();
+    });
+    $('closeMapFxDialog')?.addEventListener('click', () => dialog?.close?.());
+    $('doneMapFxDialog')?.addEventListener('click', () => dialog?.close?.());
+    $('mapFxIntensity')?.addEventListener('change', (e) => {
+      mapFxConfig.intensity = Number(e.target.value) || 1;
+      saveMapFxConfig();
+    });
+    $('mapFxDuration')?.addEventListener('change', (e) => {
+      mapFxConfig.durationScale = Number(e.target.value) || 1;
+      saveMapFxConfig();
+    });
+    $('mapFxSoundEnabled')?.addEventListener('change', (e) => {
+      mapFxConfig.soundEnabled = Boolean(e.target.checked);
+      saveMapFxConfig();
+    });
+    $('mapFxBroadcastEnabled')?.addEventListener('change', (e) => {
+      mapFxConfig.broadcastEnabled = Boolean(e.target.checked);
+      saveMapFxConfig();
+    });
+    $('mapFxVolume')?.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      mapFxConfig.volume = Math.max(0, Math.min(1, pct / 100));
+      if ($('mapFxVolumeValue')) $('mapFxVolumeValue').value = `${pct}%`;
+    });
+    $('mapFxVolume')?.addEventListener('change', saveMapFxConfig);
+    $('addMapFxPresetBtn')?.addEventListener('click', () => {
+      const nameInput = $('mapFxPresetName');
+      const name = String(nameInput?.value || '').trim().slice(0, 32);
+      const type = $('mapFxPresetType')?.value || 'explosion-fire';
+      if (!name) { nameInput?.focus(); return; }
+      mapFxConfig.presets.push({
+        id: `fxp-${Date.now()}`,
+        name,
+        type,
+        intensity: mapFxConfig.intensity,
+        durationScale: mapFxConfig.durationScale,
+        sound: mapFxConfig.soundEnabled,
+      });
+      if (nameInput) nameInput.value = '';
+      saveMapFxConfig();
+      renderMapFxQuickButtons();
+      renderMapFxDialog();
+    });
+  }
+  bindMapFxControls();
+
   function status(message) { $('mapStatus').textContent = message; }
   function setMapSaveStatus(label, title = '') {
     const indicator = $('mapSaveStatus');
@@ -560,6 +1295,7 @@
         }
       } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
       loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
+      if (scene.lastFx?.id) markFxSeen(scene.lastFx.id);
       setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
       if (lan.me.role === 'player') {
         document.body.classList.add('lan-player');
@@ -603,6 +1339,7 @@
             loadingMap = true;
             scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: resolveObjectIcons(latest.scene.objectIcons), atmosphere: normalizeAtmosphere(latest.scene.atmosphere), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
             resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; applyAtmosphereUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateScale(); updateEmptyHint(); refreshTokenStatuses();
+            if (scene.lastFx) maybePlaySyncedFx(scene.lastFx);
           }
           lanSyncTick++;
           if (lanSyncTick % 2 === 0) refreshTokenStatuses();
@@ -653,7 +1390,7 @@
   }
   function serializeScene() { return JSON.stringify(scene); }
   function cloneSceneForHistory() {
-    return {
+    const copy = {
       ...scene,
       grid: { ...(scene.grid || {}) }, scale: { ...(scene.scale || {}) },
       atmosphere: normalizeAtmosphere(scene.atmosphere),
@@ -662,6 +1399,8 @@
       strokes: (scene.strokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
       fogStrokes: (scene.fogStrokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
     };
+    delete copy.lastFx;
+    return copy;
   }
   function updateHistoryButtons() {
     const isPlayer = hostGM()?.lan?.me?.role === 'player';
@@ -1280,6 +2019,7 @@
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
       if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
+      if (mapFxCanvas) { mapFxCanvas.style.width = stage.style.width; mapFxCanvas.style.height = stage.style.height; }
       requestAnimationFrame(() => {
         const nextCanvasRect = canvas.getBoundingClientRect();
         const canvasLeft = workspace.scrollLeft + nextCanvasRect.left - workspaceRect.left;
@@ -1293,11 +2033,13 @@
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
       if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
+      if (mapFxCanvas) { mapFxCanvas.style.width = stage.style.width; mapFxCanvas.style.height = stage.style.height; }
       requestAnimationFrame(() => { workspace.scrollLeft = centerX * W * next * .7 - workspace.clientWidth / 2; workspace.scrollTop = centerY * H * next * .7 - workspace.clientHeight / 2; });
     } else {
       scene.zoom = next; stage.style.width = `${W * next * .7}px`; stage.style.height = `${H * next * .7}px`;
       canvas.style.width = stage.style.width; canvas.style.height = stage.style.height;
       if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
+      if (mapFxCanvas) { mapFxCanvas.style.width = stage.style.width; mapFxCanvas.style.height = stage.style.height; }
     }
     $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; saveSoon(); broadcastDisplayMapState(false);
   }
@@ -2000,6 +2742,11 @@
         atmosphereCanvas.style.width = stage.style.width;
         atmosphereCanvas.style.height = stage.style.height;
       }
+      if (mapFxCanvas) {
+        mapFxCanvas.style.width = stage.style.width;
+        mapFxCanvas.style.height = stage.style.height;
+      }
+      if (payload.scene?.lastFx) maybePlaySyncedFx(payload.scene.lastFx);
       updateScale();
       render();
       if (payload.view && workspace.clientWidth) {
@@ -2092,12 +2839,14 @@
   workspace.addEventListener('scroll', () => { if (!isDisplayMode) broadcastDisplayMapState(false); }, { passive: true });
   displayChannel?.addEventListener('message', (event) => {
     if (isDisplayMode && event.data?.type === 'map-state') applyDisplayMapState(event.data);
+    if (isDisplayMode && event.data?.type === 'map-fx' && event.data.fx) maybePlaySyncedFx(event.data.fx);
     if (!isDisplayMode && event.data?.type === 'request-sync') broadcastDisplayMapState(true);
     if (event.data?.type === 'theme') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
   });
   window.addEventListener('message', (event) => {
     if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
     if (isDisplayMode && event.data?.type === 'gm-display-map-state') applyDisplayMapState(event.data.payload);
+    if (isDisplayMode && event.data?.type === 'gm-display-map-fx' && event.data.fx) maybePlaySyncedFx(event.data.fx);
     if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses(); }
     if (event.data?.type === 'gm-open-saved-map' && event.data.path) loadSceneFromDataFolder(event.data.path);
     if (event.data?.type === 'gm-refresh-initiative-documents') refreshTokenStatuses();
@@ -2120,6 +2869,8 @@
       return loadSceneFromDataFolder(normalizedPath);
     },
     getLoadedScenePath: () => loadedScenePath,
+    triggerFx: (type, overrides = {}) => triggerMapFx(type, overrides),
+    stopFx: () => stopMapFx(),
   };
   try {
     const pendingPath = localStorage.getItem('gm-map-pending-link-v1');
