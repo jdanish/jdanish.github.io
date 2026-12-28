@@ -1534,6 +1534,11 @@ window.SIDEBAR_SECTIONS = [];
         return false;
       }
       const saved = await saveActiveDocument({ statuses: normalizedStatuses });
+      if (saved) {
+        window.dispatchEvent(new CustomEvent('gm-active-document-statuses-changed', {
+          detail: { path: normalizedPath, statuses: normalizedStatuses },
+        }));
+      }
       notifyInitiativeDocumentRefresh();
       return Boolean(saved);
     }
@@ -1544,6 +1549,9 @@ window.SIDEBAR_SECTIONS = [];
     const updated = applyStatusesToFrontMatter(raw, normalizedStatuses);
     await window.GM.data.writeFile(normalizedPath, updated, false, raw);
     parseDocumentMeta(normalizedPath, updated);
+    window.dispatchEvent(new CustomEvent('gm-active-document-statuses-changed', {
+      detail: { path: normalizedPath, statuses: normalizedStatuses },
+    }));
     notifyInitiativeDocumentRefresh();
     return true;
   }

@@ -59,9 +59,9 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="styles.css?v=clues-v35-20261227">
-  <link rel="stylesheet" href="initiative-portraits.css?v=wild-card-extra-icons-20261125">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v37-20261227">
+  <link rel="stylesheet" href="styles.css?v=gm-v37-20261227">
+  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v37-20261227">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
   <header class="topbar">
@@ -78,14 +78,14 @@
     <button type="button" class="tool-tab" id="dramaticTab" role="tab" aria-selected="false" aria-controls="dramaticPanel" data-tool-panel="dramatic">Dramatic Task</button>
     <button type="button" class="tool-tab" id="cluesTab" role="tab" aria-selected="false" aria-controls="cluesPanel" data-tool-panel="clues">Clues &amp; NPCs</button>
     <button type="button" class="tool-tab" id="externalLinksTab" role="tab" aria-selected="false" aria-controls="externalLinksPanel" data-tool-panel="external-links">External Links</button>
-    <button type="button" class="tool-tab-refresh-button tool-reset-action" id="resetToolsTabButton" title="Reset table tools" aria-label="Reset table tools">Reset</button>
+    <button type="button" class="tool-tab-refresh-button tool-reset-action" id="resetToolsTabButton" title="Reset all table tools (initiative, dice pool, chase, dramatic task)" aria-label="Reset all table tools">Reset all</button>
   </nav>
 
   <main class="layout">
     <section class="panel initiative-panel" id="initiativePanel" role="tabpanel" aria-labelledby="initiativeTab initiativeTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">THE ACTION DECK</div><h1 id="initiativeTitle">Initiative</h1></div>
-        <div class="panel-heading-actions"><button type="button" class="button button-secondary initiative-display-toggle" id="initiativeDisplayToggle" aria-pressed="false" title="Show compact initiative order on Display window">⧉ Display</button><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button tool-reset-action" id="resetAll" title="Clear saved table data" aria-label="Clear saved table data">Reset</button></div>
+        <div class="panel-heading-actions"><button type="button" class="button button-secondary initiative-display-toggle" id="initiativeDisplayToggle" aria-pressed="false" title="Show compact initiative order on Display window">⧉ Display</button><div class="round-badge"><span class="eyebrow">ROUND</span><strong id="roundNumber">01</strong></div><button class="icon-button tool-reset-button tool-reset-action" id="resetAll" title="Clear combatants and reset the initiative tracker" aria-label="Reset initiative tracker">Reset tracker</button></div>
       </div>
       <div class="deck-strip">
         <div class="deck-stack" aria-hidden="true"><span>♠</span><span>♦</span><span>♣</span></div>
@@ -427,7 +427,7 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="app.js?v=clues-v1-20261226"></script>
-  <script src="clues.js?v=clues-v35-20261227"></script>
+  <script src="app.js?v=gm-v37-20261227"></script>
+  <script src="clues.js?v=gm-v37-20261227"></script>
 </body>
 </html>

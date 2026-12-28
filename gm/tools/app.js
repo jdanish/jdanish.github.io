@@ -1788,7 +1788,31 @@
         portrait.appendChild(crown);
       }
       attachPortraitSource(portrait,portraitImage,combatant.portraitPath);
-      const name = document.createElement('span'); name.className='combatant-name'; name.textContent=combatant.name;
+      const sheetPath = String(combatant.documentPath || '').trim();
+      let name;
+      if (sheetPath) {
+        name = document.createElement('button');
+        name.type = 'button';
+        name.className = 'combatant-name combatant-sheet-link';
+        name.title = `Open ${combatant.name} sheet`;
+        name.setAttribute('aria-label', `Open ${combatant.name} sheet`);
+        name.append(document.createTextNode(combatant.name));
+        const arrow = document.createElement('span');
+        arrow.className = 'sheet-link-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = ' ↗';
+        name.append(arrow);
+        name.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const gm = parentGM();
+          gm?.ui?.setSidebarTab?.('current');
+          gm?.sidebarData?.openDocument?.(sheetPath)?.catch?.(() => {});
+        });
+      } else {
+        name = document.createElement('span');
+        name.className = 'combatant-name';
+        name.textContent = combatant.name;
+      }
       const status = document.createElement('span'); status.className='row-status';
       status.textContent = combatant.card ? (combatant.card.joker ? 'WILD' : `#${String(index+1).padStart(2,'0')}`) : 'WAITING';
       if (combatant.card?.joker) status.className='joker-tag';

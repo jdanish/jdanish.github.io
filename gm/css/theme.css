@@ -24,6 +24,20 @@
   --warning: #f1c876;
   --success: #65d58d;
 
+  /* Save-state cue tokens */
+  --save-saved-fg: #86d7a2;
+  --save-saved-border: #398253;
+  --save-saved-dot: #65d58d;
+  --save-pending-fg: #f0ce77;
+  --save-pending-border: #8e7134;
+  --save-pending-dot: #f1c876;
+  --save-unsaved-fg: var(--muted);
+  --save-unsaved-border: var(--line);
+  --save-unsaved-dot: #94a3b8;
+  --save-error-fg: #ffaaa4;
+  --save-error-border: #a54848;
+  --save-error-dot: #eb766d;
+
   /* Radii & elevation */
   --radius: 14px;
   --radius-sm: 8px;
@@ -52,6 +66,20 @@
   --danger: #dc2626;
   --warning: #b45309;
   --success: #15803d;
+
+  /* Save-state cue tokens (light mode) */
+  --save-saved-fg: #166534;
+  --save-saved-border: #86efac;
+  --save-saved-dot: #15803d;
+  --save-pending-fg: #92400e;
+  --save-pending-border: #fcd34d;
+  --save-pending-dot: #b45309;
+  --save-unsaved-fg: #475569;
+  --save-unsaved-border: #cbd5e1;
+  --save-unsaved-dot: #64748b;
+  --save-error-fg: #991b1b;
+  --save-error-border: #fca5a5;
+  --save-error-dot: #dc2626;
 
   --shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
 }

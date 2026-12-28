@@ -1156,13 +1156,48 @@ html[data-theme="light"] .clue-card-footer .text-button.is-danger:hover, html[da
 .clue-link-footer .text-button { padding: 0; font-size: 11px; }
 
 .clues-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.clues-save-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2, rgba(255,255,255,0.04)); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.clues-save-badge[data-state="saved"] { color: #86d7a2; border-color: #398253; }
-.clues-save-badge[data-state="pending"] { color: #f0ce77; border-color: #8e7134; }
-.clues-save-badge[data-state="error"] { color: #ffaaa4; border-color: #a54848; }
-html[data-theme="light"] .clues-save-badge[data-state="saved"] { color: #166534; border-color: #86efac; }
-html[data-theme="light"] .clues-save-badge[data-state="pending"] { color: #92400e; border-color: #fcd34d; }
-html[data-theme="light"] .clues-save-badge[data-state="error"] { color: #991b1b; border-color: #fca5a5; }
+.clues-save-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2, rgba(255,255,255,0.04)); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.clues-save-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.clues-save-badge[data-state="saved"] { color: var(--save-saved-fg, #86d7a2); border-color: var(--save-saved-border, #398253); }
+.clues-save-badge[data-state="saved"]::before { background: var(--save-saved-dot, #4ade80); }
+.clues-save-badge[data-state="pending"] { color: var(--save-pending-fg, #f0ce77); border-color: var(--save-pending-border, #8e7134); }
+.clues-save-badge[data-state="pending"]::before { background: var(--save-pending-dot, #f59e0b); }
+.clues-save-badge[data-state="unsaved"],
+.clues-save-badge[data-state="empty"] { color: var(--save-unsaved-fg, #f5c97a); border-color: var(--save-unsaved-border, #8e7134); }
+.clues-save-badge[data-state="unsaved"]::before,
+.clues-save-badge[data-state="empty"]::before { background: var(--save-unsaved-dot, #f59e0b); }
+.clues-save-badge[data-state="error"] { color: var(--save-error-fg, #ffaaa4); border-color: var(--save-error-border, #a54848); }
+.clues-save-badge[data-state="error"]::before { background: var(--save-error-dot, #ef4444); }
+/* Clickable combatant name linking straight to its character/monster sheet */
+.combatant-sheet-link {
+  border: 0;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.combatant-sheet-link:hover {
+  background: rgba(124, 196, 255, 0.14);
+  color: var(--acid);
+}
+.combatant-sheet-link .sheet-link-arrow {
+  font-size: 10px;
+  opacity: 0.65;
+  flex: 0 0 auto;
+}
+.combatant-sheet-link:hover .sheet-link-arrow { opacity: 1; }
+html[data-theme="light"] .combatant-sheet-link:hover {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+}
 .clues-column-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .clues-column-header h2 { margin: 0; font-size: 14px; letter-spacing: 0.02em; }
 .clues-count { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 4px; }

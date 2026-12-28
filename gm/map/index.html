@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=phase2-theme-ui-20261223">
-  <link rel="stylesheet" href="map.css?v=display-window-v12-20261224">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v37-20261227">
+  <link rel="stylesheet" href="map.css?v=gm-v37-20261227">
 </head>
 <body>
   <main class="map-app">
     <header class="map-toolbar">
       <div class="map-toolbar-heading">
-        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status" id="mapSaveStatus" role="status" aria-live="polite" title="Current map save status">Not saved</span></div>
+        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status" id="mapSaveStatus" data-state="unsaved" role="status" aria-live="polite" title="Current map has not been saved yet">Unsaved</span></div>
         <div class="map-quick-bar" role="toolbar" aria-label="Active map tool and history">
           <button class="tool-button active" data-mode="select" type="button" aria-pressed="true" title="Select and move markers">↖ <span>Select</span></button>
           <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
@@ -23,7 +23,7 @@
           <button class="tool-button" id="undoButton" type="button" title="Undo the last map change" disabled>↶ <span>Undo</span></button>
           <button class="tool-button" id="redoButton" type="button" title="Redo the last undone map change" disabled>↷ <span>Redo</span></button>
           <span class="map-quick-divider" aria-hidden="true"></span>
-          <button class="tool-button danger-action" id="clearAll" type="button" title="Remove the image, sketch, fog, and all markers">Clear all</button>
+          <button class="tool-button danger-action map-clear-all-btn" id="clearAll" type="button" title="Remove the image, sketch, fog, and all markers">Clear all</button>
         </div>
         <button class="tool-button" id="returnToMain" type="button" hidden>↙ Return to main window</button>
       </div>
@@ -166,6 +166,16 @@
       </div>
       <div class="map-scale-overlay" id="scaleOverlay" hidden><span class="scale-bar"></span><span class="scale-label"></span></div>
       <div class="map-empty-hint" id="emptyHint"><strong>Your map starts here</strong><span>Load a map image, add markers, or sketch on the blank canvas.</span></div>
+      <aside class="token-quick-popover" id="tokenQuickPopover" role="region" aria-label="Selected token actions" hidden>
+        <div class="token-quick-head">
+          <strong class="token-quick-name" id="tokenQuickName"></strong>
+          <button type="button" class="token-quick-close" id="tokenQuickClose" title="Close" aria-label="Close token quick actions">×</button>
+        </div>
+        <div class="token-quick-actions">
+          <button type="button" class="tool-button token-quick-shaken" id="tokenQuickShaken" aria-pressed="false">⚡ Shaken</button>
+          <button type="button" class="tool-button token-quick-open" id="tokenQuickOpen">Open sheet ↗</button>
+        </div>
+      </aside>
     </section>
   </main>
 
@@ -203,6 +213,6 @@
       <footer><button class="tool-button" id="doneObjectManager" type="button">Done</button></footer>
     </form>
   </dialog>
-  <script src="map.js?v=display-window-v12-20261224"></script>
+  <script src="map.js?v=gm-v37-20261227"></script>
 </body>
 </html>

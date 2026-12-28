@@ -186,6 +186,7 @@
         tokenStatusesByName.clear(); nextByName.forEach((v, k) => tokenStatusesByName.set(k, v));
         render();
         ensureAnimationLoop();
+        updateTokenQuickPopover();
       }
     } finally {
       statusRefreshInFlight = false;
@@ -478,9 +479,18 @@
   function setMapSaveStatus(label, title = '') {
     const indicator = $('mapSaveStatus');
     if (!indicator) return;
-    indicator.textContent = label;
-    indicator.title = title || label;
-    indicator.dataset.state = label === 'Save failed' ? 'error' : label === 'Saving…' ? 'pending' : label === 'Not saved' ? 'empty' : 'saved';
+    const raw = String(label || '');
+    const state = raw === 'Save failed' || raw === 'Error' ? 'error'
+      : raw === 'Saving…' || raw === 'Syncing…' || raw === 'Sync pending…' ? 'pending'
+      : raw === 'Not saved' || raw === 'Unsaved' ? 'unsaved'
+      : 'saved';
+    const text = state === 'error' ? 'Error'
+      : state === 'pending' ? 'Saving…'
+      : state === 'unsaved' ? 'Unsaved'
+      : 'Saved';
+    indicator.textContent = text;
+    indicator.title = title || raw || text;
+    indicator.dataset.state = state;
   }
   function hostGM() {
     try {
@@ -596,7 +606,7 @@
           }
           lanSyncTick++;
           if (lanSyncTick % 2 === 0) refreshTokenStatuses();
-          if (!mapSavePending && $('mapSaveStatus').textContent === 'Syncing…') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
+          if (!mapSavePending && $('mapSaveStatus').dataset.state === 'pending') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
         } catch {}
       }, 1800);
       if (lan?.me) window.setInterval(async () => {
@@ -1504,6 +1514,97 @@
       window.alert(`Could not open the linked document: ${error?.message || error}`);
     }
   }
+  let dismissedTokenPopoverId = null;
+  function updateTokenQuickPopover() {
+    const popover = $('tokenQuickPopover');
+    if (!popover) return;
+    if (dismissedTokenPopoverId && dismissedTokenPopoverId !== selectedId) dismissedTokenPopoverId = null;
+    const selected = scene.markers.find((marker) => marker.id === selectedId);
+    const isLinkedToken = !!(selected && selected.kind === 'token' && selected.sourcePath);
+    if (!isLinkedToken || dismissedTokenPopoverId === selected.id || document.documentElement.classList.contains('display-mode')) {
+      popover.hidden = true;
+      return;
+    }
+    const nameEl = $('tokenQuickName');
+    const shakenBtn = $('tokenQuickShaken');
+    const openBtn = $('tokenQuickOpen');
+    const isPlayer = hostGM()?.lan?.me?.role === 'player';
+    const statuses = getTokenStatuses(selected);
+    const isShaken = statuses.some((item) => String(item.id || '').toLowerCase() === 'shaken');
+    if (nameEl) nameEl.textContent = selected.name || selected.label || 'Token';
+    if (shakenBtn) {
+      shakenBtn.classList.toggle('is-active', isShaken);
+      shakenBtn.setAttribute('aria-pressed', String(isShaken));
+      shakenBtn.textContent = isShaken ? '⚡ Shaken ✓' : '⚡ Shaken';
+      shakenBtn.disabled = isPlayer;
+      shakenBtn.title = isPlayer ? 'Only the GM can toggle token status' : (isShaken ? 'Remove Shaken status' : 'Mark token as Shaken');
+    }
+    if (openBtn) {
+      openBtn.disabled = typeof hostGM()?.sidebarData?.openDocument !== 'function';
+    }
+    popover.hidden = false;
+  }
+  $('tokenQuickClose')?.addEventListener('click', () => {
+    dismissedTokenPopoverId = selectedId;
+    updateTokenQuickPopover();
+  });
+  $('tokenQuickOpen')?.addEventListener('click', () => {
+    const selected = scene.markers.find((marker) => marker.id === selectedId);
+    if (!selected?.sourcePath) return;
+    hostGM()?.ui?.setSidebarTab?.('current');
+    hostGM()?.sidebarData?.openDocument?.(selected.sourcePath)?.catch?.(() => {});
+  });
+  $('tokenQuickShaken')?.addEventListener('click', async () => {
+    const selected = scene.markers.find((marker) => marker.id === selectedId);
+    if (!selected?.sourcePath || hostGM()?.lan?.me?.role === 'player') return;
+    const docPath = String(selected.sourcePath).trim().replace(/^\.\//, '').replace(/^data\//i, '');
+    const norm = normalizeDocPath(docPath);
+    const current = getTokenStatuses(selected);
+    const wasShaken = current.some((item) => String(item.id || '').toLowerCase() === 'shaken');
+    const nextIsShaken = !wasShaken;
+    const nextList = nextIsShaken
+      ? [...current, { id: 'shaken', count: 1 }]
+      : current.filter((item) => String(item.id || '').toLowerCase() !== 'shaken');
+    tokenStatusesByPath.set(norm, nextList);
+    if (selected.name) tokenStatusesByName.set(String(selected.name).trim().toLowerCase(), nextList);
+    render();
+    ensureAnimationLoop();
+    updateTokenQuickPopover();
+    const gm = hostGM();
+    const sidebar = gm?.sidebarData;
+    const hostWin = (() => {
+      try { return window.parent !== window ? window.parent : window.opener; } catch { return null; }
+    })();
+    try {
+      let saved = false;
+      if (typeof sidebar?.updateInitiativeStatuses === 'function') {
+        saved = Boolean(await sidebar.updateInitiativeStatuses(docPath, nextList));
+      } else if (typeof sidebar?.updateInitiativeTask === 'function') {
+        saved = Boolean(await sidebar.updateInitiativeTask(docPath, 'Shaken', nextIsShaken));
+      } else {
+        status('Could not update Shaken status: character sheet link is unavailable.');
+        return;
+      }
+      if (!saved) {
+        status(`Could not save Shaken status to ${selected.name || docPath}. Check that the data folder is connected and writable.`);
+        refreshTokenStatuses();
+        return;
+      }
+      gm?.tools?.sendMessage?.({
+        type: 'gm-initiative-statuses-changed',
+        path: docPath,
+        statuses: nextList,
+      });
+      hostWin?.dispatchEvent?.(new CustomEvent('gm-active-document-statuses-changed', {
+        detail: { path: docPath, statuses: nextList },
+      }));
+      status(`${selected.name || 'Token'} is now ${nextIsShaken ? 'Shaken' : 'no longer Shaken'}.`);
+      refreshTokenStatuses();
+    } catch (error) {
+      status(`Could not update Shaken status: ${error?.message || error}`);
+      refreshTokenStatuses();
+    }
+  });
   function updateDeleteButton() {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     $('deleteMarker').disabled = !selected;
@@ -1512,6 +1613,7 @@
     updateSelectedColorControl();
     $('rotateSelectedTemplate').disabled = selected?.kind !== 'template' || selected.templateType !== 'cone';
     $('removeSelectedTemplate').disabled = selected?.kind !== 'template';
+    updateTokenQuickPopover();
   }
   function updateSelectedColorControl() {
     const marker = scene.markers.find((item) => item.id === selectedId);

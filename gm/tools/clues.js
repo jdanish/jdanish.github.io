@@ -264,12 +264,22 @@
     };
   }
 
-  function setSaveBadge(state, label) {
+  function setSaveBadge(state, detail = '') {
     const badge = $('#cluesSaveBadge');
     if (!badge) return;
-    badge.dataset.state = state;
-    badge.textContent = label;
-    badge.title = label;
+    const normalized = state === 'error' ? 'error'
+      : state === 'pending' ? 'pending'
+      : (state === 'unsaved' || state === 'empty') ? 'unsaved'
+      : 'saved';
+    const labels = {
+      saved: 'Saved',
+      pending: 'Saving…',
+      unsaved: 'Unsaved',
+      error: 'Error',
+    };
+    badge.dataset.state = normalized;
+    badge.textContent = labels[normalized];
+    badge.title = detail || labels[normalized];
   }
 
   function setStatus(message, isError = false) {
@@ -637,7 +647,7 @@
     }
     if (!activeFile) {
       store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
-      setSaveBadge('saved', 'No set');
+      setSaveBadge('unsaved', 'No active set');
       await refreshAvailableFiles();
       return;
     }
@@ -781,7 +791,7 @@
       await loadStore(nextFile);
     } else {
       store = { version: 1, name: '', updatedAt: 0, entries: [], links: [] };
-      setSaveBadge('saved', 'No set');
+      setSaveBadge('unsaved', 'No active set');
       syncFileSelect();
       pushLanActiveCluesSet('');
     }
