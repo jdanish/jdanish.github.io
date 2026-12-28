@@ -151,9 +151,11 @@
     if (!target) return null;
     const noteMatch = target.match(/^note:(.+)$/i);
     if (noteMatch) {
-      const path = noteMatch[1].replace(/\\/g, '/').replace(/^\/+/, '');
-      if (/\.md$/i.test(path) && !path.split('/').includes('..')) {
-        return { kind: 'note', path, defaultLabel: path.split('/').pop().replace(/\.md$/i, '') };
+      const rawPath = noteMatch[1].replace(/\\/g, '/').replace(/^\/+/, '');
+      const hashIdx = rawPath.indexOf('#');
+      const filePart = (hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath).trim();
+      if (/\.md$/i.test(filePart) && !filePart.split('/').includes('..')) {
+        return { kind: 'note', path: rawPath, defaultLabel: filePart.split('/').pop().replace(/\.md$/i, '') };
       }
       return null;
     }
@@ -1124,19 +1126,17 @@
       const isParty = entry.id === THE_PARTY_ID;
       inspector.hidden = false;
       inspector.innerHTML = `
-        <div class="clues-network-inspector-head">
-          <div class="clues-network-inspector-title">
-            <span class="clue-kind-badge">${escapeHtml(entry.kind.toUpperCase())}</span>
-            <strong>${escapeHtml(entry.name)}</strong>
-            <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
-            ${player || isParty ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-entry-vis" title="Toggle player visibility">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
-          </div>
-          <div class="clues-network-inspector-actions">
-            ${entry.notePath ? `<button type="button" class="text-button" data-net-action="open-note">Open note ↗</button>` : ''}
-            ${!player && !isParty ? `<button type="button" class="text-button" data-net-action="edit-entry">Edit</button>` : ''}
-            <button type="button" class="text-button" data-net-action="close" aria-label="Close details">×</button>
-          </div>
+        <div class="clues-network-inspector-corner">
+          ${!player && !isParty ? `<button type="button" class="text-button clue-icon-btn" data-net-action="edit-entry" title="Edit" aria-label="Edit">${EDIT_PENCIL_SVG}</button>` : ''}
+          <button type="button" class="text-button clue-icon-btn" data-net-action="close" title="Close details" aria-label="Close details">×</button>
         </div>
+        <div class="clues-network-inspector-title">
+          <span class="clue-kind-badge">${escapeHtml(entry.kind.toUpperCase())}</span>
+          <strong>${escapeHtml(entry.name)}</strong>
+          <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
+          ${player || isParty ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-entry-vis" title="Toggle player visibility">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
+        </div>
+        ${entry.notePath ? `<div class="clues-network-inspector-actions"><button type="button" class="text-button" data-net-action="open-note">Open note ↗</button></div>` : ''}
         ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
       `;
       inspector.querySelector('[data-net-action="toggle-entry-vis"]')?.addEventListener('click', (e) => {
@@ -1178,22 +1178,27 @@
     }
     const from = liveById.get(link.fromId);
     const to = liveById.get(link.toId);
+    const hasLinkNotes = Boolean(from?.notePath || (to?.notePath && to?.id !== from?.id));
     inspector.hidden = false;
     inspector.innerHTML = `
-      <div class="clues-network-inspector-head">
-        <div class="clues-network-inspector-title">
-          <strong>${escapeHtml(from?.name || 'Unknown')}</strong>
-          <span class="clue-link-rel">${escapeHtml(link.label)}</span>
-          <strong>${escapeHtml(to?.name || 'Unknown')}</strong>
-          ${player ? '' : `<button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-link-vis" title="Toggle player visibility">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
-        </div>
-        <div class="clues-network-inspector-actions">
-          ${player ? '' : `<button type="button" class="text-button" data-net-action="edit-link">Edit</button>`}
-          <button type="button" class="text-button" data-net-action="close" aria-label="Close details">×</button>
-        </div>
+      <div class="clues-network-inspector-corner">
+        ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-net-action="edit-link" title="Edit connection" aria-label="Edit connection">${EDIT_PENCIL_SVG}</button>`}
+        <button type="button" class="text-button clue-icon-btn" data-net-action="close" title="Close details" aria-label="Close details">×</button>
       </div>
+      <div class="clues-network-inspector-title">
+        <strong>${escapeHtml(from?.name || 'Unknown')}</strong>
+        <span class="clue-link-rel">${escapeHtml(link.label)}</span>
+        <strong>${escapeHtml(to?.name || 'Unknown')}</strong>
+        ${player ? '' : `<button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-link-vis" title="Toggle player visibility">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
+      </div>
+      ${hasLinkNotes ? `<div class="clues-network-inspector-actions">
+        ${from?.notePath ? `<button type="button" class="text-button" data-net-action="open-from-note" title="Open note for ${escapeHtml(from.name)}">${escapeHtml(from.name)} ↗</button>` : ''}
+        ${to?.notePath && to?.id !== from?.id ? `<button type="button" class="text-button" data-net-action="open-to-note" title="Open note for ${escapeHtml(to.name)}">${escapeHtml(to.name)} ↗</button>` : ''}
+      </div>` : ''}
       ${link.summary ? `<p class="clue-card-summary">${renderSummaryHtml(link.summary)}</p>` : ''}
     `;
+    inspector.querySelector('[data-net-action="open-from-note"]')?.addEventListener('click', () => openLinkedNote(from.notePath));
+    inspector.querySelector('[data-net-action="open-to-note"]')?.addEventListener('click', () => openLinkedNote(to.notePath));
     inspector.querySelector('[data-net-action="toggle-link-vis"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (isLanPlayer()) return;
