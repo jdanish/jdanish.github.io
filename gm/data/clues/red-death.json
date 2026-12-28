@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798478958002,
+  "updatedAt": 1798478984748,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -110,11 +110,11 @@
         "y": 50.4
       },
       "e_my7i43k1_7kl4y": {
-        "x": 88.3,
-        "y": 236.2
+        "x": 93.2,
+        "y": 229.8
       },
       "e_my7i4diq_li03x": {
-        "x": 0.6,
+        "x": -7,
         "y": 230.9
       },
       "__the_party__": {
