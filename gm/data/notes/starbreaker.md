@@ -1,7 +1,8 @@
 ---
 type: note
-name: Starbreaker setting
+name: Starbreaker
 ---
+
 # Starbreaker setting
 
 ![sb_logo](images/sb_logo.png)

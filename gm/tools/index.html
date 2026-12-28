@@ -59,9 +59,9 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v42-20261227">
-  <link rel="stylesheet" href="styles.css?v=gm-v42-20261227">
-  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v42-20261227">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v52-20261228">
+  <link rel="stylesheet" href="styles.css?v=gm-v52-20261228">
+  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v52-20261228">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
   <header class="topbar">
@@ -275,6 +275,7 @@
         <details class="clues-more-menu" id="cluesMoreMenu">
           <summary class="button button-secondary clues-more-trigger" aria-label="More set actions" title="More set actions">⋯</summary>
           <div class="clues-more-popover" role="menu">
+            <button type="button" class="clues-more-item" id="cluesRenameFileBtn" role="menuitem" aria-expanded="false" aria-controls="cluesFileCreateRow" title="Rename the current set">Rename…</button>
             <button type="button" class="clues-more-item" id="cluesSaveAsBtn" role="menuitem" aria-expanded="false" aria-controls="cluesFileCreateRow" title="Save a copy of the current set to a new file">Save as…</button>
             <button type="button" class="clues-more-item" id="cluesExportBtn" role="menuitem">Export JSON</button>
             <label class="clues-more-item clues-import-label" role="menuitem">Import JSON<input type="file" id="cluesImportInput" accept=".json,application/json" hidden></label>
@@ -330,6 +331,9 @@
               <div class="clues-note-picker" id="clueNotePicker" hidden>
                 <div class="clues-note-picker-row">
                   <select id="clueNotePickerSelect" aria-label="Choose a character, monster, or note"></select>
+                  <select id="clueNoteHeadingSelect" aria-label="Sub-heading to open to in the linked note" title="Open to section in linked note (optional)">
+                    <option value="">Top of linked note</option>
+                  </select>
                   <button type="button" class="button button-primary" id="clueNotePickerApply">Use</button>
                   <button type="button" class="button button-secondary" id="clueNotePickerNewBtn" aria-expanded="false" aria-controls="clueNoteCreateRow">＋ New note</button>
                   <button type="button" class="button button-secondary" id="clueNotePickerCancel">Cancel</button>
@@ -433,7 +437,7 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="app.js?v=gm-v42-20261227"></script>
-  <script src="clues.js?v=gm-v42-20261227"></script>
+  <script src="app.js?v=gm-v52-20261228"></script>
+  <script src="clues.js?v=gm-v52-20261228"></script>
 </body>
 </html>

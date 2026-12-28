@@ -200,6 +200,33 @@
     event.preventDefault();
   }
 
+  function savePersistedBounds() {
+    const key = state.current?.persistKey;
+    if (!key || !state.panelEl || state.rootEl?.hidden) return;
+    try {
+      const rect = state.panelEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const payload = {
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+      localStorage.setItem(`gm-popup-bounds:${key}`, JSON.stringify(payload));
+    } catch {}
+  }
+
+  function loadPersistedBounds(key) {
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(`gm-popup-bounds:${key}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return parsed;
+    } catch { return null; }
+  }
+
   function endDrag(event) {
     if (!state.dragging || event.pointerId !== state.dragging.pointerId) return;
     try {
@@ -209,12 +236,19 @@
     }
     state.dragging = null;
     state.panelEl?.classList.remove('dragging');
+    savePersistedBounds();
   }
 
   function bindDragLifecycle() {
     if (state.bound) return;
     document.addEventListener('pointermove', onDragMove);
-    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointerup', (event) => {
+      const wasDragging = Boolean(state.dragging);
+      endDrag(event);
+      if (!wasDragging && state.current?.persistKey && !state.rootEl?.hidden) {
+        savePersistedBounds();
+      }
+    });
     document.addEventListener('pointercancel', endDrag);
     state.bound = true;
   }
@@ -226,16 +260,28 @@
 
     if (!state.rootEl.hidden) hide();
 
+    const persistKey = typeof options.persistKey === 'string' && options.persistKey.trim()
+      ? options.persistKey.trim()
+      : '';
+    const saved = loadPersistedBounds(persistKey);
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+
     state.current = {
       anchor: options.anchor || null,
-      left: options.x != null && Number.isFinite(Number(options.x)) ? Number(options.x) : null,
-      top: options.y != null && Number.isFinite(Number(options.y)) ? Number(options.y) : null,
+      left: saved && Number.isFinite(Number(saved.left))
+        ? Number(saved.left)
+        : (options.x != null && Number.isFinite(Number(options.x)) ? Number(options.x) : null),
+      top: saved && Number.isFinite(Number(saved.top))
+        ? Number(saved.top)
+        : (options.y != null && Number.isFinite(Number(options.y)) ? Number(options.y) : null),
       onClose: typeof options.onClose === 'function' ? options.onClose : null,
       beforeClose: typeof options.beforeClose === 'function' ? options.beforeClose : null,
       closeOnScroll: options.closeOnScroll !== false,
       closeOnOutsidePointerDown: options.closeOnOutsidePointerDown !== false,
       closeOnEscape: options.closeOnEscape !== false,
       resizable: options.resizable === true,
+      persistKey,
       modal: options.modal !== false,
       offsetY: Number.isFinite(Number(options.offsetY)) ? Number(options.offsetY) : 0,
     };
@@ -244,10 +290,20 @@
     state.panelEl.className = `gm-popup${options.className ? ` ${options.className}` : ''}${options.resizable ? ' gm-popup-resizable' : ''}`;
     state.titleEl.textContent = options.title || '';
 
-    if (options.width) {
+    if (saved && Number.isFinite(Number(saved.width)) && Number(saved.width) > 100) {
+      const clampedW = clamp(Number(saved.width), 240, Math.max(240, vw - MARGIN * 2));
+      state.panelEl.style.width = `${clampedW}px`;
+    } else if (options.width) {
       state.panelEl.style.width = typeof options.width === 'number' ? `${options.width}px` : String(options.width);
     } else {
       state.panelEl.style.removeProperty('width');
+    }
+
+    if (saved && Number.isFinite(Number(saved.height)) && Number(saved.height) > 100) {
+      const clampedH = clamp(Number(saved.height), 180, Math.max(180, vh - MARGIN * 2));
+      state.panelEl.style.height = `${clampedH}px`;
+    } else {
+      state.panelEl.style.removeProperty('height');
     }
 
     setContent(options.content || '');
@@ -258,12 +314,12 @@
 
     window.setTimeout(() => {
       const centered = getCenteredPosition();
-      const { height, vh } = measure();
+      const { height, vh: curVh } = measure();
       const positioned = {
         left: Number.isFinite(state.current.left) ? state.current.left : centered.left,
         top: Number.isFinite(state.current.top)
           ? state.current.top
-          : clamp(centered.top + state.current.offsetY, MARGIN, Math.max(MARGIN, vh - height - MARGIN)),
+          : clamp(centered.top + state.current.offsetY, MARGIN, Math.max(MARGIN, curVh - height - MARGIN)),
       };
       state.current.left = positioned.left;
       state.current.top = positioned.top;
@@ -282,6 +338,7 @@
 
   function hide() {
     if (!state.rootEl || state.rootEl.hidden) return;
+    savePersistedBounds();
     const beforeClose = state.current?.beforeClose || null;
     let allowClose = true;
     if (beforeClose) {

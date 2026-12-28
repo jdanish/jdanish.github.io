@@ -5,8 +5,9 @@ portrait: images/darqnight_portrait.png
 statuses: []
 ---
 
-**Setting**: [[note:notes/starbreaker-setting.md|Starbreaker setting]] \
-**Adventure**: [[note:notes/red-death-adventure.md|Red Death Adventure]]
+**Setting**: [[note:notes/starbreaker.md|Starbreaker]] \
+**Adventure**: [[note:notes/red-death.md|Red Death]] \ 
+**Aliases**: [[note:notes/red-death.md#Mine|Red Death — Mine]]
 
 # Darq Night
 

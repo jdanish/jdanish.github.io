@@ -375,14 +375,49 @@
 
   function syncClearNoteButton() {
     const clearBtn = $('#clueClearNoteLink');
+    const insertBtn = $('#clueInsertNoteLink');
     const input = $('#clueEntryNotePath');
-    if (clearBtn && input) clearBtn.hidden = !String(input.value || '').trim();
+    const hasLink = Boolean(String(input?.value || '').trim());
+    if (clearBtn && input) clearBtn.hidden = !hasLink;
+    if (insertBtn) insertBtn.textContent = hasLink ? 'Update link' : 'Insert link';
   }
 
-  async function populateNotePicker() {
+  const EDIT_PENCIL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4 16.5V20h3.5L18.2 9.3l-3.5-3.5L4 16.5Zm15.7-9.9c.4-.4.4-1 0-1.4l-1.9-1.9c-.4-.4-1-.4-1.4 0l-1.1 1.1 3.5 3.5 1.1-1.3Z"/></svg>';
+
+  async function loadClueNoteHeadings(docPath, preferredHeading = '') {
+    const headingSelect = $('#clueNoteHeadingSelect');
+    if (!headingSelect) return;
+    headingSelect.replaceChildren(new Option('Top of linked note', ''));
+    const cleanPath = String(docPath || '').trim();
+    if (!cleanPath || typeof parentGM()?.data?.readFile !== 'function') return;
+    try {
+      const raw = await parentGM().data.readFile(cleanPath);
+      if ($('#clueNotePickerSelect')?.value !== cleanPath || typeof raw !== 'string') return;
+      const body = raw.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '');
+      const seen = new Set();
+      body.split(/\r?\n/).forEach((line) => {
+        const m = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+        if (!m) return;
+        const level = m[1].length;
+        const text = m[2].replace(/[*_`~]/g, '').replace(/\|/g, '—').trim();
+        if (!text || seen.has(text.toLowerCase())) return;
+        seen.add(text.toLowerCase());
+        const opt = new Option(`${'  '.repeat(Math.max(0, level - 1))}${text}`, text);
+        headingSelect.appendChild(opt);
+      });
+      const targetHeading = String(preferredHeading || '').trim().toLowerCase();
+      if (targetHeading) {
+        const match = Array.from(headingSelect.options).find((o) => o.value.toLowerCase() === targetHeading);
+        if (match) headingSelect.value = match.value;
+      }
+    } catch {}
+  }
+
+  async function populateNotePicker(preferredPath = '', preferredHeading = '') {
     const select = $('#clueNotePickerSelect');
     if (!select) return;
     select.replaceChildren();
+    $('#clueNoteHeadingSelect')?.replaceChildren(new Option('Top of linked note', ''));
     try {
       const documents = await parentGM()?.sidebarData?.listDocuments?.() || [];
       const filtered = documents.filter((item) => /^(characters|notes|monsters)\//i.test(item.path || ''));
@@ -396,6 +431,12 @@
         opt.dataset.docName = name;
         select.appendChild(opt);
       });
+      const targetPath = String(preferredPath || '').trim().toLowerCase();
+      if (targetPath) {
+        const match = Array.from(select.options).find((o) => o.value.toLowerCase() === targetPath);
+        if (match) select.value = match.value;
+      }
+      await loadClueNoteHeadings(select.value, preferredHeading);
     } catch {
       select.appendChild(new Option('Could not load documents', ''));
     }
@@ -530,8 +571,10 @@
   function syncFileSelect() {
     const select = $('#cluesFileSelect');
     const delBtn = $('#cluesDeleteFileBtn');
+    const renameBtn = $('#cluesRenameFileBtn');
     const saveAsBtn = $('#cluesSaveAsBtn');
     if (delBtn) delBtn.disabled = !activeFile;
+    if (renameBtn) renameBtn.disabled = !activeFile;
     if (saveAsBtn) saveAsBtn.disabled = !activeFile;
     if (!select) return;
     select.replaceChildren();
@@ -698,6 +741,7 @@
     if (row) row.hidden = true;
     if (input) input.value = '';
     $('#cluesNewFileBtn')?.setAttribute('aria-expanded', 'false');
+    $('#cluesRenameFileBtn')?.setAttribute('aria-expanded', 'false');
     $('#cluesSaveAsBtn')?.setAttribute('aria-expanded', 'false');
   }
 
@@ -709,10 +753,21 @@
     if (!row || !input) return;
     row.hidden = false;
     $('#cluesNewFileBtn')?.setAttribute('aria-expanded', String(mode === 'new'));
+    $('#cluesRenameFileBtn')?.setAttribute('aria-expanded', String(mode === 'rename'));
     $('#cluesSaveAsBtn')?.setAttribute('aria-expanded', String(mode === 'save-as'));
-    if (confirmBtn) confirmBtn.textContent = mode === 'save-as' ? 'Save copy' : 'Create';
-    input.value = mode === 'save-as' ? (store.name ? `${store.name} Copy` : '') : '';
-    input.placeholder = mode === 'save-as' ? 'New file name for copy…' : 'Set name (e.g. Deadlands Act 1)…';
+    if (confirmBtn) {
+      confirmBtn.textContent = mode === 'rename' ? 'Rename' : mode === 'save-as' ? 'Save copy' : 'Create';
+    }
+    if (mode === 'rename') {
+      input.value = store.name || displayNameForFile(activeFile) || '';
+      input.placeholder = 'New name for this set…';
+    } else if (mode === 'save-as') {
+      input.value = store.name ? `${store.name} Copy` : '';
+      input.placeholder = 'New file name for copy…';
+    } else {
+      input.value = '';
+      input.placeholder = 'Set name (e.g. Deadlands Act 1)…';
+    }
     input.focus();
     input.select();
   }
@@ -723,6 +778,15 @@
     if (!rawName) {
       input?.focus();
       setStatus('Enter a name for the set.', true);
+      return;
+    }
+    if (fileCreateMode === 'rename') {
+      if (!activeFile) return;
+      store = { ...store, name: rawName, updatedAt: Date.now() };
+      closeFileCreateRow();
+      await persistStore(`Renamed set to "${rawName}".`, { showStatus: true });
+      await refreshAvailableFiles();
+      render();
       return;
     }
     let candidate = `${SETS_DIR}/${slugifySetName(rawName)}.json`;
@@ -839,11 +903,25 @@
   function openLinkedNote(notePath) {
     const gm = parentGM();
     if (!notePath || !gm) return;
+    const raw = String(notePath).trim();
+    const hashIdx = raw.indexOf('#');
+    const path = (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
+    const heading = hashIdx >= 0 ? raw.slice(hashIdx + 1).trim() : '';
+    if (!path) return;
     if (typeof gm.sidebarData?.openDocument === 'function') {
-      gm.sidebarData.openDocument(notePath).catch(() => {});
       gm.ui?.setSidebarTab?.('current');
+      Promise.resolve(gm.sidebarData.openDocument(path))
+        .then(() => {
+          if (!heading || typeof gm.sidebarData?.scrollToHeading !== 'function') return;
+          const tryScroll = (attempts = 6) => {
+            if (gm.sidebarData.scrollToHeading(heading)) return;
+            if (attempts > 0) window.setTimeout(() => tryScroll(attempts - 1), 60);
+          };
+          requestAnimationFrame(() => tryScroll());
+        })
+        .catch(() => {});
     } else if (typeof gm.ui?.openNoteLink === 'function') {
-      gm.ui.openNoteLink(notePath);
+      gm.ui.openNoteLink(path);
     }
   }
 
@@ -1473,7 +1551,7 @@
             ${hasSummary ? `<button type="button" class="text-button clue-summary-toggle" data-action="toggle-summary" aria-expanded="${isSummaryExpanded}" title="${isSummaryExpanded ? 'Hide details' : 'Show details'}">${isSummaryExpanded ? '▾' : '▸'} Details</button>` : ''}
             <button type="button" class="text-button clue-links-toggle" data-action="toggle-links" aria-expanded="${isExpanded}" title="${isExpanded ? 'Hide connections' : 'Show connections'}">${isExpanded ? '▾' : '▸'} ${relCount} connection${relCount === 1 ? '' : 's'}</button>
             ${entry.notePath ? `<button type="button" class="text-button" data-action="open-note">Open note ↗</button>` : ''}
-            ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">✎</button>
+            ${player ? '' : `<button type="button" class="text-button clue-icon-btn" data-action="edit" title="Edit" aria-label="Edit">${EDIT_PENCIL_SVG}</button>
             <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete" title="Delete" aria-label="Delete">🗑</button>`}
           </div>
           ${isSummaryExpanded ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
@@ -1511,7 +1589,7 @@
                 const editBtn = document.createElement('button');
                 editBtn.type = 'button';
                 editBtn.className = 'text-button clue-icon-btn';
-                editBtn.textContent = '✎';
+                editBtn.innerHTML = EDIT_PENCIL_SVG;
                 editBtn.title = 'Edit connection';
                 editBtn.setAttribute('aria-label', 'Edit connection');
                 editBtn.addEventListener('click', () => openLinkEditor(link));
@@ -1617,7 +1695,7 @@
             </div>
             ${player ? '' : `<div class="clue-link-actions">
               <button type="button" class="clue-vis-toggle${link.playerSafe ? ' is-safe' : ''}" data-action="toggle-link-vis">${link.playerSafe ? 'Player-safe' : 'GM secret'}</button>
-              <button type="button" class="text-button clue-icon-btn" data-action="edit-link" title="Edit connection" aria-label="Edit connection">✎</button>
+              <button type="button" class="text-button clue-icon-btn" data-action="edit-link" title="Edit connection" aria-label="Edit connection">${EDIT_PENCIL_SVG}</button>
               <button type="button" class="text-button clue-icon-btn is-danger" data-action="delete-link" title="Delete connection" aria-label="Delete connection">🗑</button>
             </div>`}
           </div>
@@ -1764,7 +1842,17 @@
       const opening = picker.hidden;
       picker.hidden = !opening;
       btn?.setAttribute('aria-expanded', String(opening));
-      if (opening) await populateNotePicker();
+      if (opening) {
+        const raw = String($('#clueEntryNotePath')?.value || '').trim();
+        const hashIdx = raw.indexOf('#');
+        const currentPath = (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
+        const currentHeading = hashIdx >= 0 ? raw.slice(hashIdx + 1).trim() : '';
+        await populateNotePicker(currentPath, currentHeading);
+      }
+    });
+
+    $('#clueNotePickerSelect')?.addEventListener('change', () => {
+      loadClueNoteHeadings($('#clueNotePickerSelect')?.value || '');
     });
 
     $('#clueNotePickerApply')?.addEventListener('click', () => {
@@ -1772,7 +1860,8 @@
       const opt = select?.selectedOptions?.[0];
       const pathVal = opt?.value || '';
       if (!pathVal) return;
-      $('#clueEntryNotePath').value = pathVal;
+      const heading = String($('#clueNoteHeadingSelect')?.value || '').replace(/[\[\]#|\r\n]/g, ' ').trim();
+      $('#clueEntryNotePath').value = heading ? `${pathVal}#${heading}` : pathVal;
       if (!editingId && /^(characters|monsters)\//i.test(pathVal)) {
         const kindSel = $('#clueEntryKind');
         const nextKind = /^characters\//i.test(pathVal) ? 'pc' : 'npc';
@@ -2072,6 +2161,14 @@ ${summary}` : `# ${noteName}`;
     });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && moreMenu?.open) closeMoreMenu();
+    });
+
+    $('#cluesRenameFileBtn')?.addEventListener('click', () => {
+      closeMoreMenu();
+      if (isLanPlayer() || !activeFile) return;
+      const row = $('#cluesFileCreateRow');
+      if (row && !row.hidden && fileCreateMode === 'rename') closeFileCreateRow();
+      else openFileCreateRow('rename');
     });
 
     $('#cluesSaveAsBtn')?.addEventListener('click', () => {

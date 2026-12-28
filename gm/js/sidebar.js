@@ -123,11 +123,18 @@ window.SIDEBAR_SECTIONS = [];
 
     const noteMatch = String(target || '').trim().match(/^note:(.+)$/i);
     if (noteMatch) {
-      const notePath = noteMatch[1].trim().replace(/\\/g, '/').replace(/^\/+/, '');
+      const rawNote = noteMatch[1].trim();
+      const hashIdx = rawNote.indexOf('#');
+      const notePath = (hashIdx >= 0 ? rawNote.slice(0, hashIdx) : rawNote).trim().replace(/\\/g, '/').replace(/^\/+/, '');
+      let noteHeading = hashIdx >= 0 ? rawNote.slice(hashIdx + 1).trim() : '';
+      if (noteHeading) {
+        try { noteHeading = decodeURIComponent(noteHeading); } catch {}
+      }
       if (/\.md$/i.test(notePath) && !notePath.split('/').includes('..')) {
         const safePath = escapeHtml(notePath);
-        const safeLabel = renderLabel(label || notePath);
-        return `<a class="sidebar-note-link" href="#" data-note-path="${safePath}"><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${safeLabel}</a>`;
+        const headingAttr = noteHeading ? ` data-note-heading="${escapeHtml(noteHeading)}"` : '';
+        const safeLabel = renderLabel(label || (noteHeading ? `${notePath} · ${noteHeading}` : notePath));
+        return `<a class="sidebar-note-link" href="#" data-note-path="${safePath}"${headingAttr}><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${safeLabel}</a>`;
       }
     }
 
@@ -1436,6 +1443,52 @@ window.SIDEBAR_SECTIONS = [];
       handleMarkdownTaskChange(input, event);
     }
   }, true);
+  function normalizeHeadingLookup(value) {
+    return String(value || '')
+      .replace(/[*_`~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+  function scrollSidebarToHeading(heading) {
+    const target = normalizeHeadingLookup(heading);
+    if (!target) return false;
+    const root = document.getElementById('sidebarCurrentPanel')
+      || document.getElementById('sidebarCurrentPanelBody')
+      || document.querySelector('.current-subtab-panels')
+      || document.querySelector('.sidebar-markdown-view')
+      || document.getElementById('sidebarBody');
+    if (!root) return false;
+
+    // If a top-level heading is rendered as a Current sub-tab button, activate that tab first.
+    const subTabs = Array.from(root.querySelectorAll('button[data-current-subtab]'));
+    const matchingTab = subTabs.find((btn) => normalizeHeadingLookup(btn.textContent) === target)
+      || subTabs.find((btn) => normalizeHeadingLookup(btn.textContent).includes(target));
+    if (matchingTab && !matchingTab.classList.contains('active')) {
+      matchingTab.click();
+    }
+
+    const searchScope = root.querySelector('.current-subtab-panel:not([hidden])')
+      || root.querySelector('.current-subtab-panels')
+      || root;
+    const candidates = Array.from(searchScope.querySelectorAll('h1, h2, h3, h4, h5, h6, summary, .sidebar-section-title, .sidebar-block-title'));
+    const match = candidates.find((el) => normalizeHeadingLookup(el.textContent) === target)
+      || candidates.find((el) => normalizeHeadingLookup(el.textContent).includes(target));
+    if (!match) return Boolean(matchingTab);
+
+    let parent = match.parentElement;
+    while (parent && parent !== document.body) {
+      if (parent.tagName === 'DETAILS' && !parent.open) parent.open = true;
+      parent = parent.parentElement;
+    }
+
+    match.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    match.classList.remove('sidebar-heading-target-flash');
+    void match.offsetWidth;
+    match.classList.add('sidebar-heading-target-flash');
+    window.setTimeout(() => match.classList.remove('sidebar-heading-target-flash'), 1700);
+    return true;
+  }
   document.addEventListener('click', (event) => {
     const mapLink = event.target?.closest?.('.sidebar-map-link[data-map-path]');
     if (mapLink) {
@@ -1460,9 +1513,19 @@ window.SIDEBAR_SECTIONS = [];
       event.preventDefault();
       event.stopPropagation();
       const path = String(noteLink.dataset.notePath || '');
-      window.GM.sidebarData?.openDocument?.(path).catch?.((error) => {
-        window.GM.ui?.showToast?.(`Could not open note: ${error?.message || error}`);
-      });
+      const heading = String(noteLink.dataset.noteHeading || '').trim();
+      Promise.resolve(window.GM.sidebarData?.openDocument?.(path))
+        .then(() => {
+          if (!heading) return;
+          const tryScroll = (attempts = 6) => {
+            if (scrollSidebarToHeading(heading)) return;
+            if (attempts > 0) window.setTimeout(() => tryScroll(attempts - 1), 60);
+          };
+          requestAnimationFrame(() => tryScroll());
+        })
+        .catch?.((error) => {
+          window.GM.ui?.showToast?.(`Could not open note: ${error?.message || error}`);
+        });
       return;
     }
     const input = event.target?.closest?.('.sidebar-task-checkbox')
@@ -1813,8 +1876,18 @@ window.SIDEBAR_SECTIONS = [];
     const body = String(updatedMarkdown || '').trim();
     const updatedRaw = `---\n${frontMatterLines.join('\n')}\n---\n\n${body}\n`;
 
-    if (newPath !== oldPath) await window.GM.data.renameFile(oldPath, newPath);
+    let moveResult = null;
+    if (newPath !== oldPath) {
+      moveResult = typeof window.GM.data.moveDocumentFile === 'function'
+        ? await window.GM.data.moveDocumentFile(oldPath, newPath)
+        : await window.GM.data.renameFile(oldPath, newPath);
+    }
     await window.GM.data.writeFile(newPath, updatedRaw);
+    if (moveResult?.updatedReferences) {
+      window.GM.ui?.showToast?.(`Renamed and updated ${moveResult.updatedReferences} note link${moveResult.updatedReferences === 1 ? '' : 's'}.`);
+    } else if (moveResult?.linkUpdateError) {
+      window.GM.ui?.showToast?.(`Renamed, but some note links could not be updated: ${moveResult.linkUpdateError}`);
+    }
 
     activeDocumentPath = newPath;
     activeDocumentMeta = { ...activeDocumentMeta, path: newPath, name: cleaned, type: activeDocumentMeta.type || 'note' };
@@ -1918,6 +1991,7 @@ window.SIDEBAR_SECTIONS = [];
     listDocuments,
     loadDocument: openDocument,
     openDocument,
+    scrollToHeading: scrollSidebarToHeading,
     closeDocument,
     getActiveDocument,
     refreshActiveDocumentIfChanged,

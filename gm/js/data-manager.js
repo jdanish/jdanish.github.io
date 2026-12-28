@@ -366,7 +366,7 @@
 
   async function renameFile(oldPath, newPath) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
-    if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    if (!state.lanMode && !state.directoryHandle) throw new Error('No data folder is connected.');
     const oldNormalized = normalizePath(oldPath);
     const newNormalized = normalizePath(newPath);
     if (!oldNormalized || !newNormalized) throw new Error('Both file paths are required.');
@@ -389,14 +389,14 @@
     const movedPath = await renameFile(oldNormalized, newNormalized);
     const escapedPath = oldNormalized.split('/').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]');
     const linkPatterns = [
-      new RegExp(`(\\[\\[\\s*note:)${escapedPath}(?=\\s*(?:\\||\\]\\]))`, 'gi'),
-      new RegExp(`(\\]\\(\\s*note:)${escapedPath}(?=\\s*\\))`, 'gi'),
+      new RegExp(`(\\[\\[\\s*note:)${escapedPath}(?=\\s*(?:\\||#|\\]\\]))`, 'gi'),
+      new RegExp(`(\\]\\(\\s*note:)${escapedPath}(?=\\s*(?:#|\\)))`, 'gi'),
     ];
     let updatedReferences = 0;
     let linkUpdateError = '';
     try {
-      const markdownPaths = (await listFiles()).filter((path) => /\.md$/i.test(path));
-      for (const path of markdownPaths) {
+      const targetPaths = (await listFiles()).filter((path) => /\.md$/i.test(path) || /(?:^|\/)clues\/[^/]+\.json$/i.test(path));
+      for (const path of targetPaths) {
         const contents = await readFile(path);
         if (contents === null) continue;
         let updated = contents;

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "name": "Red Death",
+  "updatedAt": 1798478396836,
+  "entries": [
+    {
+      "id": "e_my7i43k1_7kl4y",
+      "kind": "pc",
+      "name": "Darq Night",
+      "status": "Active",
+      "summary": "",
+      "notePath": "characters/darq-night.md",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my7i4diq_li03x",
+      "kind": "pc",
+      "name": "Spatula",
+      "status": "Active",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my7i4wwn_xmtld",
+      "kind": "npc",
+      "name": "Red Death",
+      "status": "Ally",
+      "summary": "Our boss!",
+      "notePath": "notes/red-death.md#Red Death",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my7i5927_mjvzt",
+      "kind": "npc",
+      "name": "Krix Venom",
+      "status": "Ally",
+      "summary": "",
+      "notePath": "notes/red-death.md#Krix Venom",
+      "playerSafe": false
+    },
+    {
+      "id": "e_my7iixmp_2i48l",
+      "kind": "faction",
+      "name": "Void",
+      "status": "Neutral",
+      "summary": "See more at [[starbreaker_core/153?highlight=VOID|VOID]]",
+      "notePath": "",
+      "playerSafe": false
+    }
+  ],
+  "links": [
+    {
+      "id": "l_my7ic2wj_l0r9b",
+      "fromId": "__the_party__",
+      "toId": "e_my7i4wwn_xmtld",
+      "label": "Works for",
+      "summary": "",
+      "playerSafe": false
+    }
+  ],
+  "networkLayout": {
+    "positions": {
+      "e_my7i5927_mjvzt": {
+        "x": 450,
+        "y": 58
+      },
+      "e_my7i4wwn_xmtld": {
+        "x": 239.7,
+        "y": 50.4
+      },
+      "e_my7i43k1_7kl4y": {
+        "x": 822,
+        "y": 442
+      },
+      "e_my7i4diq_li03x": {
+        "x": 78,
+        "y": 442
+      },
+      "__the_party__": {
+        "x": 34.8,
+        "y": 50.3
+      }
+    },
+    "viewBox": {
+      "x": 0,
+      "y": 0,
+      "w": 900,
+      "h": 500
+    }
+  }
+}
