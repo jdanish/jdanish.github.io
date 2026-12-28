@@ -687,7 +687,11 @@
       if (!book) return;
 
       button.textContent = `${book.title} · p. ${getDisplayPage(tab)}`;
-      button.classList.toggle('active', !document.querySelector('.main')?.classList.contains('tools-mode') && tab === getCurrentTab());
+      const isActiveTab = !document.querySelector('.main')?.classList.contains('tools-mode') && tab === getCurrentTab();
+      button.classList.toggle('active', isActiveTab);
+      if (isActiveTab && dom.tabsEl?.contains(button)) {
+        button.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
       button.classList.toggle('loading', Boolean(window.GM.pdfviewer?.isTabLoading?.(tab)));
       const isLan = window.GM.data?.getStatus?.().mode === 'lan';
       const exists = lanPdfAvailability.get(tab);
@@ -6612,11 +6616,8 @@
       dom.pageLinksEl.appendChild(btn);
     });
 
-    // Keep book tabs inside the same collapsible navigation strip as pages/bookmarks.
     if (dom.tabsEl) {
-      dom.tabsEl.classList.add('books-inside-navigation');
-      // Books first, then built-in pages/bookmarks.
-      dom.pageLinksEl.prepend(dom.tabsEl);
+      dom.tabsEl.classList.remove('books-inside-navigation');
     }
 
     window.GM.bookmarks?.render?.(tab, dom.pageLinksEl);

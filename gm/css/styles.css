@@ -6437,3 +6437,142 @@ html[data-theme="light"] .gm-rule-preview {
 :root[data-theme="light"] .gm-visibility-dot[data-visibility-state="gm-only"] {
   color: #2563eb;
 }
+
+/* Compact two-row Rulebooks chrome: Books + book tabs (row 1), page/bookmark tabs (row 2) */
+.rulebooks-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.main.tools-mode .rulebooks-bar,
+.main.chat-mode .rulebooks-bar,
+.main.map-mode .rulebooks-bar,
+.main.sessions-mode .rulebooks-bar {
+  display: none !important;
+}
+.rulebooks-bar > .rulebooks-controls {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-theme="light"] .rulebooks-bar > .rulebooks-controls {
+  background: transparent;
+  border: 0;
+}
+.rulebooks-bar > .rulebooks-controls .rulebook-control-group {
+  padding: 2px;
+  gap: 2px;
+}
+.rulebooks-bar > .rulebooks-controls .rulebook-control-primary {
+  min-height: 30px;
+  padding: 4px 9px;
+  gap: 6px;
+  font-size: 12px;
+}
+.rulebooks-bar > .rulebooks-controls .rulebook-control-primary .nav-icon {
+  width: 15px;
+  height: 15px;
+}
+.rulebooks-bar > .rulebooks-controls .rulebook-control-secondary {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px 6px;
+}
+.rulebooks-bar > #tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.rulebooks-bar > #tabs > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.viewer-shell > .topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  min-width: 0;
+}
+.viewer-shell > .topbar:has(#pageLinks:empty) {
+  display: none;
+}
+.viewer-shell > .topbar > #pageLinks {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+}
+.viewer-shell > .topbar > #pageLinks .page-link {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.pdf-viewer-popout-btn {
+  position: absolute;
+  top: 44px;
+  right: 20px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  opacity: 0.78;
+  transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.pdf-viewer-popout-btn:hover,
+.pdf-viewer-popout-btn:focus-visible {
+  opacity: 1;
+  background: rgba(30, 41, 59, 0.92);
+  border-color: var(--accent, #6ea8fe);
+  color: #fff;
+}
+html[data-theme="light"] .pdf-viewer-popout-btn {
+  border-color: rgba(15, 23, 42, 0.18);
+  background: rgba(255, 255, 255, 0.82);
+  color: #0f172a;
+}
+html[data-theme="light"] .pdf-viewer-popout-btn:hover,
+html[data-theme="light"] .pdf-viewer-popout-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #64748b;
+}
+.main.tools-mode .pdf-viewer-popout-btn,
+.main.chat-mode .pdf-viewer-popout-btn,
+.main.map-mode .pdf-viewer-popout-btn,
+.main.sessions-mode .pdf-viewer-popout-btn {
+  display: none !important;
+}
+

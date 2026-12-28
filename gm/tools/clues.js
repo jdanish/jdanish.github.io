@@ -2064,7 +2064,18 @@ ${summary}` : `# ${noteName}`;
       else openFileCreateRow('new');
     });
 
+    const moreMenu = $('#cluesMoreMenu');
+    const closeMoreMenu = () => { if (moreMenu) moreMenu.open = false; };
+    document.addEventListener('click', (event) => {
+      if (!moreMenu?.open) return;
+      if (!moreMenu.contains(event.target)) closeMoreMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && moreMenu?.open) closeMoreMenu();
+    });
+
     $('#cluesSaveAsBtn')?.addEventListener('click', () => {
+      closeMoreMenu();
       if (isLanPlayer()) return;
       const row = $('#cluesFileCreateRow');
       if (row && !row.hidden && fileCreateMode === 'save-as') closeFileCreateRow();
@@ -2077,6 +2088,7 @@ ${summary}` : `# ${noteName}`;
     });
     $('#cluesFileCreateCancel')?.addEventListener('click', closeFileCreateRow);
     $('#cluesDeleteFileBtn')?.addEventListener('click', () => {
+      closeMoreMenu();
       if (isLanPlayer()) return;
       deleteActiveSet();
     });
@@ -2134,6 +2146,8 @@ ${summary}` : `# ${noteName}`;
     });
 
     $('#cluesExportBtn')?.addEventListener('click', () => {
+      const moreMenu = $('#cluesMoreMenu');
+      if (moreMenu) moreMenu.open = false;
       const filename = activeFile.split('/').pop() || DEFAULT_DATA_FILE;
       const blob = new Blob([JSON.stringify(store, null, 2) + '\n'], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -2146,6 +2160,8 @@ ${summary}` : `# ${noteName}`;
     });
 
     $('#cluesImportInput')?.addEventListener('change', async (e) => {
+      const moreMenu = $('#cluesMoreMenu');
+      if (moreMenu) moreMenu.open = false;
       if (isLanPlayer()) return;
       const file = e.target.files?.[0];
       if (!file) return;

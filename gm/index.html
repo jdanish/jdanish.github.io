@@ -33,9 +33,9 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/theme.css?v=gm-v37-20261227">
-  <link rel="stylesheet" href="css/styles.css?v=gm-v37-20261227">
-  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v37-20261227">
+  <link rel="stylesheet" href="css/theme.css?v=gm-v41-20261227">
+  <link rel="stylesheet" href="css/styles.css?v=gm-v41-20261227">
+  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v41-20261227">
 </head>
 <body>
   <div class="app">
@@ -93,23 +93,24 @@
         </div>
       </div>
 
-      <div class="rulebooks-controls" aria-label="Rulebook controls">
-        <div class="rulebook-control-group" role="group" aria-label="Book controls">
-          <button id="bookVisibilityButton" type="button" class="rulebook-control-primary" aria-label="Choose visible books" title="Choose visible books"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Books</span></button>
-          <button id="openPdfNativeButton" type="button" class="rulebook-control-secondary icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
+      <div class="rulebooks-bar" aria-label="Rulebooks bar">
+        <div class="rulebooks-controls" aria-label="Rulebook controls">
+          <div class="rulebook-control-group" role="group" aria-label="Book controls">
+            <button id="bookVisibilityButton" type="button" class="rulebook-control-primary" aria-label="Choose visible books" title="Choose visible books"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Books</span></button>
+          </div>
         </div>
+        <div class="tabs" id="tabs"></div>
       </div>
-
-      <div class="tabs" id="tabs"></div>
 
       <section class="viewer-shell">
         <div class="topbar">
           <div class="pages" id="pageLinks"></div>
         </div>
         <div class="frame" id="viewerFrame">
+          <button id="openPdfNativeButton" type="button" class="pdf-viewer-popout-btn icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
           <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=clues-v35-20261227" title="Savage Worlds table tools" loading="lazy"></iframe>
           <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=clues-v35-20261227" title="LAN session chat" loading="eager"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v37-20261227" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v41-20261227" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
       <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
@@ -284,23 +285,23 @@
   </dialog>
 
   <script src="js/utils.js"></script>
-  <script src="data/config.js?v=gm-v37-20261227"></script>
+  <script src="data/config.js?v=gm-v41-20261227"></script>
   <script src="libs/codemirror/lib/codemirror.js"></script>
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
-  <script src="js/sidebar.js?v=gm-v37-20261227"></script>
-  <script src="js/storage.js?v=gm-v37-20261227"></script>
-  <script src="js/popup.js?v=gm-v37-20261227"></script>
-  <script src="js/bookmarks.js?v=gm-v37-20261227"></script>
+  <script src="js/sidebar.js?v=gm-v41-20261227"></script>
+  <script src="js/storage.js?v=gm-v41-20261227"></script>
+  <script src="js/popup.js?v=gm-v41-20261227"></script>
+  <script src="js/bookmarks.js?v=gm-v41-20261227"></script>
   <script src="js/notes.js"></script>
-  <script src="js/capture.js?v=gm-v37-20261227"></script>
-  <script src="js/search.js?v=gm-v37-20261227"></script>
-  <script src="js/rule-preview.js?v=gm-v37-20261227"></script>
-  <script src="js/help.js?v=gm-v37-20261227"></script>
-  <script src="js/pdfviewer.js?v=gm-v37-20261227"></script>
-  <script src="js/ui.js?v=gm-v37-20261227"></script>
-  <script src="js/lan-client.js?v=gm-v37-20261227"></script>
-  <script src="js/app.js?v=gm-v37-20261227"></script>
-  <script src="js/sessions.js?v=gm-v37-20261227"></script>
+  <script src="js/capture.js?v=gm-v41-20261227"></script>
+  <script src="js/search.js?v=gm-v41-20261227"></script>
+  <script src="js/rule-preview.js?v=gm-v41-20261227"></script>
+  <script src="js/help.js?v=gm-v41-20261227"></script>
+  <script src="js/pdfviewer.js?v=gm-v41-20261227"></script>
+  <script src="js/ui.js?v=gm-v41-20261227"></script>
+  <script src="js/lan-client.js?v=gm-v41-20261227"></script>
+  <script src="js/app.js?v=gm-v41-20261227"></script>
+  <script src="js/sessions.js?v=gm-v41-20261227"></script>
 </body>
 </html>
