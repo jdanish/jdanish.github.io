@@ -6580,7 +6580,7 @@
       }
     });
     const indexBtn = document.createElement('button'); indexBtn.type='button'; indexBtn.textContent='Open Reference Index'; indexBtn.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
-    const statusIndexBtn = document.createElement('button'); statusIndexBtn.type='button'; statusIndexBtn.textContent='Edit Status Index'; statusIndexBtn.addEventListener('click', () => { window.GM.popup?.hide?.(); window.setTimeout(() => openStatusIndexManager(), 0); });
+    const statusIndexBtn = document.createElement('button'); statusIndexBtn.type='button'; statusIndexBtn.textContent='Open Status Index'; statusIndexBtn.addEventListener('click', () => { window.GM.popup?.hide?.(); window.setTimeout(() => openStatusIndexManager(), 0); });
     const indexSaveBtn = document.createElement('button'); indexSaveBtn.type='button'; indexSaveBtn.textContent='Save Index to Data Folder';
     { const status = window.GM.data?.getStatus?.() || {}; indexSaveBtn.disabled = !status.connected || status.readOnly; }
     indexSaveBtn.addEventListener('click', async () => {
