@@ -388,6 +388,13 @@
     const newNormalized = normalizePath(newPath);
     if (!oldNormalized || !newNormalized) throw new Error('Both file paths are required.');
     if (oldNormalized === newNormalized) return newNormalized;
+    if (/\.(?:png|jpe?g|webp|gif|svg|avif)$/i.test(oldNormalized)) {
+      const result = await renameImageFile(oldNormalized, newNormalized);
+      return result.path;
+    }
+    if (/\.(?:mp3|wav|ogg|m4a|flac|aac|pdf|zip)$/i.test(oldNormalized)) {
+      throw new Error(`Cannot rename binary file "${oldNormalized}" using text-mode renameFile().`);
+    }
     const text = await readFile(oldNormalized);
     if (text === null) throw new Error(`File not found: ${oldNormalized}`);
     if (await readFile(newNormalized) !== null) throw new Error(`A file already exists at ${newNormalized}.`);

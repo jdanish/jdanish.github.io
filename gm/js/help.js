@@ -47,13 +47,16 @@
         }, 0);
         break;
       }
+      case 'gallery':
+        window.GM.ui?.openImageGallery?.();
+        break;
       case 'tools':
         window.GM.ui?.setWorkspaceMode?.('tools');
         break;
       case 'pdf-diagnostics': {
         const task = window.GM.pdfviewer?.downloadDiagnostics?.();
         task?.catch((error) => {
-          window.alert(`Could not create PDF diagnostics: ${error?.message || error}`);
+          (window.GM.ui?.alertDialog || window.alert)(`Could not create PDF diagnostics: ${error?.message || error}`);
         });
         break;
       }

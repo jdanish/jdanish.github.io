@@ -1108,7 +1108,7 @@
         const nextName = await showAppPrompt({ title: 'Rename document', label: 'Document name', value: current?.name || name.textContent, confirmLabel: 'Rename' });
         if (!nextName?.trim() || nextName.trim() === current?.name) return;
         await window.GM.sidebarData?.renameActiveDocument?.(nextName.trim());
-      } catch (error) { window.alert(`Could not rename document: ${error?.message || error}`); }
+      } catch (error) { showAppAlert(`Could not rename document: ${error?.message || error}`); }
     });
     markReadOnlySensitive(rename, 'Renaming is disabled because server data is read-only. Download a copy to edit.');
 
@@ -1120,7 +1120,7 @@
     close.setAttribute('aria-label', `Close ${name.textContent}`);
     close.addEventListener('click', async () => {
       try { await window.GM.sidebarData?.closeDocument?.(activeDocument.path); }
-      catch (error) { window.alert(`Could not close document: ${error?.message || error}`); }
+      catch (error) { showAppAlert(`Could not close document: ${error?.message || error}`); }
     });
 
     if (isDisplayableDocument(activeDocument) && !(window.GM.lan?.me && window.GM.lan.me.role !== 'gm')) {
@@ -2530,7 +2530,7 @@
       return true;
     } catch (err) {
       console.error('Fantasy Grounds character import failed', err);
-      window.alert(`Could not import Fantasy Grounds character: ${err?.message || err}`);
+      showAppAlert(`Could not import Fantasy Grounds character: ${err?.message || err}`);
       return false;
     } finally {
       input.remove();
@@ -2630,7 +2630,7 @@
           if (path !== active.path) await window.GM.sidebarData?.openDocument?.(path);
           openSidebarMarkdownEditor('current');
         } catch (err) {
-          window.alert(`Could not edit document: ${err?.message || err}`);
+          showAppAlert(`Could not edit document: ${err?.message || err}`);
         }
       });
       docButton.appendChild(edit);
@@ -2651,7 +2651,7 @@
           const nextName = await showAppPrompt({ title: 'Rename document', label: 'Document name', value: currentName, confirmLabel: 'Rename' });
           if (!nextName?.trim() || nextName.trim() === currentName) return;
           await window.GM.sidebarData?.renameActiveDocument?.(nextName.trim());
-        } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
+        } catch (err) { showAppAlert(`Could not rename document: ${err?.message || err}`); }
       });
       docButton.appendChild(rename);
 
@@ -2663,7 +2663,7 @@
       close.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        try { await window.GM.sidebarData?.closeDocument?.(path); } catch (err) { window.alert(`Could not close document: ${err?.message || err}`); }
+        try { await window.GM.sidebarData?.closeDocument?.(path); } catch (err) { showAppAlert(`Could not close document: ${err?.message || err}`); }
       });
       docButton.appendChild(close);
 
@@ -2676,7 +2676,7 @@
             setMobileSidebarOpen(true);
           }
         } catch (err) {
-          window.alert(`Could not open document: ${err?.message || err}`);
+          showAppAlert(`Could not open document: ${err?.message || err}`);
         }
       });
 
@@ -2691,7 +2691,7 @@
             setMobileSidebarOpen(true);
           }
         } catch (err) {
-          window.alert(`Could not open document: ${err?.message || err}`);
+          showAppAlert(`Could not open document: ${err?.message || err}`);
         }
       });
 
@@ -4082,7 +4082,7 @@
               : 'Note is now visible to everyone.'
           );
         } catch (err) {
-          window.alert(`Could not update note visibility: ${err?.message || err}`);
+          showAppAlert(`Could not update note visibility: ${err?.message || err}`);
         } finally {
           privacyToggleBtn.disabled = false;
         }
@@ -4367,7 +4367,7 @@
       if ((event.ctrlKey || event.metaKey) && key === 's') {
         event.preventDefault();
         event.stopPropagation();
-        saveMarkdown().catch((err) => window.alert(`Could not save document: ${err?.message || err}`));
+        saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`));
         return;
       }
       if (key === 'escape') {
@@ -4561,8 +4561,8 @@
           cm?.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm?.on('change', () => setDirty(true));
           cm?.setOption?.('extraKeys', {
-            'Ctrl-S': () => saveMarkdown().catch((err) => window.alert(`Could not save document: ${err?.message || err}`)),
-            'Cmd-S': () => saveMarkdown().catch((err) => window.alert(`Could not save document: ${err?.message || err}`)),
+            'Ctrl-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
+            'Cmd-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
             Esc: () => window.GM.popup?.hide?.(),
           });
           sidebarMarkdownEditorState.editor.codemirror?.focus?.();
@@ -4590,8 +4590,8 @@
           cm.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm.on('change', () => setDirty(true));
           cm.setOption('extraKeys', {
-            'Ctrl-S': () => saveMarkdown().catch((err) => window.alert(`Could not save document: ${err?.message || err}`)),
-            'Cmd-S': () => saveMarkdown().catch((err) => window.alert(`Could not save document: ${err?.message || err}`)),
+            'Ctrl-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
+            'Cmd-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
             Esc: () => window.GM.popup?.hide?.(),
           });
 
@@ -4992,7 +4992,7 @@
         setSidebarTab('current');
         if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
       } catch (err) {
-        window.alert(`Could not open document: ${err?.message || err}`);
+        showAppAlert(`Could not open document: ${err?.message || err}`);
       }
     }
 
@@ -5044,7 +5044,7 @@
       const moveResult = await window.GM.data.moveDocumentFile(sourcePath, destinationPath);
       await window.GM.sidebarData?.moveDocumentPath?.(sourcePath, destinationPath);
       if (moveResult?.linkUpdateError) {
-        window.alert(`The document was moved, but some note links could not be updated: ${moveResult.linkUpdateError}`);
+        showAppAlert(`The document was moved, but some note links could not be updated: ${moveResult.linkUpdateError}`);
       } else {
         window.GM.ui?.showToast?.(moveResult?.updatedReferences
           ? `Moved document and updated ${moveResult.updatedReferences} note link${moveResult.updatedReferences === 1 ? '' : 's'}.`
@@ -5060,7 +5060,7 @@
         const result = await performDocumentMove(sourcePath, folderPath);
         if (!result.unchanged) await renderDocuments();
       } catch (err) {
-        window.alert(`Could not move file: ${err?.message || err}`);
+        showAppAlert(`Could not move file: ${err?.message || err}`);
       }
     }
 
@@ -5193,7 +5193,7 @@
             await window.GM.sidebarData.openDocument(entry.path);
             await window.GM.sidebarData.renameActiveDocument(nextName.trim());
             await renderDocuments();
-          } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
+          } catch (err) { showAppAlert(`Could not rename document: ${err?.message || err}`); }
         });
         row.appendChild(rename);
 
@@ -5213,7 +5213,7 @@
             const requestedName = await showAppPrompt({ title: `Duplicate ${duplicateLabel}`, label: `Name for copy of ${currentName}`, value: suggestedName, confirmLabel: 'Duplicate' });
             if (!requestedName?.trim()) return;
             const safeName = requestedName.trim().replace(/\.md$/i, '').replace(/[\\/<>:"|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
-            if (!safeName) { window.alert(`Enter a valid ${duplicateLabel} name.`); return; }
+            if (!safeName) { showAppAlert(`Enter a valid ${duplicateLabel} name.`); return; }
             const destinationPath = `${parentFolder(entry.path)}/${safeName}.md`;
             try {
               const activePath = window.GM.sidebarData?.getActiveDocument?.()?.path || '';
@@ -5253,7 +5253,7 @@
               await window.GM.data.writeFile(destinationPath, duplicateContents);
               await renderDocuments();
               window.GM.ui?.showToast?.(`Duplicated ${duplicateLabel} ${currentName} as ${safeName}.`);
-            } catch (err) { window.alert(`Could not duplicate ${duplicateLabel}: ${err?.message || err}`); }
+            } catch (err) { showAppAlert(`Could not duplicate ${duplicateLabel}: ${err?.message || err}`); }
           });
           row.appendChild(duplicate);
         }
@@ -5338,13 +5338,13 @@
         await closeOpenDocumentsUnder(path);
         if (dirtyWorkspaceDocumentPaths.has(path)) setWorkspaceDocumentDirty(path, false);
         await renderDocuments();
-      } catch (err) { window.alert(`Could not delete file: ${err?.message || err}`); }
+      } catch (err) { showAppAlert(`Could not delete file: ${err?.message || err}`); }
     }
 
     async function deleteFolder(path) {
       let allFiles;
       try { allFiles = await window.GM.data.listFiles(); }
-      catch (err) { window.alert(`Could not inspect folder: ${err?.message || err}`); return; }
+      catch (err) { showAppAlert(`Could not inspect folder: ${err?.message || err}`); return; }
       const descendants = allFiles.filter((filePath) => filePath.startsWith(`${path}/`));
       const openPaths = window.GM.sidebarData?.getWorkspaceDocuments?.() || [];
       const openCount = openPaths.filter((documentPath) => documentPath.startsWith(`${path}/`)).length;
@@ -5361,7 +5361,7 @@
           if (folder === path || folder.startsWith(`${path}/`)) expandedFolders.delete(folder);
         });
         await renderDocuments();
-      } catch (err) { window.alert(`Could not delete folder: ${err?.message || err}`); }
+      } catch (err) { showAppAlert(`Could not delete folder: ${err?.message || err}`); }
     }
 
     async function renderDocuments() {
@@ -5395,7 +5395,7 @@
       const root = typeFolders[type];
       const subfolder = getCreateSubfolder(type, folderPath);
       if (subfolder === null) {
-        window.alert(`Select a folder under ${root}/ first.`);
+        showAppAlert(`Select a folder under ${root}/ first.`);
         return;
       }
       const targetFolder = `${root}${subfolder ? `/${subfolder}` : ''}`;
@@ -5413,7 +5413,7 @@
         if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
         openSidebarMarkdownEditor('current');
       } catch (err) {
-        window.alert(`Could not create ${label.toLowerCase()}: ${err?.message || err}`);
+        showAppAlert(`Could not create ${label.toLowerCase()}: ${err?.message || err}`);
       }
     }
 
@@ -5421,7 +5421,7 @@
       const name = await showAppPrompt({ title: 'New subfolder', label: `Folder name inside ${parentPath}`, confirmLabel: 'Create' });
       if (!name?.trim()) return;
       if (/[\\/]/.test(name.trim())) {
-        window.alert('Enter one folder name at a time.');
+        showAppAlert('Enter one folder name at a time.');
         return;
       }
       const folderPath = `${parentPath}/${name.trim()}`;
@@ -5431,7 +5431,7 @@
         expandPath(folderPath);
         await renderDocuments();
       } catch (err) {
-        window.alert(`Could not create folder: ${err?.message || err}`);
+        showAppAlert(`Could not create folder: ${err?.message || err}`);
       }
     }
 
@@ -5445,7 +5445,7 @@
         pickerHelp.textContent = `Choose where to move ${result.destinationPath.split('/').pop()}. Destination: ${currentFolderPath || 'select a folder below'}.`;
         await renderDocuments();
       } catch (err) {
-        window.alert(`Could not move file: ${err?.message || err}`);
+        showAppAlert(`Could not move file: ${err?.message || err}`);
       }
     }
 
@@ -5455,7 +5455,7 @@
       wrap.querySelector('[data-doc-import-character]').addEventListener('click', () => {
         const subfolder = getCreateSubfolder('character');
         if (subfolder === null) {
-          window.alert('Select a folder under characters/ first.');
+          showAppAlert('Select a folder under characters/ first.');
           return;
         }
         window.GM.popup?.hide?.();
@@ -5464,7 +5464,7 @@
       wrap.querySelector('[data-doc-import-monster]').addEventListener('click', () => {
         const subfolder = getCreateSubfolder('monster');
         if (subfolder === null) {
-          window.alert('Select a folder under monsters/ first.');
+          showAppAlert('Select a folder under monsters/ first.');
           return;
         }
         window.GM.monsterImporter?.openImporter?.({ subfolder });
@@ -5478,7 +5478,7 @@
             subfolder: getCreateSubfolder('monster'),
           };
           if (context.subfolder === null) {
-            window.alert('Select a folder under monsters/ first.');
+            showAppAlert('Select a folder under monsters/ first.');
             return;
           }
           const created = await window.GM.monsterImporter?.createFromSelection?.(pendingMonsterSelection.text, context);
@@ -5488,7 +5488,7 @@
           if (isMobileSidebarViewport()) setMobileSidebarOpen(true);
           openSidebarMarkdownEditor('current');
         } catch (err) {
-          window.alert(`Could not create monster: ${err?.message || err}`);
+          showAppAlert(`Could not create monster: ${err?.message || err}`);
         }
       });
     } else {
@@ -5505,7 +5505,7 @@
         if (mode === 'import-character') {
           const subfolder = getCreateSubfolder('character');
           if (subfolder === null) {
-            window.alert('Choose a folder inside Characters first.');
+            showAppAlert('Choose a folder inside Characters first.');
             return;
           }
           window.GM.popup?.hide?.();
@@ -5515,7 +5515,7 @@
         if (mode === 'import-monster') {
           const subfolder = getCreateSubfolder('monster');
           if (subfolder === null) {
-            window.alert('Choose a folder inside Monsters first.');
+            showAppAlert('Choose a folder inside Monsters first.');
             return;
           }
           window.GM.monsterImporter?.openImporter?.({ subfolder });
@@ -5524,13 +5524,13 @@
         if (mode === 'capture-monster' && pendingMonsterSelection) {
           const subfolder = getCreateSubfolder('monster');
           if (subfolder === null) {
-            window.alert('Choose a folder inside Monsters first.');
+            showAppAlert('Choose a folder inside Monsters first.');
             return;
           }
           const context = { ...(pendingMonsterSelection.context || {}), destinationSelected: true, subfolder };
           const created = await window.GM.monsterImporter?.createFromSelection?.(pendingMonsterSelection.text, context);
           if (!created?.path) {
-            window.alert('Could not create the monster in the selected folder.');
+            showAppAlert('Could not create the monster in the selected folder.');
             return;
           }
           window.GM.popup?.hide?.();
@@ -6193,7 +6193,7 @@
         generateServerDataBtn.disabled = true;
         const status = window.GM.data?.getStatus?.() || {};
         if (!status.connected || status.readOnly) {
-          window.alert('Connect an editable local data folder first.');
+          showAppAlert('Connect an editable local data folder first.');
           return;
         }
 
@@ -6217,9 +6217,9 @@
         anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-        window.alert(`Generated server-data.json with ${Object.keys(serverData).length} data files.`);
+        showAppAlert(`Generated server-data.json with ${Object.keys(serverData).length} data files.`);
       } catch (err) {
-        window.alert(`Could not generate server-data.json: ${err?.message || err}`);
+        showAppAlert(`Could not generate server-data.json: ${err?.message || err}`);
       } finally {
         updateServerDataButtonState();
       }
@@ -6250,7 +6250,7 @@
       } catch (err) {
         updateAppBtn.textContent = 'Check for App Updates';
         updateAppBtn.disabled = false;
-        window.alert(`Could not check for app updates: ${err?.message || err}`);
+        showAppAlert(`Could not check for app updates: ${err?.message || err}`);
       }
     });
     const indexBtn = document.createElement('button'); indexBtn.type='button'; indexBtn.textContent='Open Reference Index'; indexBtn.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
@@ -6261,9 +6261,9 @@
       try {
         indexSaveBtn.disabled = true;
         const saved = await window.GM.referenceIndex?.saveIndexToConnectedFolder?.();
-        if (!saved) { window.alert('Connect a writable data folder first.'); return; }
+        if (!saved) { showAppAlert('Connect a writable data folder first.'); return; }
         updateIndexStatus();
-      } catch (err) { window.alert(`Could not save index.json: ${err?.message || err}`); }
+      } catch (err) { showAppAlert(`Could not save index.json: ${err?.message || err}`); }
       finally { const s = window.GM.data?.getStatus?.() || {}; indexSaveBtn.disabled = !s.connected || s.readOnly; }
     });
     const updateDataPanelState = () => {
@@ -6280,6 +6280,51 @@
     dataSection.body.appendChild(folderActions);
 
     return wrap;
+  }
+
+  const GM_ICONS = {
+    pencil: (size = 14) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    database: (size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
+  };
+  window.GM.icons = GM_ICONS;
+
+  function showAppAlert(message, title = 'Notice') {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'gm-modal-dialog';
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      form.className = 'gm-modal-form';
+      const heading = document.createElement('h3');
+      heading.className = 'gm-modal-title';
+      heading.textContent = title;
+      const body = document.createElement('p');
+      body.className = 'gm-modal-message';
+      body.textContent = String(message ?? '');
+      const actions = document.createElement('div');
+      actions.className = 'gm-modal-actions';
+      const okBtn = document.createElement('button');
+      okBtn.type = 'submit';
+      okBtn.className = 'primary';
+      okBtn.textContent = 'OK';
+      actions.appendChild(okBtn);
+      form.append(heading, body, actions);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve();
+      };
+      form.addEventListener('submit', (event) => { event.preventDefault(); finish(); });
+      dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(); });
+      dialog.addEventListener('click', (event) => { if (event.target === dialog) finish(); });
+      dialog.showModal();
+      okBtn.focus();
+    });
   }
 
   function showAppPrompt({ title = 'Rename', label = 'Value', value = '', confirmLabel = 'Save', placeholder = '' } = {}) {
@@ -7219,7 +7264,7 @@
     saveBtn.addEventListener('click', async () => {
       const status = window.GM.data?.getStatus?.() || {};
       if (!status.connected || status.readOnly) {
-        window.alert('Connect a writable data folder first, or use Download JSON.');
+        showAppAlert('Connect a writable data folder first, or use Download JSON.');
         return;
       }
       saveBtn.disabled = true;
@@ -7233,7 +7278,7 @@
         dirty = false;
         showToast?.('Saved statuses.json');
       } catch (err) {
-        window.alert(`Could not save statuses.json: ${err?.message || err}`);
+        showAppAlert(`Could not save statuses.json: ${err?.message || err}`);
       } finally {
         updateStateNote();
       }
@@ -7836,8 +7881,6 @@
     sendMessage: sendToolsMessage,
     getWindow: getToolsTarget,
     showToast,
-    promptDialog: showAppPrompt,
-    confirmDialog: showAppConfirm,
     isPopoutOpen: isToolsPopoutOpen,
     openPopout: openToolsPopout,
   };
@@ -7884,6 +7927,10 @@
     ensureBookVisible,
     toggleBookVisibilityPopup,
     toggleSidebarDataPopup,
+    openImageGallery: openDataImageGalleryDialog,
+    promptDialog: showAppPrompt,
+    confirmDialog: showAppConfirm,
+    alertDialog: showAppAlert,
     syncBookVisibilityPopup,
     refreshSidebarFromData,
     updateDocumentEditLocks,
