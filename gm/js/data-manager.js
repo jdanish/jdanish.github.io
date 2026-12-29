@@ -148,8 +148,13 @@
     const normalized = normalizePath(path);
 
     if (state.lanMode) {
-      const result = await window.GM.lan.api(`/api/file?path=${encodeURIComponent(normalized)}`);
-      return result.text;
+      try {
+        const result = await window.GM.lan.api(`/api/file?path=${encodeURIComponent(normalized)}`);
+        return result.text;
+      } catch (err) {
+        if (err?.status === 404) return null;
+        throw err;
+      }
     }
 
     if (state.readOnly) {

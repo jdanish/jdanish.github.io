@@ -1,0 +1,61 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "SW Map 3",
+  "savedAt": "2026-12-29T20:36:09.446Z",
+  "scene": {
+    "background": "images/sw_room3_l.png",
+    "backgroundAssetPath": "images/sw_room3_l.png",
+    "backgroundColor": "#18171a",
+    "sceneName": "SW Map 3",
+    "scenePath": "maps/sw-map-3.json",
+    "savedFileHash": "c837a295",
+    "markers": [],
+    "strokes": [],
+    "fogStrokes": [],
+    "scale": {
+      "pixelsPerInch": 60,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 60,
+      "originX": 0,
+      "originY": 0,
+      "angle": 0
+    },
+    "gridVisible": false,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "atmosphere": {
+      "particles": "none",
+      "mood": "none",
+      "audio": "none",
+      "volume": 0.35
+    },
+    "zoom": 0.8235352479366059
+  }
+}

@@ -58,6 +58,7 @@
         setConnection(true);
         if (dataWrite) setSave('error', 'Save failed');
         const error = new Error(data.error || `Server request failed (${response.status}).`);
+        error.status = response.status;
         if (data.code) error.code = data.code;
         throw error;
       }

@@ -2,20 +2,20 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "SW Room 1",
-  "savedAt": "2026-12-29T20:25:21.630Z",
+  "savedAt": "2026-12-29T20:35:36.274Z",
   "scene": {
-    "background": "images/sw_room2_l.png",
-    "backgroundAssetPath": "images/sw_room2_l.png",
+    "background": "images/sw_room1_l.png",
+    "backgroundAssetPath": "images/sw_room1_l.png",
     "backgroundColor": "#21212d",
     "sceneName": "SW Room 1",
     "scenePath": "maps/sw-room-1.json",
-    "savedFileHash": "47ef9aa6",
+    "savedFileHash": "2f3ee513",
     "markers": [
       {
         "id": "5ea186bf-9abd-4d0d-b114-aba86dfed698",
         "x": 768.8403357519134,
         "y": 88.59654816585589,
-        "size": 29.43274680744244,
+        "size": 29.5628921270404,
         "kind": "token",
         "tokenKind": "person",
         "name": "Darq Night",
@@ -29,13 +29,13 @@
     "strokes": [],
     "fogStrokes": [],
     "scale": {
-      "pixelsPerInch": 53.635602678571445,
+      "pixelsPerInch": 53.872767857142776,
       "yardsPerSquare": 2
     },
     "grid": {
-      "spacing": 53.635602678571445,
-      "originX": 1008.1752232142857,
-      "originY": 327.4609375,
+      "spacing": 53.872767857142776,
+      "originX": 682.7622767857143,
+      "originY": 273.6830357142857,
       "angle": 0
     },
     "gridVisible": false,
@@ -71,6 +71,6 @@
       "audio": "none",
       "volume": 0.35
     },
-    "zoom": 1.4702742736804908
+    "zoom": 1.0590805508627723
   }
 }
