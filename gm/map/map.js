@@ -2139,7 +2139,294 @@
     renderObjectPalette(); renderManagedObjectList(); saveSoon(); $('newObjectIcon').focus();
   });
   const tokenDialog = $('tokenDialog');
-  $('addTokenButton').addEventListener('click', () => { $('tokenForm').reset(); $('tokenColor').value = '#497fb9'; tokenDialog.showModal(); $('tokenName').focus(); loadOpenTokenCandidates(); });
+  let selectedTokenImage = null;
+  function updateTokenPortraitPreview() {
+    const thumb = $('tokenPortraitThumb');
+    const nameEl = $('tokenPortraitName');
+    const clearBtn = $('clearTokenImage');
+    if (!thumb || !nameEl || !clearBtn) return;
+    if (selectedTokenImage?.previewUrl) {
+      const img = document.createElement('img');
+      img.src = selectedTokenImage.previewUrl;
+      img.alt = '';
+      thumb.replaceChildren(img);
+      nameEl.textContent = selectedTokenImage.label || 'Selected image';
+      clearBtn.hidden = false;
+    } else {
+      const typed = String($('tokenName')?.value || '').trim();
+      const initials = typed ? typed.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase() : '?';
+      thumb.textContent = initials || '?';
+      nameEl.textContent = 'No image (uses initials)';
+      clearBtn.hidden = true;
+    }
+  }
+  $('tokenName')?.addEventListener('input', () => {
+    if (!selectedTokenImage) updateTokenPortraitPreview();
+  });
+  $('clearTokenImage')?.addEventListener('click', () => {
+    selectedTokenImage = null;
+    updateTokenPortraitPreview();
+  });
+
+  const tokenImgDialog = $('tokenImagePickerDialog');
+  let tokenImgTab = 'existing';
+  let tokenImgExistingItems = [];
+  let tokenImgSelectedPath = '';
+  let tokenImgSelectedUrl = '';
+  let tokenImgImportFile = null;
+  let tokenImgImportObjectUrl = '';
+
+  function revokeTokenImgImportUrl() {
+    if (tokenImgImportObjectUrl) {
+      try { URL.revokeObjectURL(tokenImgImportObjectUrl); } catch {}
+      tokenImgImportObjectUrl = '';
+    }
+  }
+  function updateTokenImgConfirmButton() {
+    const btn = $('confirmTokenImgPicker');
+    if (!btn) return;
+    if (tokenImgTab === 'existing') {
+      btn.textContent = 'Use image';
+      btn.disabled = !tokenImgSelectedPath;
+    } else {
+      const data = hostGM()?.data;
+      const conn = data?.getStatus?.() || {};
+      const canSaveToFolder = Boolean(conn.connected && !conn.readOnly && typeof data?.importImageFile === 'function');
+      btn.textContent = canSaveToFolder ? 'Import & use' : 'Use image';
+      btn.disabled = !tokenImgImportFile;
+    }
+  }
+  function setTokenImgTab(next) {
+    tokenImgTab = next === 'import' ? 'import' : 'existing';
+    const isExisting = tokenImgTab === 'existing';
+    $('tokenImgTabExisting')?.classList.toggle('active', isExisting);
+    $('tokenImgTabExisting')?.setAttribute('aria-selected', String(isExisting));
+    $('tokenImgTabImport')?.classList.toggle('active', !isExisting);
+    $('tokenImgTabImport')?.setAttribute('aria-selected', String(!isExisting));
+    if ($('tokenImgPanelExisting')) $('tokenImgPanelExisting').hidden = !isExisting;
+    if ($('tokenImgPanelImport')) $('tokenImgPanelImport').hidden = isExisting;
+    updateTokenImgConfirmButton();
+  }
+  function renderTokenImgGrid() {
+    const grid = $('tokenImgGrid');
+    const statusEl = $('tokenImgGalleryStatus');
+    if (!grid || !statusEl) return;
+    const query = String($('tokenImgFilter')?.value || '').trim().toLowerCase();
+    const filtered = query
+      ? tokenImgExistingItems.filter((item) => item.path.toLowerCase().includes(query) || item.name.toLowerCase().includes(query))
+      : tokenImgExistingItems;
+    grid.replaceChildren();
+    if (!tokenImgExistingItems.length) return;
+    if (!filtered.length) {
+      statusEl.textContent = 'No images match your filter.';
+      return;
+    }
+    statusEl.textContent = `${filtered.length} image${filtered.length === 1 ? '' : 's'} available. Select one to reuse.`;
+    filtered.forEach((item) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'token-img-card';
+      if (item.path === tokenImgSelectedPath) card.classList.add('is-selected');
+      card.title = item.path;
+      const img = document.createElement('img');
+      img.alt = item.name;
+      img.loading = 'lazy';
+      if (item.url) img.src = item.url;
+      else if (typeof hostGM()?.data?.resolveAssetUrl === 'function') {
+        hostGM().data.resolveAssetUrl(item.path).then((resolved) => {
+          if (!resolved) return;
+          item.url = resolved;
+          img.src = resolved;
+          if (item.path === tokenImgSelectedPath) tokenImgSelectedUrl = resolved;
+        }).catch(() => {});
+      }
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      card.append(img, label);
+      card.addEventListener('click', () => {
+        tokenImgSelectedPath = item.path;
+        tokenImgSelectedUrl = item.url || '';
+        grid.querySelectorAll('.token-img-card').forEach((el) => el.classList.remove('is-selected'));
+        card.classList.add('is-selected');
+        updateTokenImgConfirmButton();
+      });
+      card.addEventListener('dblclick', () => {
+        tokenImgSelectedPath = item.path;
+        tokenImgSelectedUrl = item.url || '';
+        confirmTokenImagePicker();
+      });
+      grid.appendChild(card);
+    });
+  }
+  async function loadTokenImageGallery() {
+    const statusEl = $('tokenImgGalleryStatus');
+    const grid = $('tokenImgGrid');
+    if (grid) grid.replaceChildren();
+    tokenImgExistingItems = [];
+    const data = hostGM()?.data;
+    const conn = data?.getStatus?.() || {};
+    if (!conn.connected || typeof data?.listFiles !== 'function') {
+      if (statusEl) statusEl.textContent = 'Connect a data folder to browse existing images. You can still import a new image for this browser.';
+      setTokenImgTab('import');
+      return;
+    }
+    if (statusEl) statusEl.textContent = 'Loading images…';
+    try {
+      const files = await data.listFiles();
+      const imagePaths = (Array.isArray(files) ? files : [])
+        .map((p) => String(p || '').replace(/^data\//i, ''))
+        .filter((p) => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(p))
+        .sort((a, b) => {
+          const aInImg = /^images\//i.test(a) ? 0 : 1;
+          const bInImg = /^images\//i.test(b) ? 0 : 1;
+          if (aInImg !== bInImg) return aInImg - bInImg;
+          return a.localeCompare(b, undefined, { sensitivity: 'base' });
+        });
+      tokenImgExistingItems = imagePaths.map((p) => ({
+        path: p,
+        name: p.split('/').pop() || p,
+        url: '',
+      }));
+      if (!tokenImgExistingItems.length) {
+        if (statusEl) statusEl.textContent = 'No images found in your data folder yet. Switch to Import new to add one.';
+        return;
+      }
+      renderTokenImgGrid();
+    } catch (error) {
+      if (statusEl) statusEl.textContent = `Could not list images: ${error?.message || error}`;
+    }
+  }
+  function setTokenImgImportFile(file) {
+    revokeTokenImgImportUrl();
+    tokenImgImportFile = file || null;
+    const preview = $('tokenImgImportPreview');
+    const statusEl = $('tokenImgImportStatus');
+    if (statusEl) statusEl.textContent = '';
+    if (!file) {
+      if (preview) preview.hidden = true;
+      updateTokenImgConfirmButton();
+      return;
+    }
+    if (!String(file.type || '').startsWith('image/')) {
+      tokenImgImportFile = null;
+      if (preview) preview.hidden = true;
+      if (statusEl) statusEl.textContent = 'Please choose an image file (PNG, JPG, WebP, GIF, etc.).';
+      updateTokenImgConfirmButton();
+      return;
+    }
+    tokenImgImportObjectUrl = URL.createObjectURL(file);
+    if ($('tokenImgImportThumb')) $('tokenImgImportThumb').src = tokenImgImportObjectUrl;
+    if ($('tokenImgImportName')) $('tokenImgImportName').value = file.name || 'token-image.png';
+    const data = hostGM()?.data;
+    const conn = data?.getStatus?.() || {};
+    const canSaveToFolder = Boolean(conn.connected && !conn.readOnly && typeof data?.importImageFile === 'function');
+    if ($('tokenImgImportHint')) {
+      $('tokenImgImportHint').textContent = canSaveToFolder
+        ? 'Will copy into images/ so you can reuse it later.'
+        : 'No writable data folder connected. Will be kept with this map in your browser.';
+    }
+    if (preview) preview.hidden = false;
+    updateTokenImgConfirmButton();
+  }
+  async function confirmTokenImagePicker() {
+    if (tokenImgTab === 'existing') {
+      if (!tokenImgSelectedPath) return;
+      const item = tokenImgExistingItems.find((i) => i.path === tokenImgSelectedPath);
+      let url = tokenImgSelectedUrl || item?.url || '';
+      if (!url && typeof hostGM()?.data?.resolveAssetUrl === 'function') {
+        try { url = await hostGM().data.resolveAssetUrl(tokenImgSelectedPath) || ''; } catch {}
+      }
+      selectedTokenImage = {
+        source: 'existing',
+        assetPath: tokenImgSelectedPath,
+        previewUrl: url,
+        label: item?.name || tokenImgSelectedPath.split('/').pop() || tokenImgSelectedPath,
+      };
+      updateTokenPortraitPreview();
+      tokenImgDialog?.close();
+      return;
+    }
+    if (!tokenImgImportFile) return;
+    const btn = $('confirmTokenImgPicker');
+    const statusEl = $('tokenImgImportStatus');
+    const requestedName = String($('tokenImgImportName')?.value || tokenImgImportFile.name || 'token-image').trim();
+    const origExt = (tokenImgImportFile.name.match(/\.[a-z0-9]+$/i)?.[0] || '.png').toLowerCase();
+    const finalName = /\.[a-z0-9]+$/i.test(requestedName) ? requestedName : `${requestedName}${origExt}`;
+    const renamedFile = finalName !== tokenImgImportFile.name
+      ? new File([tokenImgImportFile], finalName, { type: tokenImgImportFile.type || 'image/png' })
+      : tokenImgImportFile;
+    if (btn) btn.disabled = true;
+    try {
+      const data = hostGM()?.data;
+      const conn = data?.getStatus?.() || {};
+      if (conn.connected && !conn.readOnly && typeof data?.importImageFile === 'function') {
+        if (statusEl) statusEl.textContent = 'Importing into images/…';
+        const savedPath = await data.importImageFile(renamedFile);
+        let url = '';
+        try { url = await data.resolveAssetUrl?.(savedPath) || ''; } catch {}
+        selectedTokenImage = {
+          source: 'existing',
+          assetPath: savedPath,
+          previewUrl: url || await compressedImage(renamedFile, 320),
+          label: savedPath.split('/').pop() || finalName,
+        };
+      } else {
+        const dataUrl = await compressedImage(renamedFile, 320);
+        selectedTokenImage = {
+          source: 'local',
+          assetPath: '',
+          previewUrl: dataUrl,
+          label: finalName,
+        };
+      }
+      updateTokenPortraitPreview();
+      tokenImgDialog?.close();
+    } catch (error) {
+      if (statusEl) statusEl.textContent = `Could not import image: ${error?.message || error}`;
+      updateTokenImgConfirmButton();
+    }
+  }
+  function openTokenImagePickerDialog() {
+    tokenImgSelectedPath = selectedTokenImage?.assetPath || '';
+    tokenImgSelectedUrl = selectedTokenImage?.previewUrl || '';
+    if ($('tokenImgFilter')) $('tokenImgFilter').value = '';
+    if ($('tokenImgFileInput')) $('tokenImgFileInput').value = '';
+    setTokenImgImportFile(null);
+    setTokenImgTab('existing');
+    tokenImgDialog?.showModal();
+    loadTokenImageGallery();
+  }
+  $('chooseTokenImage')?.addEventListener('click', openTokenImagePickerDialog);
+  $('closeTokenImgPicker')?.addEventListener('click', () => tokenImgDialog?.close());
+  $('cancelTokenImgPicker')?.addEventListener('click', () => tokenImgDialog?.close());
+  tokenImgDialog?.addEventListener('close', revokeTokenImgImportUrl);
+  $('tokenImgTabExisting')?.addEventListener('click', () => setTokenImgTab('existing'));
+  $('tokenImgTabImport')?.addEventListener('click', () => setTokenImgTab('import'));
+  $('tokenImgFilter')?.addEventListener('input', renderTokenImgGrid);
+  $('tokenImgFileInput')?.addEventListener('change', (e) => setTokenImgImportFile(e.target.files?.[0] || null));
+  const dropzone = $('tokenImgDropzone');
+  dropzone?.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('is-dragover'); });
+  dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+  dropzone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) setTokenImgImportFile(file);
+  });
+  $('tokenImagePickerForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    confirmTokenImagePicker();
+  });
+
+  $('addTokenButton').addEventListener('click', () => {
+    $('tokenForm').reset();
+    $('tokenColor').value = '#497fb9';
+    selectedTokenImage = null;
+    updateTokenPortraitPreview();
+    tokenDialog.showModal();
+    $('tokenName').focus();
+    loadOpenTokenCandidates();
+  });
   $('closeTokenDialog').addEventListener('click', () => tokenDialog.close());
   $('cancelTokenDialog').addEventListener('click', () => tokenDialog.close());
   function parseOpenTokenDocument(path, markdown, active = {}) {
@@ -2203,10 +2490,18 @@
   $('tokenForm').addEventListener('submit', async (event) => {
     event.preventDefault(); const name = $('tokenName').value.trim(); if (!name) return;
     let image = '';
-    try { const file = $('tokenImage').files?.[0]; if (file) image = await compressedImage(file, 320); }
-    catch { status('The token image could not be loaded. The token will use initials instead.'); }
+    try {
+      if (selectedTokenImage?.assetPath) {
+        image = await loadPortraitData(selectedTokenImage.assetPath);
+      } else if (selectedTokenImage?.previewUrl) {
+        image = selectedTokenImage.previewUrl;
+      }
+    } catch {
+      status('The token image could not be loaded. The token will use initials instead.');
+    }
     const kind = $('tokenKind').value;
     addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image });
+    selectedTokenImage = null;
     tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag it to move; double-click to rename.`);
   });
   const pinDialog = $('pinDialog');
