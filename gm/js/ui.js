@@ -6552,6 +6552,14 @@
     });
     window.addEventListener('gm-data-connection-changed', updateServerDataButtonState);
     const docsBtn = document.createElement('button'); docsBtn.type='button'; docsBtn.textContent='Browse Characters / Monsters / Notes'; docsBtn.addEventListener('click', () => openDocumentBrowser());
+    const galleryBtn = document.createElement('button');
+    galleryBtn.type = 'button';
+    galleryBtn.textContent = 'Image Gallery';
+    galleryBtn.title = 'View images in the current data folder and import new ones';
+    galleryBtn.addEventListener('click', () => {
+      window.GM.popup?.hide?.();
+      window.setTimeout(() => openDataImageGalleryDialog(), 0);
+    });
     const updateAppBtn = document.createElement('button');
     updateAppBtn.type = 'button';
     updateAppBtn.textContent = 'Check for App Updates';
@@ -6593,11 +6601,474 @@
       window.dispatchEvent(new CustomEvent('gm-data-connection-changed', { detail: status }));
     };
 
-    folderActions.append(connectBtn, serverBtn, newFolderBtn, downloadFolderBtn, generateServerDataBtn, docsBtn, updateAppBtn);
+    folderActions.append(connectBtn, serverBtn, newFolderBtn, downloadFolderBtn, generateServerDataBtn, docsBtn, galleryBtn, updateAppBtn);
     indexSection.body.append(indexBtn, statusIndexBtn, indexSaveBtn);
     dataSection.body.appendChild(folderActions);
 
     return wrap;
+  }
+
+  async function openDataImageGalleryDialog() {
+    const existing = document.getElementById('dataImageGalleryDialog');
+    if (existing) existing.remove();
+
+    const dataStatus = window.GM.data?.getStatus?.() || {};
+    const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && typeof window.GM.data?.importImageFile === 'function';
+
+    const formatBytes = (bytes) => {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    };
+
+    const slugifyName = (value) => String(value || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'image';
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'dataImageGalleryDialog';
+    dialog.className = 'portrait-picker-dialog data-image-gallery-dialog';
+    dialog.setAttribute('aria-labelledby', 'dataImageGalleryTitle');
+
+    const shell = document.createElement('div');
+    shell.className = 'portrait-picker-shell';
+
+    const header = document.createElement('div');
+    header.className = 'portrait-picker-header';
+    const title = document.createElement('h2');
+    title.id = 'dataImageGalleryTitle';
+    title.textContent = 'Image Gallery';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'icon-button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'Close image gallery');
+    header.append(title, closeBtn);
+
+    const tabs = document.createElement('div');
+    tabs.className = 'portrait-picker-tabs';
+    tabs.setAttribute('role', 'tablist');
+    const browseTab = document.createElement('button');
+    browseTab.type = 'button';
+    browseTab.className = 'portrait-picker-tab active';
+    browseTab.setAttribute('role', 'tab');
+    browseTab.setAttribute('aria-selected', 'true');
+    browseTab.textContent = 'Images';
+    const importTab = document.createElement('button');
+    importTab.type = 'button';
+    importTab.className = 'portrait-picker-tab';
+    importTab.setAttribute('role', 'tab');
+    importTab.setAttribute('aria-selected', 'false');
+    importTab.textContent = 'Import new';
+    tabs.append(browseTab, importTab);
+
+    const browseBody = document.createElement('div');
+    browseBody.className = 'portrait-picker-body';
+    browseBody.setAttribute('role', 'tabpanel');
+
+    const searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    searchInput.className = 'portrait-picker-search';
+    searchInput.placeholder = 'Filter images…';
+    searchInput.setAttribute('aria-label', 'Filter images');
+
+    const grid = document.createElement('div');
+    grid.className = 'portrait-picker-grid';
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'portrait-picker-empty';
+    emptyMsg.hidden = true;
+
+    const detailBar = document.createElement('div');
+    detailBar.className = 'data-gallery-detail';
+    detailBar.hidden = true;
+    const detailImg = document.createElement('img');
+    detailImg.alt = '';
+    const detailMeta = document.createElement('div');
+    detailMeta.className = 'data-gallery-detail-meta';
+    const detailPath = document.createElement('code');
+    detailPath.className = 'data-gallery-detail-path';
+    const detailActions = document.createElement('div');
+    detailActions.className = 'data-gallery-detail-actions';
+    const copyPathBtn = document.createElement('button');
+    copyPathBtn.type = 'button';
+    copyPathBtn.textContent = 'Copy path';
+    const copyMdBtn = document.createElement('button');
+    copyMdBtn.type = 'button';
+    copyMdBtn.textContent = 'Copy Markdown';
+    const renameImgBtn = document.createElement('button');
+    renameImgBtn.type = 'button';
+    renameImgBtn.textContent = 'Rename';
+    renameImgBtn.disabled = !canImport;
+    if (!canImport) renameImgBtn.title = 'Connect a writable local data folder to rename images.';
+    const deleteImgBtn = document.createElement('button');
+    deleteImgBtn.type = 'button';
+    deleteImgBtn.textContent = 'Delete';
+    deleteImgBtn.className = 'danger';
+    deleteImgBtn.disabled = !canImport;
+    if (!canImport) deleteImgBtn.title = 'Connect a writable local data folder to delete images.';
+    detailActions.append(copyPathBtn, copyMdBtn, renameImgBtn, deleteImgBtn);
+    detailMeta.append(detailPath, detailActions);
+    detailBar.append(detailImg, detailMeta);
+
+    browseBody.append(searchInput, grid, emptyMsg, detailBar);
+
+    const importBody = document.createElement('div');
+    importBody.className = 'portrait-picker-body';
+    importBody.setAttribute('role', 'tabpanel');
+    importBody.hidden = true;
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.hidden = true;
+
+    const dropzone = document.createElement('div');
+    dropzone.className = 'portrait-import-dropzone';
+    dropzone.tabIndex = 0;
+    dropzone.setAttribute('role', 'button');
+    dropzone.setAttribute('aria-label', 'Choose an image file to import');
+    const dzTitle = document.createElement('strong');
+    dzTitle.textContent = canImport ? 'Drop an image here or click to browse' : 'Import unavailable';
+    const dzSub = document.createElement('span');
+    dzSub.textContent = canImport
+      ? 'Copies the image into images/ in your connected data folder.'
+      : 'Connect a writable local data folder to import new images.';
+    dropzone.append(dzTitle, dzSub);
+
+    const previewBox = document.createElement('div');
+    previewBox.className = 'portrait-import-preview';
+    previewBox.hidden = true;
+    const previewImg = document.createElement('img');
+    previewImg.alt = 'Image import preview';
+    const previewMeta = document.createElement('div');
+    previewMeta.className = 'portrait-import-meta';
+    const nameLabel = document.createElement('label');
+    nameLabel.textContent = 'Save as filename (in images/)';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.autocomplete = 'off';
+    nameLabel.appendChild(nameInput);
+    const infoText = document.createElement('div');
+    infoText.className = 'portrait-import-info';
+    previewMeta.append(nameLabel, infoText);
+    previewBox.append(previewImg, previewMeta);
+    importBody.append(fileInput, dropzone, previewBox);
+
+    const footer = document.createElement('div');
+    footer.className = 'portrait-picker-footer';
+    const statusText = document.createElement('span');
+    statusText.className = 'portrait-picker-status';
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.textContent = 'Close';
+    const confirmImportBtn = document.createElement('button');
+    confirmImportBtn.type = 'button';
+    confirmImportBtn.className = 'primary';
+    confirmImportBtn.textContent = 'Import image';
+    confirmImportBtn.hidden = true;
+    confirmImportBtn.disabled = true;
+    footer.append(statusText, doneBtn, confirmImportBtn);
+
+    shell.append(header, tabs, browseBody, importBody, footer);
+    dialog.appendChild(shell);
+    document.body.appendChild(dialog);
+
+    let allImages = [];
+    let selectedPath = '';
+    let pendingFile = null;
+    let pendingPreviewUrl = '';
+
+    const setStatusMsg = (msg, isError = false) => {
+      statusText.textContent = msg || '';
+      statusText.classList.toggle('is-error', Boolean(isError));
+    };
+
+    const cleanup = () => {
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+        pendingPreviewUrl = '';
+      }
+      dialog.remove();
+    };
+    const closeDialog = () => {
+      if (dialog.open) dialog.close();
+      cleanup();
+    };
+
+    const setTab = (mode) => {
+      const isImport = mode === 'import';
+      browseTab.classList.toggle('active', !isImport);
+      browseTab.setAttribute('aria-selected', String(!isImport));
+      importTab.classList.toggle('active', isImport);
+      importTab.setAttribute('aria-selected', String(isImport));
+      browseBody.hidden = isImport;
+      importBody.hidden = !isImport;
+      confirmImportBtn.hidden = !isImport;
+      confirmImportBtn.disabled = !isImport || !canImport || !pendingFile;
+      setStatusMsg('');
+    };
+
+    const selectImage = (imgPath) => {
+      selectedPath = imgPath;
+      detailPath.textContent = imgPath;
+      detailImg.removeAttribute('src');
+      window.GM.data?.resolveAssetUrl?.(imgPath)?.then((url) => {
+        if (url && selectedPath === imgPath) detailImg.src = url;
+      })?.catch?.(() => {});
+      detailBar.hidden = false;
+      grid.querySelectorAll('.portrait-picker-card').forEach((card) => {
+        card.classList.toggle('is-selected', card.dataset.path === imgPath);
+      });
+    };
+
+    const copyText = async (text, label) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatusMsg(`Copied ${label}`);
+      } catch {
+        setStatusMsg(`Could not copy ${label}`, true);
+      }
+    };
+
+    copyPathBtn.addEventListener('click', () => {
+      if (selectedPath) copyText(selectedPath, 'path');
+    });
+    copyMdBtn.addEventListener('click', () => {
+      if (!selectedPath) return;
+      const alt = (selectedPath.split('/').pop() || 'image').replace(/\.[a-z0-9]{2,5}$/i, '');
+      copyText(`![${alt}](${selectedPath})`, 'Markdown link');
+    });
+
+    renameImgBtn.addEventListener('click', async () => {
+      if (!selectedPath || !canImport) return;
+      const currentName = selectedPath.split('/').pop() || selectedPath;
+      const nextName = window.prompt('New image filename:', currentName);
+      if (nextName === null) return;
+      const trimmed = String(nextName).trim();
+      if (!trimmed || trimmed === currentName) return;
+      renameImgBtn.disabled = true;
+      deleteImgBtn.disabled = true;
+      setStatusMsg('Renaming image and updating references…');
+      try {
+        const result = await window.GM.data.renameImageFile(selectedPath, trimmed);
+        const newPath = result?.path || selectedPath;
+        const updatedFiles = Number(result?.updatedFiles || 0);
+        await loadImages();
+        selectImage(newPath);
+        if (updatedFiles > 0) {
+          window.GM.sidebarData?.refreshActiveDocumentIfChanged?.()?.catch?.(() => {});
+          sendToolsMessage({ type: 'gm-refresh-initiative-documents' });
+        }
+        const suffix = updatedFiles > 0
+          ? ` (updated ${updatedFiles} file${updatedFiles === 1 ? '' : 's'})`
+          : '';
+        setStatusMsg(`Renamed to ${newPath}${suffix}`);
+        window.GM.ui?.showToast?.(`Renamed to ${newPath}${suffix}`);
+      } catch (error) {
+        setStatusMsg(`Rename failed: ${error?.message || error}`, true);
+      } finally {
+        renameImgBtn.disabled = !canImport;
+        deleteImgBtn.disabled = !canImport;
+      }
+    });
+
+    deleteImgBtn.addEventListener('click', async () => {
+      if (!selectedPath || !canImport) return;
+      const ok = window.confirm(`Delete ${selectedPath} from the data folder? Any documents or maps referencing it will show a missing image.`);
+      if (!ok) return;
+      const targetPath = selectedPath;
+      renameImgBtn.disabled = true;
+      deleteImgBtn.disabled = true;
+      setStatusMsg('Deleting image…');
+      try {
+        await window.GM.data.removeFile(targetPath);
+        selectedPath = '';
+        detailBar.hidden = true;
+        detailImg.removeAttribute('src');
+        await loadImages();
+        setStatusMsg(`Deleted ${targetPath}`);
+        window.GM.ui?.showToast?.(`Deleted ${targetPath}`);
+      } catch (error) {
+        setStatusMsg(`Delete failed: ${error?.message || error}`, true);
+      } finally {
+        renameImgBtn.disabled = !canImport;
+        deleteImgBtn.disabled = !canImport;
+      }
+    });
+
+    browseTab.addEventListener('click', () => setTab('browse'));
+    importTab.addEventListener('click', () => setTab('import'));
+    closeBtn.addEventListener('click', closeDialog);
+    doneBtn.addEventListener('click', closeDialog);
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeDialog();
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeDialog();
+    });
+
+    const renderGrid = () => {
+      const q = String(searchInput.value || '').trim().toLowerCase();
+      const filtered = q ? allImages.filter((p) => p.toLowerCase().includes(q)) : allImages;
+      grid.replaceChildren();
+      if (!filtered.length) {
+        emptyMsg.textContent = !dataStatus.connected
+          ? 'Connect a data folder to view images.'
+          : (allImages.length
+            ? 'No images match that filter.'
+            : 'No images found in the current data folder. Switch to "Import new" to add one.');
+        emptyMsg.hidden = false;
+        return;
+      }
+      emptyMsg.hidden = true;
+      filtered.forEach((imgPath) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'portrait-picker-card';
+        card.dataset.path = imgPath;
+        if (imgPath === selectedPath) card.classList.add('is-selected');
+        card.title = imgPath;
+
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        window.GM.data?.resolveAssetUrl?.(imgPath)?.then((url) => {
+          if (url) img.src = url;
+        })?.catch?.(() => {});
+
+        const label = document.createElement('span');
+        label.className = 'portrait-picker-card-name';
+        label.textContent = imgPath.split('/').pop() || imgPath;
+
+        card.append(img, label);
+        card.addEventListener('click', () => selectImage(imgPath));
+        grid.appendChild(card);
+      });
+    };
+
+    const loadImages = async () => {
+      if (!dataStatus.connected) {
+        allImages = [];
+        searchInput.hidden = true;
+        renderGrid();
+        return;
+      }
+      try {
+        const files = (await window.GM.data?.listFiles?.()) || [];
+        allImages = files
+          .filter((p) => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(String(p || '')))
+          .sort((a, b) => {
+            const aInImages = /^images\//i.test(a) ? 0 : 1;
+            const bInImages = /^images\//i.test(b) ? 0 : 1;
+            if (aInImages !== bInImages) return aInImages - bInImages;
+            return a.localeCompare(b);
+          });
+        searchInput.hidden = allImages.length <= 4;
+        renderGrid();
+      } catch (error) {
+        emptyMsg.textContent = `Could not load images: ${error?.message || error}`;
+        emptyMsg.hidden = false;
+      }
+    };
+
+    searchInput.addEventListener('input', renderGrid);
+
+    const acceptImportFile = (file) => {
+      if (!canImport) {
+        setStatusMsg('Connect a writable local data folder to import new images.', true);
+        return;
+      }
+      if (!file || !String(file.type || '').toLowerCase().startsWith('image/')) {
+        setStatusMsg('Please choose a valid image file.', true);
+        return;
+      }
+      pendingFile = file;
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      pendingPreviewUrl = URL.createObjectURL(file);
+      previewImg.src = pendingPreviewUrl;
+      const origName = String(file.name || 'image.png').split(/[\\/]/).pop();
+      const dot = origName.lastIndexOf('.');
+      const ext = dot > 0 ? origName.slice(dot).toLowerCase() : '.png';
+      const base = slugifyName(dot > 0 ? origName.slice(0, dot) : origName);
+      nameInput.value = `${base}${ext}`;
+      infoText.textContent = `${origName} · ${formatBytes(file.size)}`;
+      previewImg.onload = () => {
+        infoText.textContent = `${origName} · ${previewImg.naturalWidth}×${previewImg.naturalHeight} · ${formatBytes(file.size)}`;
+      };
+      previewBox.hidden = false;
+      confirmImportBtn.disabled = false;
+      setStatusMsg('');
+    };
+
+    if (canImport) {
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          fileInput.click();
+        }
+      });
+      dropzone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropzone.classList.add('is-dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
+      dropzone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-dragover');
+        const file = event.dataTransfer?.files?.[0];
+        if (file) acceptImportFile(file);
+      });
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) acceptImportFile(file);
+        fileInput.value = '';
+      });
+    } else {
+      dropzone.setAttribute('aria-disabled', 'true');
+      dropzone.style.cursor = 'not-allowed';
+      dropzone.style.opacity = '0.7';
+    }
+
+    confirmImportBtn.addEventListener('click', async () => {
+      if (!canImport || !pendingFile) return;
+      confirmImportBtn.disabled = true;
+      setStatusMsg('Importing image…');
+      try {
+        let finalName = String(nameInput.value || '').trim().replace(/[\\/]/g, '-');
+        if (!finalName) finalName = pendingFile.name || 'image.png';
+        const origDot = String(pendingFile.name || '').lastIndexOf('.');
+        const origExt = origDot > 0 ? pendingFile.name.slice(origDot).toLowerCase() : '.png';
+        if (!/\.[a-z0-9]{2,5}$/i.test(finalName)) finalName += origExt;
+        const fileToImport = finalName === pendingFile.name
+          ? pendingFile
+          : new File([pendingFile], finalName, { type: pendingFile.type || 'image/png' });
+        const importedPath = await window.GM.data.importImageFile(fileToImport);
+        pendingFile = null;
+        if (pendingPreviewUrl) {
+          URL.revokeObjectURL(pendingPreviewUrl);
+          pendingPreviewUrl = '';
+        }
+        previewBox.hidden = true;
+        previewImg.removeAttribute('src');
+        await loadImages();
+        setTab('browse');
+        selectImage(importedPath);
+        setStatusMsg(`Imported ${importedPath}`);
+        window.GM.ui?.showToast?.(`Imported ${importedPath}`);
+      } catch (error) {
+        setStatusMsg(`Import failed: ${error?.message || error}`, true);
+        confirmImportBtn.disabled = false;
+      }
+    });
+
+    dialog.showModal();
+    await loadImages();
   }
 
   function openStatusIndexManager() {

@@ -396,6 +396,114 @@
     return newNormalized;
   }
 
+  async function renameImageFile(oldPath, newNameOrPath) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    if (state.lanMode) throw new Error('Renaming images is currently supported in local writable data folders.');
+    if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    await verifyPermission(state.directoryHandle, true);
+
+    const oldNormalized = normalizePath(oldPath);
+    if (!oldNormalized) throw new Error('Source image path is required.');
+
+    const oldParts = oldNormalized.split('/').filter(Boolean);
+    const oldFileName = oldParts.pop();
+    const oldDirPath = oldParts.join('/');
+
+    let rawTarget = String(newNameOrPath || '').trim().replace(/\\/g, '/');
+    if (!rawTarget) throw new Error('Enter a new image filename.');
+
+    const oldDot = oldFileName.lastIndexOf('.');
+    const oldExt = oldDot > 0 ? oldFileName.slice(oldDot).toLowerCase() : '';
+
+    let newNormalized;
+    if (rawTarget.includes('/')) {
+      newNormalized = normalizePath(rawTarget);
+    } else {
+      const safeName = rawTarget
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      if (!safeName) throw new Error('Enter a valid image filename.');
+      const hasExt = /\.[a-z0-9]{2,5}$/i.test(safeName);
+      const finalName = hasExt ? safeName : `${safeName}${oldExt}`;
+      newNormalized = oldDirPath ? `${oldDirPath}/${finalName}` : finalName;
+    }
+
+    if (!newNormalized || newNormalized === oldNormalized) {
+      return { path: oldNormalized, updatedFiles: 0, updatedReferences: 0 };
+    }
+
+    // Locate old directory and file handle
+    let oldDir = state.directoryHandle;
+    for (const part of oldParts) oldDir = await oldDir.getDirectoryHandle(part);
+    const oldHandle = await oldDir.getFileHandle(oldFileName);
+    const srcFile = await oldHandle.getFile();
+
+    // Locate/create new directory and ensure target doesn't already exist
+    const newParts = newNormalized.split('/').filter(Boolean);
+    const newFileName = newParts.pop();
+    let newDir = state.directoryHandle;
+    for (const part of newParts) newDir = await newDir.getDirectoryHandle(part, { create: true });
+
+    let exists = false;
+    try {
+      await newDir.getFileHandle(newFileName);
+      exists = true;
+    } catch (error) {
+      if (error?.name !== 'NotFoundError') throw error;
+    }
+    if (exists) throw new Error(`A file already exists at ${newNormalized}.`);
+
+    // Copy binary data to new file, then remove old file
+    const newHandle = await newDir.getFileHandle(newFileName, { create: true });
+    const writable = await newHandle.createWritable();
+    await writable.write(srcFile);
+    await writable.close();
+    await oldDir.removeEntry(oldFileName);
+
+    // Update references across relevant .md and .json files
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const encodedOld = oldNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const encodedNew = newNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const candidates = [oldNormalized];
+    if (encodedOld !== oldNormalized) candidates.push(encodedOld);
+
+    const patterns = candidates.map((candidate) => ({
+      regex: new RegExp(`(^|[\\s("'\`:=\\[\\|\\\\])${escapeRegex(candidate)}(?=$|[\\s)"'\`\\]\\|,;?#}])`, 'gi'),
+      replacement: candidate === encodedOld && encodedOld !== oldNormalized ? encodedNew : newNormalized,
+    }));
+
+    let updatedFiles = 0;
+    let updatedReferences = 0;
+    try {
+      const targetFiles = await readTextFiles(/\.(?:md|json)$/i);
+      for (const entry of targetFiles) {
+        const filePath = normalizePath(entry?.path || '');
+        if (!filePath || filePath === 'manifest.json' || filePath === 'server-data.json') continue;
+        const originalText = String(entry?.text ?? '');
+        let updatedText = originalText;
+        let fileChanged = false;
+        for (const { regex, replacement } of patterns) {
+          updatedText = updatedText.replace(regex, (match, prefix) => {
+            updatedReferences += 1;
+            fileChanged = true;
+            return `${prefix}${replacement}`;
+          });
+        }
+        if (fileChanged && updatedText !== originalText) {
+          await writeFile(filePath, updatedText);
+          updatedFiles += 1;
+        }
+      }
+    } catch (error) {
+      console.warn('Could not update all image references after rename:', error);
+    }
+
+    await refreshManifest();
+    return { path: newNormalized, updatedFiles, updatedReferences };
+  }
+
   async function moveDocumentFile(oldPath, newPath) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     const oldNormalized = normalizePath(oldPath);
@@ -993,6 +1101,7 @@
     removeFile,
     removeDirectory,
     renameFile,
+    renameImageFile,
     moveDocumentFile,
     listFiles,
     listDirectoryEntries,
