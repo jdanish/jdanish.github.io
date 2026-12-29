@@ -20,6 +20,3 @@ SWADE:
 
 New in Startbreaker:
 * [[starbreaker_core/105?highlight=Black-Market Goods|BLACK-MARKET GOODS]]
-
-Test map:
-[[map:maps/dungeon-test.json|Dungeon test]]
