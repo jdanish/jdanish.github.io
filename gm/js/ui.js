@@ -3586,6 +3586,7 @@
       button.dataset.sidebarTab = tab;
       button.setAttribute('aria-pressed', String(tab === getSidebarTab()));
       if (meta.icon === 'brand') {
+        button.classList.add('sidebar-tab-rules');
         button.innerHTML = '<img class="nav-icon nav-icon-brand" width="22" height="22" referrerpolicy="no-referrer" src="https://cdn.shopify.com/s/files/1/0792/5422/5139/files/SW_LOGO_AE_2018_d435081c-79e7-42d6-8d43-e7b7d4baab5f.png?v=1777477027" alt="" aria-hidden="true"><span>Rules</span>';
         const brandIcon = button.querySelector('.nav-icon-brand');
         brandIcon?.addEventListener('error', () => {
@@ -3595,6 +3596,24 @@
           fallback.innerHTML = NAV_ICON_SVG.book;
           brandIcon.replaceWith(fallback);
         }, { once: true });
+        const rulesEditTrigger = document.createElement('span');
+        rulesEditTrigger.className = 'sidebar-rules-edit-trigger';
+        rulesEditTrigger.setAttribute('role', 'button');
+        rulesEditTrigger.tabIndex = 0;
+        rulesEditTrigger.setAttribute('aria-label', 'Edit Rules');
+        rulesEditTrigger.title = 'Edit Rules (rules.md)';
+        rulesEditTrigger.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        const handleRulesEdit = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          openSidebarMarkdownEditor('rules');
+        };
+        rulesEditTrigger.addEventListener('click', handleRulesEdit);
+        rulesEditTrigger.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') handleRulesEdit(event);
+        });
+        markReadOnlySensitive(rulesEditTrigger, 'Disabled because server data is read-only. Download a copy to edit rules.md.');
+        button.appendChild(rulesEditTrigger);
       } else {
         button.innerHTML = `${NAV_ICON_SVG[meta.icon] || ''}<span>${meta.label}</span>`;
       }
@@ -3617,7 +3636,7 @@
         editButton.className = 'sidebar-tab-button sidebar-data-button icon-button';
         editButton.setAttribute('aria-label', 'Open data and Markdown tools');
         editButton.title = 'Open data and Markdown tools';
-        editButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        editButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
         editButton.addEventListener('click', () => toggleSidebarDataPopup());
         dom.sidebarTabsEl.appendChild(editButton);
       }
@@ -4319,13 +4338,15 @@
           }
         } else {
           window.GM.sidebarData?.importMarkdownFromText?.(kind, markdown);
+          const saved = await window.GM.sidebarData?.saveRulesDocument?.(markdown);
+          if (saved === false) throw new Error('The Rules save function reported failure.');
         }
 
         setDirty(false);
         statusEl.textContent = 'Saved';
         statusEl.classList.remove('conflict');
         if (lanEditablePath) { await window.GM.lan.releaseLock(lanEditablePath); }
-        window.GM.ui?.showToast?.(`Saved ${window.GM.sidebarData?.getActiveDocument?.()?.name || label}`);
+        window.GM.ui?.showToast?.(`Saved ${kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.()?.name || label) : label}`);
         window.GM.popup?.hide?.();
       } catch (err) {
         console.error('Sidebar document save failed', err);
@@ -6414,9 +6435,8 @@
 
     const dataSection = makePopupSection('Data management', 'sidebar-data-section-management');
     const indexSection = makePopupSection('Index viewing / editing', 'sidebar-data-section-index');
-    const rulesSection = makePopupSection('Rules document functions', 'sidebar-data-section-rules');
 
-    wrap.append(dataSection.section, indexSection.section, rulesSection.section);
+    wrap.append(dataSection.section, indexSection.section);
 
     dataSection.body.appendChild(intro);
     dataSection.body.appendChild(modeBadge);
@@ -6577,96 +6597,6 @@
     indexSection.body.append(indexBtn, statusIndexBtn, indexSaveBtn);
     dataSection.body.appendChild(folderActions);
 
-    const makeGroup = (title, kind) => {
-      const group = document.createElement('div');
-      group.className = 'book-visibility-list';
-
-      const heading = document.createElement('div');
-      heading.className = 'book-visibility-item';
-      heading.style.cursor = 'default';
-      heading.style.fontWeight = '700';
-      heading.style.justifyContent = 'space-between';
-      heading.innerHTML = `<span>${title}</span><small>${kind}.md</small>`;
-      group.appendChild(heading);
-
-      const downloadBtn = document.createElement('button');
-      downloadBtn.type = 'button';
-      downloadBtn.textContent = `Download ${title} Markdown`;
-      downloadBtn.addEventListener('click', () => window.GM.sidebarData?.downloadMarkdown?.(kind));
-
-      const loadBtn = document.createElement('button');
-      loadBtn.type = 'button';
-      loadBtn.textContent = `Load ${title} Markdown`;
-      markReadOnlySensitive(loadBtn, 'Loading Markdown into server data is disabled. Download a copy to edit.');
-      loadBtn.addEventListener('click', async () => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.md,.markdown,.txt,text/markdown,text/plain';
-        input.addEventListener('change', async () => {
-          const file = input.files?.[0];
-          if (!file) return;
-          try {
-            const text = await file.text();
-            window.GM.sidebarData?.importMarkdownFromText?.(kind, text);
-          } catch (error) {
-            window.alert(`Failed to load ${title}: ${error?.message || error}`);
-          }
-        }, { once: true });
-        input.click();
-      });
-
-      if (kind === 'current') {
-        const saveFolderBtn = document.createElement('button');
-        saveFolderBtn.type = 'button';
-        saveFolderBtn.textContent = 'Save Active Document to Data Folder';
-        { const s = window.GM.data?.getStatus?.() || {}; saveFolderBtn.disabled = !s.connected || s.readOnly; }
-        saveFolderBtn.addEventListener('click', async () => {
-          try { await window.GM.sidebarData.saveActiveDocument?.(); window.GM.popup?.hide?.(); }
-          catch (err) { alert(`Could not save the active document: ${err?.message || err}`); }
-        });
-        group.appendChild(saveFolderBtn);
-
-        const renameBtn = document.createElement('button');
-        renameBtn.type = 'button';
-        renameBtn.textContent = 'Rename Active Document';
-        { const s = window.GM.data?.getStatus?.() || {}; renameBtn.disabled = !s.connected || s.readOnly; }
-        renameBtn.addEventListener('click', async () => {
-          const currentName = window.GM.sidebarData?.getDocumentDisplayName?.() || 'Current';
-          const nextName = window.prompt('New file name (without .md):', currentName);
-          if (nextName === null) return;
-          try {
-            await window.GM.sidebarData?.renameActiveDocument?.(nextName);
-          } catch (err) { alert(`Could not rename the document: ${err?.message || err}`); }
-        });
-        group.appendChild(renameBtn);
-      }
-
-      const resetBtn = document.createElement('button');
-      resetBtn.type = 'button';
-      resetBtn.textContent = `Reset ${title}`;
-      markReadOnlySensitive(resetBtn, 'Resetting server data is disabled. Download a copy to edit.');
-      resetBtn.addEventListener('click', async () => {
-        if (!window.confirm(`Reset ${title} to its Markdown default?`)) return;
-        await window.GM.sidebarData?.resetKind?.(kind);
-      });
-
-      if (kind !== 'current') {
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'sidebar-data-edit-button';
-        editBtn.textContent = `Edit ${title}`;
-        editBtn.setAttribute('aria-label', `Edit ${title}`);
-        markReadOnlySensitive(editBtn);
-        editBtn.addEventListener('click', () => openSidebarMarkdownEditor(kind));
-        group.appendChild(editBtn);
-      }
-      group.appendChild(downloadBtn);
-      group.appendChild(loadBtn);
-      group.appendChild(resetBtn);
-      return group;
-    };
-
-    rulesSection.body.appendChild(makeGroup('Rules', 'rules'));
     return wrap;
   }
 

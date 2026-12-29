@@ -1804,6 +1804,18 @@ window.SIDEBAR_SECTIONS = [];
     return true;
   }
 
+  async function saveRulesDocument(markdown = rulesMarkdown) {
+    if (!window.GM.data?.getStatus?.().connected) return false;
+    const raw = await window.GM.data.readFile('rules.md').catch(() => null);
+    const nextText = `${String(markdown ?? rulesMarkdown ?? '').trim()}\n`;
+    await window.GM.data.writeFile('rules.md', nextText, false, raw === null ? undefined : raw);
+    rulesMarkdown = sanitizeMarkdownSource(nextText);
+    rulesSections = markdownToSections(rulesMarkdown, 'rules');
+    persistStoredMarkdown('rules', rulesMarkdown);
+    applySections(true);
+    return true;
+  }
+
   async function saveCurrentToDataFolder() {
     return saveActiveDocument();
   }
@@ -2007,6 +2019,7 @@ window.SIDEBAR_SECTIONS = [];
     getDocumentDisplayName,
     loadActiveFromFolder,
     saveActiveDocument,
+    saveRulesDocument,
     renameActiveDocument,
     moveDocumentPath,
     resolveSidebarImages,
