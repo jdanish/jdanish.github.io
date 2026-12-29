@@ -770,3 +770,68 @@ html.display-mode .map-fx-canvas {
   padding: 4px 9px;
   font-size: 12px;
 }
+.move-tokens-dialog {
+  width: min(460px, 92vw);
+}
+.move-tokens-quick-actions {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.move-tokens-quick-actions .tool-button {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.move-tokens-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 44vh;
+  overflow-y: auto;
+  margin: 0 0 12px;
+  padding-right: 2px;
+}
+.move-tokens-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin: 0 !important;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2);
+  cursor: pointer;
+}
+.move-tokens-row:hover {
+  border-color: var(--accent2);
+}
+.move-tokens-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent2);
+}
+.move-tokens-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.move-tokens-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.move-tokens-kind {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

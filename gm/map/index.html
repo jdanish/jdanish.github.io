@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v94-20261229">
-  <link rel="stylesheet" href="map.css?v=gm-v94-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v95-20261229">
+  <link rel="stylesheet" href="map.css?v=gm-v95-20261229">
 </head>
 <body>
   <main class="map-app">
@@ -343,6 +343,24 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v94-20261229"></script>
+  <dialog id="moveTokensDialog" class="token-dialog move-tokens-dialog">
+    <form method="dialog" id="moveTokensForm">
+      <header>
+        <div><span class="map-kicker">LOAD MAP</span><h2>Move tokens to new map?</h2></div>
+        <button class="dialog-close" id="closeMoveTokensDialog" type="button" aria-label="Cancel loading map">×</button>
+      </header>
+      <p id="moveTokensPromptText">Select any characters or monsters to bring onto the new map.</p>
+      <div class="move-tokens-quick-actions">
+        <button class="tool-button" id="moveTokensSelectAll" type="button">Select all</button>
+        <button class="tool-button" id="moveTokensSelectNone" type="button">Select none</button>
+      </div>
+      <div id="moveTokensList" class="move-tokens-list"></div>
+      <footer>
+        <button class="tool-button" id="skipMoveTokensButton" type="button">Don't move</button>
+        <button class="tool-button primary" id="confirmMoveTokensButton" type="submit" value="default">Move selected</button>
+      </footer>
+    </form>
+  </dialog>
+  <script src="map.js?v=gm-v95-20261229"></script>
 </body>
 </html>

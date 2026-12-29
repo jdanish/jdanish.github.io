@@ -3238,6 +3238,126 @@
       syncSceneDataControls(`Saved “${name}” in the data folder.`);
     } catch (error) { syncSceneDataControls(`Could not save scene: ${error?.message || error}`); }
   }
+  const moveTokensDialog = $('moveTokensDialog');
+  const tokenKindLabel = (kind) => (kind === 'monster' ? 'Monster' : kind === 'custom' ? 'Token' : 'Character');
+  function cloneTokenForScene(marker) {
+    return JSON.parse(JSON.stringify(marker));
+  }
+  function mergeMovedTokensIntoScene(targetScene, movedTokens) {
+    const existing = Array.isArray(targetScene.markers) ? targetScene.markers : [];
+    targetScene.markers = existing;
+    const existingIds = new Set(existing.map((m) => m?.id).filter(Boolean));
+    const existingPaths = new Set(existing.filter((m) => m?.kind === 'token' && m.sourcePath).map((m) => normalizeDocPath(m.sourcePath)));
+    const cellSize = Math.max(8, Number(targetScene.grid?.spacing) || 60);
+    const originX = Number(targetScene.grid?.originX) || 0;
+    const originY = Number(targetScene.grid?.originY) || 0;
+    const step = cellSize;
+    const startCol = 1, startRow = 1;
+    const maxCols = Math.max(1, Math.floor((W - cellSize - originX) / step));
+    let placedIndex = 0, addedCount = 0, skippedCount = 0;
+    movedTokens.forEach((marker) => {
+      const normPath = marker?.sourcePath ? normalizeDocPath(marker.sourcePath) : '';
+      if ((marker?.id && existingIds.has(marker.id)) || (normPath && existingPaths.has(normPath))) {
+        skippedCount += 1;
+        return;
+      }
+      const clone = cloneTokenForScene(marker);
+      const col = startCol + (placedIndex % Math.max(1, maxCols - 1));
+      const row = startRow + Math.floor(placedIndex / Math.max(1, maxCols - 1));
+      clone.x = Math.min(W - cellSize, Math.max(cellSize / 2, originX + (col + 0.5) * cellSize));
+      clone.y = Math.min(H - cellSize, Math.max(cellSize / 2, originY + (row + 0.5) * cellSize));
+      if (!clone.userSized) clone.size = cellSize;
+      existing.push(clone);
+      if (clone.id) existingIds.add(clone.id);
+      if (normPath) existingPaths.add(normPath);
+      placedIndex += 1;
+      addedCount += 1;
+    });
+    return { addedCount, skippedCount };
+  }
+  function promptMoveTokensToScene(tokens, targetSceneName) {
+    if (!moveTokensDialog || typeof moveTokensDialog.showModal !== 'function') {
+      return Promise.resolve({ action: 'skip', tokens: [] });
+    }
+    const list = $('moveTokensList');
+    const promptText = $('moveTokensPromptText');
+    const confirmBtn = $('confirmMoveTokensButton');
+    const skipBtn = $('skipMoveTokensButton');
+    const closeBtn = $('closeMoveTokensDialog');
+    const selectAllBtn = $('moveTokensSelectAll');
+    const selectNoneBtn = $('moveTokensSelectNone');
+    const form = $('moveTokensForm');
+    if (promptText) {
+      promptText.textContent = `Select any characters or monsters to bring onto “${targetSceneName || 'the new map'}”.`;
+    }
+    list.innerHTML = '';
+    const checkboxes = tokens.map((marker, idx) => {
+      const row = document.createElement('label');
+      row.className = 'move-tokens-row';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = String(idx);
+      cb.checked = marker.tokenKind !== 'monster' && marker.tokenKind !== 'custom';
+      const swatch = document.createElement('span');
+      swatch.className = 'move-tokens-swatch';
+      swatch.style.background = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#497fb9';
+      const name = document.createElement('span');
+      name.className = 'move-tokens-name';
+      name.textContent = marker.name || 'Unnamed token';
+      const kind = document.createElement('span');
+      kind.className = 'move-tokens-kind';
+      kind.textContent = tokenKindLabel(marker.tokenKind);
+      row.append(cb, swatch, name, kind);
+      list.appendChild(row);
+      return cb;
+    });
+    const updateConfirmState = () => {
+      const count = checkboxes.filter((cb) => cb.checked).length;
+      if (confirmBtn) {
+        confirmBtn.disabled = count === 0;
+        confirmBtn.textContent = count > 0 ? `Move selected (${count})` : 'Move selected';
+      }
+    };
+    updateConfirmState();
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (moveTokensDialog.open) moveTokensDialog.close();
+        resolve(result);
+      };
+      const onChange = () => updateConfirmState();
+      const onSelectAll = () => { checkboxes.forEach((cb) => { cb.checked = true; }); updateConfirmState(); };
+      const onSelectNone = () => { checkboxes.forEach((cb) => { cb.checked = false; }); updateConfirmState(); };
+      const onSkip = () => finish({ action: 'skip', tokens: [] });
+      const onCancel = (event) => { event.preventDefault(); finish({ action: 'cancel', tokens: [] }); };
+      const onCloseBtn = () => finish({ action: 'cancel', tokens: [] });
+      const onSubmit = (event) => {
+        event.preventDefault();
+        const selected = checkboxes.filter((cb) => cb.checked).map((cb) => tokens[Number(cb.value)]).filter(Boolean);
+        finish({ action: selected.length ? 'move' : 'skip', tokens: selected });
+      };
+      const cleanup = () => {
+        list.removeEventListener('change', onChange);
+        selectAllBtn?.removeEventListener('click', onSelectAll);
+        selectNoneBtn?.removeEventListener('click', onSelectNone);
+        skipBtn?.removeEventListener('click', onSkip);
+        closeBtn?.removeEventListener('click', onCloseBtn);
+        form?.removeEventListener('submit', onSubmit);
+        moveTokensDialog.removeEventListener('cancel', onCancel);
+      };
+      list.addEventListener('change', onChange);
+      selectAllBtn?.addEventListener('click', onSelectAll);
+      selectNoneBtn?.addEventListener('click', onSelectNone);
+      skipBtn?.addEventListener('click', onSkip);
+      closeBtn?.addEventListener('click', onCloseBtn);
+      form?.addEventListener('submit', onSubmit);
+      moveTokensDialog.addEventListener('cancel', onCancel);
+      moveTokensDialog.showModal();
+    });
+  }
   async function loadSceneFromDataFolder(pathOverride = '') {
     const { data, connected } = syncSceneDataControls();
     const path = String((typeof pathOverride === 'string' ? pathOverride : '') || $('savedSceneSelect').value || '').replace(/^data\//i, '');
@@ -3247,6 +3367,19 @@
       if (raw === null) throw new Error('That saved scene could not be found. Refresh the list and try again.');
       const document = JSON.parse(raw), saved = document?.format === 'gm-map-scene' ? document.scene : null;
       if (!saved || !Array.isArray(saved.markers) || !Array.isArray(saved.strokes)) throw new Error('This file is not a valid map scene.');
+      const targetSceneName = document.name || path.split('/').pop().replace(/\.json$/i, '');
+      const currentTokens = (scene.markers || []).filter((marker) => marker.kind === 'token');
+      let movedSummary = '';
+      if (currentTokens.length && loadedScenePath !== path) {
+        const choice = await promptMoveTokensToScene(currentTokens, targetSceneName);
+        if (choice.action === 'cancel') return false;
+        if (choice.action === 'move' && choice.tokens.length) {
+          const { addedCount, skippedCount } = mergeMovedTokensIntoScene(saved, choice.tokens);
+          if (addedCount && skippedCount) movedSummary = ` (moved ${addedCount}, ${skippedCount} already on map)`;
+          else if (addedCount) movedSummary = ` (moved ${addedCount} token${addedCount === 1 ? '' : 's'})`;
+          else if (skippedCount) movedSummary = ` (selected token${skippedCount === 1 ? '' : 's'} already on map)`;
+        }
+      }
       if (/^images\//i.test(String(saved.background || ''))) saved.backgroundAssetPath = saved.background;
       await makeSceneUsableInBrowser(saved, data);
       scene = {
@@ -3262,7 +3395,7 @@
       };
       scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
       loadedScenePath = path;
-      loadedSceneName = document.name || path.split('/').pop().replace(/\.json$/i, '');
+      loadedSceneName = targetSceneName;
       scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
       fitMarkersToGrid();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
@@ -3274,7 +3407,7 @@
         await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
         setMapSaveStatus('Saved', 'Loaded map is now shared with players and saved in the campaign data folder');
       } else saveSoon();
-      syncSceneDataControls(`Loaded “${document.name || 'map scene'}”.`);
+      syncSceneDataControls(`Loaded “${document.name || 'map scene'}”${movedSummary}.`);
       return true;
     } catch (error) { syncSceneDataControls(`Could not load scene: ${error?.message || error}`); }
   }

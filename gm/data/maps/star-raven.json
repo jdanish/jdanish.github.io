@@ -1,0 +1,57 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "Star Raven",
+  "savedAt": "2026-12-29T16:29:47.742Z",
+  "scene": {
+    "background": "images/starraven.png",
+    "backgroundAssetPath": "images/starraven.png",
+    "markers": [],
+    "strokes": [],
+    "fogStrokes": [],
+    "scale": {
+      "pixelsPerInch": 23.897879464285666,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 23.897879464285666,
+      "originX": 979.765625,
+      "originY": 269.8911830357143,
+      "angle": 0
+    },
+    "gridVisible": false,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "atmosphere": {
+      "particles": "none",
+      "mood": "none",
+      "audio": "none",
+      "volume": 0.35
+    },
+    "zoom": 0.9785046758610472
+  }
+}
