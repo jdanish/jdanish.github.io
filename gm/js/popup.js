@@ -339,27 +339,43 @@
   function hide() {
     if (!state.rootEl || state.rootEl.hidden) return;
     savePersistedBounds();
-    const beforeClose = state.current?.beforeClose || null;
-    let allowClose = true;
+    const closingCurrent = state.current;
+    const finishClose = () => {
+      if (!state.rootEl || state.rootEl.hidden || state.current !== closingCurrent) return;
+      const onClose = closingCurrent?.onClose || null;
+      state.rootEl.hidden = true;
+      state.current = null;
+      state.dragging = null;
+      state.panelEl?.classList.remove('dragging');
+      clearBody();
+      if (onClose) {
+        try { onClose(); } catch (err) { console.error(err); }
+      }
+    };
+    const beforeClose = closingCurrent?.beforeClose || null;
     if (beforeClose) {
+      let result;
       try {
-        allowClose = beforeClose() !== false;
+        result = beforeClose();
       } catch (err) {
         console.error(err);
-        allowClose = false;
+        return;
       }
+      if (result && typeof result.then === 'function') {
+        if (state.closingPromise) return;
+        state.closingPromise = true;
+        result.then((allow) => {
+          state.closingPromise = false;
+          if (allow !== false) finishClose();
+        }).catch((err) => {
+          state.closingPromise = false;
+          console.error(err);
+        });
+        return;
+      }
+      if (result === false) return;
     }
-    if (!allowClose) return;
-
-    const onClose = state.current?.onClose || null;
-    state.rootEl.hidden = true;
-    state.current = null;
-    state.dragging = null;
-    state.panelEl?.classList.remove('dragging');
-    clearBody();
-    if (onClose) {
-      try { onClose(); } catch (err) { console.error(err); }
-    }
+    finishClose();
   }
 
   function isOpen() {

@@ -4395,7 +4395,12 @@
       closeOnEscape: false,
       beforeClose: () => {
         if (!sidebarMarkdownEditorState.dirty) return true;
-        return window.confirm('Discard unsaved changes?');
+        return showAppConfirm({
+          title: 'Discard changes?',
+          message: 'Discard unsaved changes?',
+          confirmLabel: 'Discard',
+          danger: true,
+        });
       },
       onClose: () => {
         if (lockHeartbeat) window.clearInterval(lockHeartbeat);
@@ -4845,12 +4850,10 @@
     importImageBtn.addEventListener('click', () => {
       openDataImageGalleryDialog({
         dialogTitle: 'Insert image',
-        confirmLabel: 'Import & insert',
         suggestedBaseName: String(activeDoc?.name || activeDoc?.path?.split('/').pop()?.replace(/\.md$/i, '') || 'image'),
-        onSelect: (imagePath) => {
+        onSelectFormat: async (imagePath, format) => {
           const filename = String(imagePath || '').split('/').pop() || 'image';
-          const alt = filename.replace(/\.[^.]+$/, '').replace(/[\]\r\n]/g, ' ').trim() || 'image';
-          insertEditorText(`![${alt}](${imagePath})`);
+          insertEditorText(await buildInsertedImageMarkup(imagePath, filename, { format }));
         },
       });
     });
@@ -4859,8 +4862,7 @@
       if (!file) return;
       try {
         const imagePath = await window.GM.data.importImageFile(file);
-        const alt = String(file.name || 'image').replace(/\.[^.]+$/, '').replace(/[\]\r\n]/g, ' ').trim() || 'image';
-        insertEditorText(`![${alt}](${imagePath})`);
+        insertEditorText(await buildInsertedImageMarkup(imagePath, file.name));
         window.GM.ui?.showToast?.(`Added ${imagePath}`);
       } catch (error) {
         window.GM.ui?.showToast?.(`Image import failed: ${error?.message || error}`);
@@ -6437,18 +6439,51 @@
     });
   }
 
+  async function measureImageDimensions(imagePath) {
+    try {
+      const url = await window.GM.data?.resolveAssetUrl?.(imagePath);
+      if (!url) return null;
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0
+          ? { width: img.naturalWidth, height: img.naturalHeight }
+          : null);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  function formatImageMarkup(imagePath, rawLabel, dims, format = 'html') {
+    const alt = String(rawLabel || 'image').replace(/\.[^.]+$/, '').replace(/["\]\r\n<>]/g, ' ').trim() || 'image';
+    if (format === 'markdown') {
+      return dims ? `![${alt}](${imagePath}){width=${dims.width}}` : `![${alt}](${imagePath})`;
+    }
+    if (dims) return `<img src="${imagePath}" alt="${alt}" width="${dims.width}" height="${dims.height}">`;
+    return `![${alt}](${imagePath})`;
+  }
+
+  async function buildInsertedImageMarkup(imagePath, rawLabel, { format = 'html', dims = null } = {}) {
+    const resolvedDims = dims || await measureImageDimensions(imagePath);
+    return formatImageMarkup(imagePath, rawLabel, resolvedDims, format);
+  }
+
   async function openDataImageGalleryDialog({
     currentPath = '',
     suggestedBaseName = '',
     dialogTitle = 'Image Gallery',
     confirmLabel = 'Import image',
     onSelect = null,
+    onSelectFormat = null,
     useButtonLabel = 'Use image',
   } = {}) {
     const existing = document.getElementById('dataImageGalleryDialog');
     if (existing) existing.remove();
 
-    const isPickerMode = typeof onSelect === 'function';
+    const isFormatPickerMode = typeof onSelectFormat === 'function';
+    const isSinglePickerMode = typeof onSelect === 'function';
     const dataStatus = window.GM.data?.getStatus?.() || {};
     const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && typeof window.GM.data?.importImageFile === 'function';
 
@@ -6535,6 +6570,9 @@
     const copyPathBtn = document.createElement('button');
     copyPathBtn.type = 'button';
     copyPathBtn.textContent = 'Copy path';
+    const copyHtmlBtn = document.createElement('button');
+    copyHtmlBtn.type = 'button';
+    copyHtmlBtn.textContent = 'Copy HTML';
     const copyMdBtn = document.createElement('button');
     copyMdBtn.type = 'button';
     copyMdBtn.textContent = 'Copy Markdown';
@@ -6549,7 +6587,26 @@
     deleteImgBtn.className = 'danger';
     deleteImgBtn.disabled = !canImport;
     if (!canImport) deleteImgBtn.title = 'Connect a writable local data folder to delete images.';
-    if (isPickerMode) {
+    if (isFormatPickerMode) {
+      const insertHtmlBtn = document.createElement('button');
+      insertHtmlBtn.type = 'button';
+      insertHtmlBtn.className = 'primary';
+      insertHtmlBtn.textContent = 'Insert HTML';
+      insertHtmlBtn.addEventListener('click', () => {
+        if (!selectedPath) return;
+        onSelectFormat(selectedPath, 'html');
+        closeDialog();
+      });
+      const insertMdBtn = document.createElement('button');
+      insertMdBtn.type = 'button';
+      insertMdBtn.textContent = 'Insert Markdown';
+      insertMdBtn.addEventListener('click', () => {
+        if (!selectedPath) return;
+        onSelectFormat(selectedPath, 'markdown');
+        closeDialog();
+      });
+      detailActions.append(insertHtmlBtn, insertMdBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
+    } else if (isSinglePickerMode) {
       const useImgBtn = document.createElement('button');
       useImgBtn.type = 'button';
       useImgBtn.className = 'primary';
@@ -6559,9 +6616,10 @@
         onSelect(selectedPath);
         closeDialog();
       });
-      detailActions.append(useImgBtn);
+      detailActions.append(useImgBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
+    } else {
+      detailActions.append(copyHtmlBtn, copyMdBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
     }
-    detailActions.append(copyPathBtn, copyMdBtn, renameImgBtn, deleteImgBtn);
     detailMeta.append(detailPath, detailUsage, detailActions);
     detailBar.append(detailImg, detailMeta);
 
@@ -6704,7 +6762,23 @@
       try {
         await navigator.clipboard.writeText(text);
         setStatusMsg(`Copied ${label}`);
+        return;
       } catch {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          dialog.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          if (ok) {
+            setStatusMsg(`Copied ${label}`);
+            return;
+          }
+        } catch {}
         setStatusMsg(`Could not copy ${label}`, true);
       }
     };
@@ -6712,11 +6786,23 @@
     copyPathBtn.addEventListener('click', () => {
       if (selectedPath) copyText(selectedPath, 'path');
     });
-    copyMdBtn.addEventListener('click', () => {
+    const copyImageMarkup = (format) => {
       if (!selectedPath) return;
-      const alt = (selectedPath.split('/').pop() || 'image').replace(/\.[a-z0-9]{2,5}$/i, '');
-      copyText(`![${alt}](${selectedPath})`, 'Markdown link');
-    });
+      const filename = selectedPath.split('/').pop() || 'image';
+      const label = format === 'markdown' ? 'Markdown' : 'HTML';
+      const loadedDims = detailImg.complete && detailImg.naturalWidth > 0 && detailImg.naturalHeight > 0
+        ? { width: detailImg.naturalWidth, height: detailImg.naturalHeight }
+        : null;
+      if (loadedDims) {
+        copyText(formatImageMarkup(selectedPath, filename, loadedDims, format), label);
+        return;
+      }
+      buildInsertedImageMarkup(selectedPath, filename, { format }).then((markup) => {
+        copyText(markup, label);
+      });
+    };
+    copyHtmlBtn.addEventListener('click', () => copyImageMarkup('html'));
+    copyMdBtn.addEventListener('click', () => copyImageMarkup('markdown'));
 
     renameImgBtn.addEventListener('click', async () => {
       if (!selectedPath || !canImport) return;
@@ -6829,7 +6915,7 @@
 
         card.append(img, label);
         card.addEventListener('click', () => selectImage(imgPath));
-        if (isPickerMode) {
+        if (isSinglePickerMode) {
           card.addEventListener('dblclick', () => {
             onSelect(imgPath);
             closeDialog();
@@ -6944,7 +7030,7 @@
         }
         previewBox.hidden = true;
         previewImg.removeAttribute('src');
-        if (isPickerMode) {
+        if (isSinglePickerMode) {
           onSelect(importedPath);
           window.GM.ui?.showToast?.(`Imported ${importedPath}`);
           closeDialog();

@@ -555,34 +555,7 @@ window.SIDEBAR_SECTIONS = [];
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    const renderInline = (text) => {
-      const taskCheckboxes = prepareInlineTaskCheckboxes(text);
-      let value = taskCheckboxes.value;
-      value = value.replace(/\\\n/g, '\u0000GM_BR\u0000');
-      value = value.replace(/\\$/g, '\u0000GM_BR\u0000');
-      value = value.replace(/ {2,}\n/g, '\u0000GM_BR\u0000');
-      value = value.replace(/\n/g, ' ');
-      value = value.replace(/\u0000GM_BR\u0000/g, '<br>');
-      // Support both standard Markdown hard-break forms: two trailing spaces
-      // or a backslash immediately before the newline.
-      value = value.replace(/ {2,}\n/g, '<br>');
-      value = value.replace(/\\\n/g, '<br>');
-      value = value.replace(/\n/g, ' ');
-      value = value.replace(/\{\{counter\\?:([^{}|]+)\|(-?\d+)(?:\|(-?\d+))?(?:\|(true|false|1|0|yes|no))?\}\}/gi, (_, key, initial, max, enforce) => renderTracker(`${key}|${initial}|${max ?? ''}|${enforce ?? ''}`));
-      value = value.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
-      value = value.replace(/\[\[([^\]]+)\]\]/g, (_, raw) => renderWikiLink(raw, (label) => label));
-      value = value.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
-        const safeHref = String(href || '').trim().replace(/"/g, '&quot;');
-        const notePath = safeHref.match(/^note:(.+)$/i)?.[1]?.trim();
-        if (notePath && /\.md$/i.test(notePath) && !notePath.split(/[\\/]/).includes('..')) {
-          return `<a class="sidebar-note-link" href="#" data-note-path="${escapeHtml(notePath)}"><span class="sidebar-note-link-icon" aria-hidden="true">🔗</span>${label}</a>`;
-        }
-        return `<a href="${safeHref}">${label}</a>`;
-      });
-      value = value.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      value = value.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      return restoreInlineTaskCheckboxes(value, taskCheckboxes.tokens);
-    };
+    const renderInline = renderInlineMarkdown;
 
     const flushParagraph = (buffer, target = output) => {
       const text = buffer.join('\n').trim();
