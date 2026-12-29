@@ -33,7 +33,7 @@
       volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
     };
   }
-  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', sceneName: '', scenePath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
   function normalizeSceneState(raw, overrides = {}) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const grid = { ...initial.grid, ...(src.grid || {}), angle: 0 };
@@ -46,6 +46,7 @@
       backgroundColor: normalizeTokenColor(overrides.backgroundColor ?? src.backgroundColor, '#ffffff'),
       sceneName: String(overrides.sceneName ?? src.sceneName ?? '').trim(),
       scenePath: String(overrides.scenePath ?? src.scenePath ?? '').trim(),
+      savedFileHash: String(overrides.savedFileHash ?? src.savedFileHash ?? '').trim(),
       grid,
       scale: { ...initial.scale, ...(src.scale || {}) },
       objectIcons: resolveObjectIcons(src.objectIcons),
@@ -1235,23 +1236,48 @@
   bindMapFxControls();
 
   function status(message) { $('mapStatus').textContent = message; }
-  let savedFileSnapshot = null;
-  function sceneSnapshotForFile() {
-    const { zoom, lastFx, ...rest } = scene;
-    return JSON.stringify(rest);
+  function hashSceneString(str) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+  function sceneFileHash() {
+    const { zoom, lastFx, savedFileHash, ...rest } = scene;
+    return hashSceneString(JSON.stringify(rest));
+  }
+  function isSceneFileWritable() {
+    const isPlayer = hostGM()?.lan?.me?.role === 'player';
+    const connection = sceneDataApi()?.getStatus?.() || {};
+    return !isPlayer && Boolean(connection.connected) && !connection.readOnly;
+  }
+  function isSceneFileDirty() {
+    if (!isSceneFileWritable()) return false;
+    const hasFile = Boolean(loadedScenePath);
+    return !(hasFile && Boolean(scene.savedFileHash) && sceneFileHash() === scene.savedFileHash);
+  }
+  function hasMeaningfulSceneContent() {
+    return Boolean(
+      scene.background ||
+      (scene.markers && scene.markers.length) ||
+      (scene.strokes && scene.strokes.length) ||
+      (scene.fogStrokes && scene.fogStrokes.length) ||
+      loadedScenePath ||
+      $('sceneName')?.value?.trim()
+    );
   }
   function updateSceneFileDirtyStatus() {
     const badge = $('sceneFileStatus');
     const saveBtn = $('saveScene');
-    const data = sceneDataApi(), connection = data?.getStatus?.() || {};
-    const writable = Boolean(connection.connected) && !connection.readOnly;
-    if (!writable) {
+    if (!isSceneFileWritable()) {
       if (badge) badge.hidden = true;
       if (saveBtn) delete saveBtn.dataset.dirty;
       return;
     }
     const hasFile = Boolean(loadedScenePath);
-    const isClean = hasFile && savedFileSnapshot !== null && sceneSnapshotForFile() === savedFileSnapshot;
+    const isClean = !isSceneFileDirty();
     if (badge) {
       badge.hidden = false;
       badge.dataset.state = isClean ? 'saved' : 'unsaved';
@@ -2129,12 +2155,14 @@
   $('fogWidth').addEventListener('input', (event) => { $('fogWidthValue').value = `${event.target.value} px`; });
   $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
+  function resetToBlankMap(message = 'Map cleared. The white one-inch grid is ready.') {
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    stopAmbientBed(); ambientPlaying = false;
+    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; syncSceneUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status(message);
+  }
   $('clearAll').addEventListener('click', () => {
     if (!confirm('Clear the map image, sketch, fog, and map items? Default object icons will be kept.')) return;
-    savedFileSnapshot = null;
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.sceneName = ''; scene.scenePath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
-    stopAmbientBed(); ambientPlaying = false;
-    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; syncSceneUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
+    resetToBlankMap();
   });
 
   function mapCenter() {
@@ -3119,6 +3147,7 @@
   function syncSceneDataControls(message = '') {
     const data = sceneDataApi(), connection = data?.getStatus?.() || {}, connected = Boolean(connection.connected);
     $('saveScene').disabled = !connected || Boolean(connection.readOnly);
+    if ($('openSceneDialogButton')) $('openSceneDialogButton').disabled = !connected;
     $('savedSceneSelect').disabled = !connected;
     $('refreshScenes').disabled = !connected;
     $('loadSceneButton').disabled = !connected || !$('savedSceneSelect').value;
@@ -3261,10 +3290,10 @@
   }
   async function saveSceneToDataFolder() {
     const { data, connection, connected } = syncSceneDataControls();
-    if (!connected || connection.readOnly || typeof data?.writeFile !== 'function') return;
+    if (!connected || connection.readOnly || typeof data?.writeFile !== 'function') return false;
     const name = $('sceneName').value.trim();
     const slug = safeSceneSlug(name);
-    if (!slug) { $('sceneDataStatus').textContent = 'Enter a name for this scene first.'; $('sceneName').focus(); return; }
+    if (!slug) { $('sceneDataStatus').textContent = 'Enter a name for this scene first.'; $('sceneName').focus(); return false; }
     const reuseLoadedPath = loadedScenePath && name === loadedSceneName;
     const path = reuseLoadedPath ? loadedScenePath : `maps/${slug}.json`;
     try {
@@ -3276,7 +3305,7 @@
           confirmLabel: 'Replace',
           danger: true,
         });
-        if (!replace) return;
+        if (!replace) return false;
       }
       const sceneCopy = JSON.parse(JSON.stringify(scene));
       sceneCopy.scenePath = path;
@@ -3287,12 +3316,13 @@
       await data.writeFile(path, `${JSON.stringify(document, null, 2)}\n`);
       scene.scenePath = path;
       scene.sceneName = name;
-      savedFileSnapshot = sceneSnapshotForFile();
+      scene.savedFileHash = sceneFileHash();
       syncLoadedSceneMeta();
       saveSoon();
       await refreshSavedScenes(); $('savedSceneSelect').value = path; $('loadSceneButton').disabled = false;
       syncSceneDataControls(`Saved “${name}” in the data folder.`);
-    } catch (error) { syncSceneDataControls(`Could not save scene: ${error?.message || error}`); }
+      return true;
+    } catch (error) { syncSceneDataControls(`Could not save scene: ${error?.message || error}`); return false; }
   }
   const moveTokensDialog = $('moveTokensDialog');
   const tokenKindLabel = (kind) => (kind === 'monster' ? 'Monster' : kind === 'custom' ? 'Token' : 'Character');
@@ -3414,6 +3444,48 @@
       moveTokensDialog.showModal();
     });
   }
+  function promptUnsavedMapBeforeLoad(targetSceneName) {
+    const dialog = $('unsavedMapDialog');
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      return Promise.resolve(window.confirm('The current map has unsaved changes. Lose changes and continue loading?') ? 'discard' : 'cancel');
+    }
+    const promptText = $('unsavedMapPromptText');
+    const currentLabel = loadedSceneName || $('sceneName')?.value?.trim() || 'the current map';
+    if (promptText) {
+      promptText.textContent = `“${currentLabel}” has unsaved changes to its file. What would you like to do before loading “${targetSceneName || 'the selected map'}”?`;
+    }
+    const cancelBtn = $('cancelUnsavedMapButton');
+    const discardBtn = $('discardUnsavedMapButton');
+    const closeBtn = $('closeUnsavedMapDialog');
+    const form = $('unsavedMapForm');
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (choice) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (dialog.open) dialog.close();
+        resolve(choice);
+      };
+      const onCancel = (event) => { event.preventDefault(); finish('cancel'); };
+      const onCancelBtn = () => finish('cancel');
+      const onDiscardBtn = () => finish('discard');
+      const onSubmit = (event) => { event.preventDefault(); finish('save'); };
+      const cleanup = () => {
+        cancelBtn?.removeEventListener('click', onCancelBtn);
+        closeBtn?.removeEventListener('click', onCancelBtn);
+        discardBtn?.removeEventListener('click', onDiscardBtn);
+        form?.removeEventListener('submit', onSubmit);
+        dialog.removeEventListener('cancel', onCancel);
+      };
+      cancelBtn?.addEventListener('click', onCancelBtn);
+      closeBtn?.addEventListener('click', onCancelBtn);
+      discardBtn?.addEventListener('click', onDiscardBtn);
+      form?.addEventListener('submit', onSubmit);
+      dialog.addEventListener('cancel', onCancel);
+      dialog.showModal();
+    });
+  }
   async function loadSceneFromDataFolder(pathOverride = '') {
     const { data, connected } = syncSceneDataControls();
     const path = String((typeof pathOverride === 'string' ? pathOverride : '') || $('savedSceneSelect').value || '').replace(/^data\//i, '');
@@ -3424,6 +3496,14 @@
       const document = JSON.parse(raw), saved = document?.format === 'gm-map-scene' ? document.scene : null;
       if (!saved || !Array.isArray(saved.markers) || !Array.isArray(saved.strokes)) throw new Error('This file is not a valid map scene.');
       const targetSceneName = document.name || path.split('/').pop().replace(/\.json$/i, '');
+      if (loadedScenePath !== path && isSceneFileDirty() && hasMeaningfulSceneContent()) {
+        const unsavedChoice = await promptUnsavedMapBeforeLoad(targetSceneName);
+        if (unsavedChoice === 'cancel') return false;
+        if (unsavedChoice === 'save') {
+          const savedOk = await saveSceneToDataFolder();
+          if (!savedOk) return false;
+        }
+      }
       const currentTokens = (scene.markers || []).filter((marker) => marker.kind === 'token');
       let movedSummary = '';
       if (currentTokens.length && loadedScenePath !== path) {
@@ -3440,7 +3520,7 @@
       await makeSceneUsableInBrowser(saved, data);
       scene = normalizeSceneState(saved, { scenePath: path, sceneName: targetSceneName });
       fitMarkersToGrid();
-      savedFileSnapshot = movedSummary ? null : sceneSnapshotForFile();
+      scene.savedFileHash = movedSummary ? '' : sceneFileHash();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
       $('gridVisible').checked = scene.gridVisible;
       setZoom(scene.zoom, false); syncSceneUI(); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); refreshTokenStatuses();
@@ -3488,7 +3568,7 @@
     if (!window.confirm(`Delete map “${name}”? The current map and image files will remain.`)) return;
     try {
       await data.removeFile(path);
-      if (loadedScenePath === path) { savedFileSnapshot = null; scene.scenePath = ''; scene.sceneName = ''; syncLoadedSceneMeta(); saveSoon(); }
+      if (loadedScenePath === path) { scene.savedFileHash = ''; scene.scenePath = ''; scene.sceneName = ''; syncLoadedSceneMeta(); saveSoon(); }
       await refreshSavedScenes();
       syncSceneDataControls(`Deleted saved map “${name}”.`);
     } catch (error) { syncSceneDataControls(`Could not delete saved map: ${error?.message || error}`); }
@@ -3497,7 +3577,30 @@
   $('deleteSceneButton').addEventListener('click', deleteSavedScene);
   $('refreshScenes').addEventListener('click', refreshSavedScenes);
   $('savedSceneSelect').addEventListener('change', () => syncSceneDataControls());
-  $('loadSceneButton').addEventListener('click', () => loadSceneFromDataFolder());
+  const openSceneDialog = $('openSceneDialog');
+  $('openSceneDialogButton')?.addEventListener('click', async () => {
+    if (!openSceneDialog || typeof openSceneDialog.showModal !== 'function') return;
+    openSceneDialog.showModal();
+    await refreshSavedScenes();
+  });
+  $('closeOpenSceneDialog')?.addEventListener('click', () => openSceneDialog?.close());
+  $('cancelOpenSceneButton')?.addEventListener('click', () => openSceneDialog?.close());
+  $('closeMapButton')?.addEventListener('click', async () => {
+    if (isSceneFileDirty() && hasMeaningfulSceneContent()) {
+      const choice = await promptUnsavedMapBeforeLoad('a blank map');
+      if (choice === 'cancel') return;
+      if (choice === 'save') {
+        const savedOk = await saveSceneToDataFolder();
+        if (!savedOk) return;
+      }
+    }
+    resetToBlankMap('Closed map. Ready to start a new map.');
+    $('sceneName')?.focus();
+  });
+  $('loadSceneButton').addEventListener('click', async () => {
+    openSceneDialog?.close();
+    await loadSceneFromDataFolder();
+  });
 
   $('calibrateScale').addEventListener('click', () => { calibration = { points: [] }; setMode('select'); status('Click the left and right ends of a one-inch square. The grid stays horizontal and unrotated.'); render(); });
   function finishCalibration() {

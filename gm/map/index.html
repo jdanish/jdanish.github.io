@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v104-20261229">
-  <link rel="stylesheet" href="map.css?v=gm-v104-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v110-20261229">
+  <link rel="stylesheet" href="map.css?v=gm-v110-20261229">
 </head>
 <body>
   <main class="map-app">
@@ -52,16 +52,12 @@
           <button class="tool-button" id="fitMap" type="button" title="Fit the map to the window">Fit</button>
 
           <div class="map-scene-storage-row">
-            <span class="scene-storage-label">SAVED MAPS</span>
+            <span class="scene-storage-label">MAP</span>
             <label class="sr-only" for="sceneName">Scene name</label>
             <input id="sceneName" type="text" maxlength="60" placeholder="Name this map…" autocomplete="off">
             <button class="tool-button" id="saveScene" type="button" disabled>Save current</button>
-            <label class="sr-only" for="savedSceneSelect">Saved maps</label>
-            <select id="savedSceneSelect" disabled><option value="">No saved scenes</option></select>
-            <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
-            <button class="tool-button" id="loadSceneButton" type="button" disabled>Load selected</button>
-            <button class="tool-button" id="renameSceneButton" type="button" disabled title="Rename the selected saved map">Rename map</button>
-            <button class="tool-button danger-action" id="deleteSceneButton" type="button" disabled title="Delete the selected saved map">Delete map</button>
+            <button class="tool-button" id="openSceneDialogButton" type="button" disabled title="Open, rename, or delete a saved map">Open…</button>
+            <button class="tool-button" id="closeMapButton" type="button" title="Close the current map and start a blank map">Close map</button>
             <span id="sceneDataStatus" role="status" aria-live="polite">Connect a data folder to save or load scenes.</span>
           </div>
         </section>
@@ -362,6 +358,42 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v104-20261229"></script>
+  <dialog id="unsavedMapDialog" class="token-dialog unsaved-map-dialog">
+    <form method="dialog" id="unsavedMapForm">
+      <header>
+        <div><span class="map-kicker">UNSAVED CHANGES</span><h2>Save current map first?</h2></div>
+        <button class="dialog-close" id="closeUnsavedMapDialog" type="button" aria-label="Cancel loading map">×</button>
+      </header>
+      <p id="unsavedMapPromptText">The current map has unsaved changes to its file.</p>
+      <footer>
+        <button class="tool-button" id="cancelUnsavedMapButton" type="button">Cancel</button>
+        <button class="tool-button danger-action" id="discardUnsavedMapButton" type="button">Lose changes and continue</button>
+        <button class="tool-button primary" id="saveAndContinueMapButton" type="submit" value="default">Save and continue</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="openSceneDialog" class="token-dialog open-scene-dialog">
+    <form method="dialog" id="openSceneForm">
+      <header>
+        <div><span class="map-kicker">SAVED MAPS</span><h2>Open map</h2></div>
+        <button class="dialog-close" id="closeOpenSceneDialog" type="button" aria-label="Close">×</button>
+      </header>
+      <p>Choose a saved map to load, rename, or delete.</p>
+      <div class="open-scene-picker-row">
+        <label class="sr-only" for="savedSceneSelect">Saved maps</label>
+        <select id="savedSceneSelect" disabled><option value="">No saved scenes</option></select>
+        <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
+      </div>
+      <div class="open-scene-manage-row">
+        <button class="tool-button" id="renameSceneButton" type="button" disabled title="Rename the selected saved map">Rename map</button>
+        <button class="tool-button danger-action" id="deleteSceneButton" type="button" disabled title="Delete the selected saved map">Delete map</button>
+      </div>
+      <footer>
+        <button class="tool-button" id="cancelOpenSceneButton" type="button">Cancel</button>
+        <button class="tool-button primary" id="loadSceneButton" type="button" disabled>Load selected</button>
+      </footer>
+    </form>
+  </dialog>
+  <script src="map.js?v=gm-v110-20261229"></script>
 </body>
 </html>

@@ -862,3 +862,30 @@ html[data-theme="light"] #saveScene[data-dirty="true"]:not(:disabled) {
   border-color: #fb923c;
   color: #c2410c;
 }
+body.lan-player label:has(#backgroundColor) {
+  display: none !important;
+}
+.unsaved-map-dialog {
+  width: min(560px, 94vw);
+}
+.unsaved-map-dialog footer {
+  flex-wrap: wrap;
+}
+.open-scene-dialog {
+  width: min(460px, 94vw);
+}
+.open-scene-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.open-scene-picker-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.open-scene-manage-row {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}

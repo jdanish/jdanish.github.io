@@ -2,18 +2,19 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "SW Room 1",
-  "savedAt": "2026-12-29T20:16:45.907Z",
+  "savedAt": "2026-12-29T20:25:21.630Z",
   "scene": {
     "background": "images/sw_room2_l.png",
     "backgroundAssetPath": "images/sw_room2_l.png",
     "backgroundColor": "#21212d",
     "sceneName": "SW Room 1",
     "scenePath": "maps/sw-room-1.json",
+    "savedFileHash": "47ef9aa6",
     "markers": [
       {
         "id": "5ea186bf-9abd-4d0d-b114-aba86dfed698",
-        "x": 764.7564309924185,
-        "y": 188.5959155867677,
+        "x": 768.8403357519134,
+        "y": 88.59654816585589,
         "size": 29.43274680744244,
         "kind": "token",
         "tokenKind": "person",
