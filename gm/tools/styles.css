@@ -1079,6 +1079,7 @@ body.lan-player #cluesPanel :is(
   .clue-inline-add-link
 ) { display: none !important; }
 body.lan-player #cluesPanel .clues-filter-group:has([data-clue-vis-filter]) { display: none !important; }
+#cluesPanel:has(#cluesNetworkView:not([hidden])) .clues-toolbar .clues-filter-group:not(.clues-view-toggle) { display: none !important; }
 .clues-intro { margin: 4px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .clues-intro code { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--panel2, rgba(255,255,255,0.06)); }
 .clues-top-actions { flex-wrap: wrap; gap: 6px; }

@@ -40,6 +40,8 @@
   let lastPushedActiveCluesFile = null;
   let activeNetworkDrag = false;
   let isSavingStore = false;
+  const networkTouchPointers = new Map();
+  let networkPinchState = null;
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -1386,6 +1388,19 @@
       };
       const onDragMove = (e) => {
         if (!dragState || e.pointerId !== dragState.pointerId) return;
+        if (networkPinchState || networkTouchPointers.size >= 2) {
+          if (dragState.rafId) { window.cancelAnimationFrame(dragState.rafId); dragState.rafId = 0; }
+          const pointerId = dragState.pointerId;
+          dragState = null;
+          activeNetworkDrag = false;
+          g.classList.remove('is-dragging');
+          svg.classList.remove('is-node-dragging');
+          try { svg.releasePointerCapture?.(pointerId); } catch {}
+          window.removeEventListener('pointermove', onDragMove);
+          window.removeEventListener('pointerup', finishDrag);
+          window.removeEventListener('pointercancel', finishDrag);
+          return;
+        }
         const rawDx = e.clientX - dragState.startClientX;
         const rawDy = e.clientY - dragState.startClientY;
         if (!dragState.moved && Math.hypot(rawDx, rawDy) > 4) dragState.moved = true;
@@ -1429,6 +1444,10 @@
       };
       g.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.pointerType === 'touch') {
+          networkTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+          if (networkTouchPointers.size >= 2 || networkPinchState) return;
+        }
         e.preventDefault();
         e.stopPropagation();
         const rect = svg.getBoundingClientRect();
@@ -2058,6 +2077,107 @@ ${summary}` : `# ${noteName}`;
     const netSvg = $('#cluesNetworkSvg');
     if (netSvg) {
       let panState = null;
+      const cancelPan = () => {
+        if (!panState) return;
+        if (panState.rafId) {
+          window.cancelAnimationFrame(panState.rafId);
+          panState.rafId = 0;
+        }
+        const pointerId = panState.pointerId;
+        panState = null;
+        netSvg.classList.remove('is-panning');
+        try { netSvg.releasePointerCapture?.(pointerId); } catch {}
+        window.removeEventListener('pointermove', onPanMove);
+        window.removeEventListener('pointerup', finishPan);
+        window.removeEventListener('pointercancel', finishPan);
+      };
+      const startPinchIfReady = () => {
+        if (networkTouchPointers.size < 2) return false;
+        const pts = Array.from(networkTouchPointers.values());
+        const [a, b] = pts;
+        const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+        if (dist < 4) return false;
+        const rect = netSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        cancelPan();
+        const vb = getNetworkViewBox();
+        const midX = (a.clientX + b.clientX) / 2;
+        const midY = (a.clientY + b.clientY) / 2;
+        networkPinchState = {
+          startDist: dist,
+          startVb: { x: vb.x, y: vb.y, w: vb.w, h: vb.h },
+          anchorWorldX: vb.x + ((midX - rect.left) / rect.width) * vb.w,
+          anchorWorldY: vb.y + ((midY - rect.top) / rect.height) * vb.h,
+          rafId: 0,
+          pendingVb: null,
+        };
+        return true;
+      };
+      const flushPinchFrame = () => {
+        if (!networkPinchState) return;
+        networkPinchState.rafId = 0;
+        const next = networkPinchState.pendingVb;
+        if (!next) return;
+        const vb = getNetworkViewBox();
+        vb.x = next.x;
+        vb.y = next.y;
+        vb.w = next.w;
+        vb.h = next.h;
+        applyNetworkViewBox(netSvg);
+      };
+      const onTouchMove = (e) => {
+        if (e.pointerType !== 'touch' || !networkTouchPointers.has(e.pointerId)) return;
+        networkTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+        if (networkTouchPointers.size < 2) return;
+        if (!networkPinchState && !startPinchIfReady()) return;
+        e.preventDefault();
+        const [a, b] = Array.from(networkTouchPointers.values());
+        const dist = Math.max(4, Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY));
+        const rect = netSvg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const midX = (a.clientX + b.clientX) / 2;
+        const midY = (a.clientY + b.clientY) / 2;
+        const nextW = Math.max(360, Math.min(2400, networkPinchState.startVb.w * (networkPinchState.startDist / dist)));
+        const nextH = nextW * (NET_HEIGHT / NET_WIDTH);
+        const relX = (midX - rect.left) / rect.width;
+        const relY = (midY - rect.top) / rect.height;
+        networkPinchState.pendingVb = {
+          x: networkPinchState.anchorWorldX - relX * nextW,
+          y: networkPinchState.anchorWorldY - relY * nextH,
+          w: nextW,
+          h: nextH,
+        };
+        if (!networkPinchState.rafId) {
+          networkPinchState.rafId = window.requestAnimationFrame(flushPinchFrame);
+        }
+      };
+      const onTouchEnd = (e) => {
+        if (e.pointerType !== 'touch') return;
+        networkTouchPointers.delete(e.pointerId);
+        if (networkPinchState && networkTouchPointers.size < 2) {
+          if (networkPinchState.rafId) {
+            window.cancelAnimationFrame(networkPinchState.rafId);
+            networkPinchState.rafId = 0;
+          }
+          if (networkPinchState.pendingVb) flushPinchFrame();
+          networkPinchState = null;
+          schedulePersistNetworkLayout();
+        }
+      };
+      netSvg.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') {
+          networkTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+          if (networkTouchPointers.size >= 2) {
+            e.preventDefault();
+            startPinchIfReady();
+            return;
+          }
+        }
+      }, true);
+      window.addEventListener('pointermove', onTouchMove, { passive: false });
+      window.addEventListener('pointerup', onTouchEnd);
+      window.addEventListener('pointercancel', onTouchEnd);
+
       const flushPanFrame = () => {
         if (!panState) return;
         panState.rafId = 0;
@@ -2069,6 +2189,10 @@ ${summary}` : `# ${noteName}`;
       };
       const onPanMove = (e) => {
         if (!panState || e.pointerId !== panState.pointerId) return;
+        if (networkPinchState || networkTouchPointers.size >= 2) {
+          cancelPan();
+          return;
+        }
         const rawDx = e.clientX - panState.startX;
         const rawDy = e.clientY - panState.startY;
         if (!panState.moved && Math.hypot(rawDx, rawDy) > 4) panState.moved = true;
@@ -2102,6 +2226,7 @@ ${summary}` : `# ${noteName}`;
       };
       netSvg.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (networkPinchState || networkTouchPointers.size >= 2) return;
         if (e.target.closest?.('.clues-net-node, .clues-net-edge')) return;
         e.preventDefault();
         const rect = netSvg.getBoundingClientRect();
