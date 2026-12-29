@@ -1,0 +1,75 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "SW Room 1",
+  "savedAt": "2026-12-29T20:16:45.907Z",
+  "scene": {
+    "background": "images/sw_room2_l.png",
+    "backgroundAssetPath": "images/sw_room2_l.png",
+    "backgroundColor": "#21212d",
+    "sceneName": "SW Room 1",
+    "scenePath": "maps/sw-room-1.json",
+    "markers": [
+      {
+        "id": "5ea186bf-9abd-4d0d-b114-aba86dfed698",
+        "x": 764.7564309924185,
+        "y": 188.5959155867677,
+        "size": 29.43274680744244,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "Darq Night",
+        "color": "#497fb9",
+        "image": "images/darqnight_portrait.png",
+        "imageAssetPath": "images/darqnight_portrait.png",
+        "sourcePath": "characters/darq-night.md",
+        "userSized": true
+      }
+    ],
+    "strokes": [],
+    "fogStrokes": [],
+    "scale": {
+      "pixelsPerInch": 53.635602678571445,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 53.635602678571445,
+      "originX": 1008.1752232142857,
+      "originY": 327.4609375,
+      "angle": 0
+    },
+    "gridVisible": false,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "atmosphere": {
+      "particles": "none",
+      "mood": "none",
+      "audio": "none",
+      "volume": 0.35
+    },
+    "zoom": 1.4702742736804908
+  }
+}
