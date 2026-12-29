@@ -396,9 +396,48 @@
     return newNormalized;
   }
 
+  function buildImagePathPatterns(oldNormalized, newNormalized = oldNormalized) {
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const encodedOld = oldNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const encodedNew = newNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
+    const candidates = [oldNormalized];
+    if (encodedOld !== oldNormalized) candidates.push(encodedOld);
+    return candidates.map((candidate) => ({
+      regex: new RegExp(`(^|[\\s("'\`:=\\[\\|\\\\])${escapeRegex(candidate)}(?=$|[\\s)"'\`\\]\\|,;?#}])`, 'gi'),
+      replacement: candidate === encodedOld && encodedOld !== oldNormalized ? encodedNew : newNormalized,
+    }));
+  }
+
+  async function findImageReferences(imagePath) {
+    const normalized = normalizePath(imagePath);
+    if (!normalized) return [];
+    const patterns = buildImagePathPatterns(normalized);
+    const matches = [];
+    const targetFiles = await readTextFiles(/\.(?:md|json)$/i);
+    for (const entry of targetFiles) {
+      const filePath = normalizePath(entry?.path || '');
+      if (!filePath || filePath === 'manifest.json' || filePath === 'server-data.json') continue;
+      const text = String(entry?.text ?? '');
+      let count = 0;
+      for (const { regex } of patterns) {
+        regex.lastIndex = 0;
+        const found = text.match(regex);
+        if (found) count += found.length;
+      }
+      if (count > 0) matches.push({ path: filePath, count });
+    }
+    return matches.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
   async function renameImageFile(oldPath, newNameOrPath) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
-    if (state.lanMode) throw new Error('Renaming images is currently supported in local writable data folders.');
+    if (state.lanMode) {
+      const result = await window.GM.lan.api('/api/asset/rename', {
+        method: 'POST',
+        body: JSON.stringify({ oldPath: normalizePath(oldPath), newName: String(newNameOrPath || '').trim() }),
+      });
+      return { path: result.path, updatedFiles: Number(result.updatedFiles || 0), updatedReferences: Number(result.updatedFiles || 0) };
+    }
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     await verifyPermission(state.directoryHandle, true);
 
@@ -463,16 +502,7 @@
     await oldDir.removeEntry(oldFileName);
 
     // Update references across relevant .md and .json files
-    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const encodedOld = oldNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
-    const encodedNew = newNormalized.split('/').map((part) => encodeURIComponent(part)).join('/');
-    const candidates = [oldNormalized];
-    if (encodedOld !== oldNormalized) candidates.push(encodedOld);
-
-    const patterns = candidates.map((candidate) => ({
-      regex: new RegExp(`(^|[\\s("'\`:=\\[\\|\\\\])${escapeRegex(candidate)}(?=$|[\\s)"'\`\\]\\|,;?#}])`, 'gi'),
-      replacement: candidate === encodedOld && encodedOld !== oldNormalized ? encodedNew : newNormalized,
-    }));
+    const patterns = buildImagePathPatterns(oldNormalized, newNormalized);
 
     let updatedFiles = 0;
     let updatedReferences = 0;
@@ -1101,6 +1131,7 @@
     removeFile,
     removeDirectory,
     renameFile,
+    findImageReferences,
     renameImageFile,
     moveDocumentFile,
     listFiles,

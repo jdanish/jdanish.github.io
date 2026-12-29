@@ -308,7 +308,10 @@
       const resolvedTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
       const target = new URL('display.html', document.baseURI);
       target.searchParams.set('theme', resolvedTheme);
-      target.searchParams.set('v', 'display-window-v6-20261224');
+      const appScriptEl = document.querySelector('script[src*="js/app.js"]');
+      let appVer = 'gm-v77-20261229';
+      try { if (appScriptEl) appVer = new URL(appScriptEl.src, document.baseURI).searchParams.get('v') || appVer; } catch {}
+      target.searchParams.set('v', appVer);
       displayPopoutWindow = window.open(target.href, 'gm-display-window', 'popup=yes,width=1280,height=800');
       if (!displayPopoutWindow) {
         showToast('Pop-up blocked. Allow pop-up windows in your browser to open the Display window.');
@@ -6412,7 +6415,7 @@
       modeBadge.innerHTML = readOnly
         ? '<span aria-hidden="true">🔒</span><strong>READ-ONLY</strong><span>Server data</span>'
         : (status.connected
-          ? '<span aria-hidden="true">✎</span><strong>EDITABLE</strong><span>Local data folder</span>'
+          ? '<span aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><strong>EDITABLE</strong><span>Local data folder</span>'
           : '<span aria-hidden="true">○</span><strong>NOT CONNECTED</strong><span>No data source</span>');
     };
     updateConnectionUi();
@@ -6608,6 +6611,116 @@
     return wrap;
   }
 
+  function showAppPrompt({ title = 'Rename', label = 'Value', value = '', confirmLabel = 'Save', placeholder = '' } = {}) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'gm-modal-dialog';
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      form.className = 'gm-modal-form';
+      const heading = document.createElement('h3');
+      heading.className = 'gm-modal-title';
+      heading.textContent = title;
+      const fieldLabel = document.createElement('label');
+      fieldLabel.className = 'gm-modal-label';
+      fieldLabel.textContent = label;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'gm-modal-input';
+      input.value = String(value ?? '');
+      input.placeholder = placeholder;
+      input.autocomplete = 'off';
+      fieldLabel.appendChild(input);
+      const actions = document.createElement('div');
+      actions.className = 'gm-modal-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancel';
+      const okBtn = document.createElement('button');
+      okBtn.type = 'submit';
+      okBtn.className = 'primary';
+      okBtn.textContent = confirmLabel;
+      actions.append(cancelBtn, okBtn);
+      form.append(heading, fieldLabel, actions);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      cancelBtn.addEventListener('click', () => finish(null));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        finish(input.value);
+      });
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) finish(null);
+      });
+      dialog.showModal();
+      input.focus();
+      input.select();
+    });
+  }
+
+  function showAppConfirm({ title = 'Confirm', message = '', confirmLabel = 'Confirm', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'gm-modal-dialog';
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      form.className = 'gm-modal-form';
+      const heading = document.createElement('h3');
+      heading.className = 'gm-modal-title';
+      heading.textContent = title;
+      const body = document.createElement('p');
+      body.className = 'gm-modal-message';
+      body.textContent = message;
+      const actions = document.createElement('div');
+      actions.className = 'gm-modal-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancel';
+      const okBtn = document.createElement('button');
+      okBtn.type = 'submit';
+      okBtn.className = danger ? 'danger' : 'primary';
+      okBtn.textContent = confirmLabel;
+      actions.append(cancelBtn, okBtn);
+      form.append(heading, body, actions);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      cancelBtn.addEventListener('click', () => finish(false));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        finish(true);
+      });
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish(false);
+      });
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) finish(false);
+      });
+      dialog.showModal();
+      okBtn.focus();
+    });
+  }
+
   async function openDataImageGalleryDialog() {
     const existing = document.getElementById('dataImageGalleryDialog');
     if (existing) existing.remove();
@@ -6691,6 +6804,8 @@
     detailMeta.className = 'data-gallery-detail-meta';
     const detailPath = document.createElement('code');
     detailPath.className = 'data-gallery-detail-path';
+    const detailUsage = document.createElement('div');
+    detailUsage.className = 'data-gallery-detail-usage';
     const detailActions = document.createElement('div');
     detailActions.className = 'data-gallery-detail-actions';
     const copyPathBtn = document.createElement('button');
@@ -6711,7 +6826,7 @@
     deleteImgBtn.disabled = !canImport;
     if (!canImport) deleteImgBtn.title = 'Connect a writable local data folder to delete images.';
     detailActions.append(copyPathBtn, copyMdBtn, renameImgBtn, deleteImgBtn);
-    detailMeta.append(detailPath, detailActions);
+    detailMeta.append(detailPath, detailUsage, detailActions);
     detailBar.append(detailImg, detailMeta);
 
     browseBody.append(searchInput, grid, emptyMsg, detailBar);
@@ -6812,9 +6927,14 @@
       setStatusMsg('');
     };
 
+    let selectedUsageRefs = [];
+    let usageCheckSeq = 0;
     const selectImage = (imgPath) => {
       selectedPath = imgPath;
+      selectedUsageRefs = [];
       detailPath.textContent = imgPath;
+      detailUsage.textContent = '';
+      detailUsage.title = '';
       detailImg.removeAttribute('src');
       window.GM.data?.resolveAssetUrl?.(imgPath)?.then((url) => {
         if (url && selectedPath === imgPath) detailImg.src = url;
@@ -6823,6 +6943,25 @@
       grid.querySelectorAll('.portrait-picker-card').forEach((card) => {
         card.classList.toggle('is-selected', card.dataset.path === imgPath);
       });
+      if (typeof window.GM.data?.findImageReferences === 'function' && dataStatus.connected && !dataStatus.lanMode) {
+        const seq = ++usageCheckSeq;
+        detailUsage.textContent = 'Checking usage…';
+        window.GM.data.findImageReferences(imgPath).then((refs) => {
+          if (seq !== usageCheckSeq || selectedPath !== imgPath) return;
+          selectedUsageRefs = Array.isArray(refs) ? refs : [];
+          if (!selectedUsageRefs.length) {
+            detailUsage.textContent = 'Not referenced in .md/.json files';
+            detailUsage.title = '';
+          } else {
+            const total = selectedUsageRefs.length;
+            detailUsage.textContent = `Used in ${total} file${total === 1 ? '' : 's'}`;
+            detailUsage.title = selectedUsageRefs.map((r) => r.path).join('\n');
+          }
+        }).catch(() => {
+          if (seq !== usageCheckSeq || selectedPath !== imgPath) return;
+          detailUsage.textContent = '';
+        });
+      }
     };
 
     const copyText = async (text, label) => {
@@ -6846,7 +6985,7 @@
     renameImgBtn.addEventListener('click', async () => {
       if (!selectedPath || !canImport) return;
       const currentName = selectedPath.split('/').pop() || selectedPath;
-      const nextName = window.prompt('New image filename:', currentName);
+      const nextName = await showAppPrompt({ title: 'Rename image', label: 'New filename', value: currentName, confirmLabel: 'Rename' });
       if (nextName === null) return;
       const trimmed = String(nextName).trim();
       if (!trimmed || trimmed === currentName) return;
@@ -6878,7 +7017,14 @@
 
     deleteImgBtn.addEventListener('click', async () => {
       if (!selectedPath || !canImport) return;
-      const ok = window.confirm(`Delete ${selectedPath} from the data folder? Any documents or maps referencing it will show a missing image.`);
+      let refs = selectedUsageRefs;
+      if (typeof window.GM.data?.findImageReferences === 'function' && dataStatus.connected && !dataStatus.lanMode) {
+        try { refs = await window.GM.data.findImageReferences(selectedPath); } catch {}
+      }
+      const refWarning = refs && refs.length
+        ? `\n\nReferenced in ${refs.length} file${refs.length === 1 ? '' : 's'}:\n${refs.slice(0, 8).map((r) => '• ' + r.path).join('\n')}${refs.length > 8 ? `\n…and ${refs.length - 8} more` : ''}`
+        : '\n\nNo references found in .md or .json files.';
+      const ok = await showAppConfirm({ title: 'Delete image', message: `Delete ${selectedPath} from the data folder?${refWarning}`, confirmLabel: 'Delete', danger: true });
       if (!ok) return;
       const targetPath = selectedPath;
       renameImgBtn.disabled = true;

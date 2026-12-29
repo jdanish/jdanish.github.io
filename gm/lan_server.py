@@ -884,6 +884,72 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(500, {"error": f"Could not save image: {error}"}); return
             self.send_json(200, {"path": f"images/{chosen}", "revision": rev}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
+        if path == "/api/asset/rename":
+            try:
+                old_name = clean_path(body.get("oldPath", ""))
+                new_raw = str(body.get("newName", "")).replace("\\", "/").strip()
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)}); return
+            if not old_name or not new_raw:
+                self.send_json(400, {"error": "Both oldPath and newName are required."}); return
+            old_path = data_path(old_name)
+            if not old_path.is_file():
+                self.send_json(404, {"error": f"Image not found: {old_name}"}); return
+            old_ext = old_path.suffix.lower()
+            if "/" in new_raw:
+                try:
+                    new_name = clean_path(new_raw)
+                except ValueError as error:
+                    self.send_json(400, {"error": str(error)}); return
+            else:
+                norm_name = unicodedata.normalize("NFKD", new_raw).encode("ascii", "ignore").decode("ascii")
+                safe_name = re.sub(r"[^a-zA-Z0-9._-]+", "-", norm_name).strip("-")
+                if not safe_name:
+                    self.send_json(400, {"error": "Enter a valid image filename."}); return
+                if "." not in safe_name and old_ext:
+                    safe_name = f"{safe_name}{old_ext}"
+                parent = str(pathlib.PurePosixPath(old_name).parent)
+                new_name = safe_name if parent == "." else f"{parent}/{safe_name}"
+            if pathlib.PurePosixPath(new_name).suffix.lower() not in ALLOWED_IMAGE_EXTS:
+                self.send_json(400, {"error": "Unsupported image file type."}); return
+            if new_name == old_name:
+                self.send_json(200, {"path": old_name, "updatedFiles": 0, "revision": REVISION}); return
+            new_path = data_path(new_name)
+            if new_path.exists():
+                self.send_json(409, {"error": f"A file already exists at {new_name}."}); return
+            updated_files = 0
+            try:
+                with STATE_LOCK:
+                    new_path.parent.mkdir(parents=True, exist_ok=True)
+                    old_path.rename(new_path)
+                    encoded_old = "/".join(urllib.parse.quote(p) for p in old_name.split("/"))
+                    encoded_new = "/".join(urllib.parse.quote(p) for p in new_name.split("/"))
+                    replacements = [(old_name, new_name)]
+                    if encoded_old != old_name:
+                        replacements.append((encoded_old, encoded_new))
+                    for candidate in DATA_DIR.rglob("*"):
+                        if not candidate.is_file():
+                            continue
+                        rel = candidate.relative_to(DATA_DIR).as_posix()
+                        if rel in ("manifest.json", "server-data.json") or candidate.suffix.lower() not in (".md", ".json"):
+                            continue
+                        try:
+                            text = candidate.read_text(encoding="utf-8")
+                        except (OSError, UnicodeDecodeError):
+                            continue
+                        updated = text
+                        for src, dst in replacements:
+                            pat = re.compile(r'(^|[\s("\'`:=\[\|\\])' + re.escape(src) + r'(?=$|[\s)"\'`\]\|,;?#}])', re.IGNORECASE)
+                            updated = pat.sub(lambda m, d=dst: m.group(1) + d, updated)
+                        if updated != text:
+                            atomic_write_text(candidate, updated)
+                            updated_files += 1
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except OSError as error:
+                self.send_json(500, {"error": f"Could not rename image: {error}"}); return
+            self.send_json(200, {"path": new_name, "updatedFiles": updated_files, "revision": rev}); return
         if path == "/api/directory":
             try: name = clean_path(body.get("path", "")); target = data_path(name)
             except ValueError as error: self.send_json(400, {"error": str(error)}); return

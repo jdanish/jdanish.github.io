@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v76-20261229">
-  <link rel="stylesheet" href="map.css?v=gm-v76-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v77-20261229">
+  <link rel="stylesheet" href="map.css?v=gm-v77-20261229">
 </head>
 <body>
   <main class="map-app">
@@ -65,7 +65,7 @@
           </div>
         </section>
         <section class="map-control-panel" id="drawControlsPanel" role="tabpanel" aria-labelledby="drawControlsTab" hidden>
-          <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map">✎ <span>Draw</span></button>
+          <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span>Draw</span></button>
           <button class="tool-button" data-mode="erase" type="button" aria-pressed="false" title="Erase nearby drawing strokes">⌫ <span>Erase</span></button>
           <span class="control-divider" aria-hidden="true"></span>
           <label class="map-color" title="Drawing color"><span>Ink</span><input id="inkColor" type="color" value="#f3cc66" aria-label="Drawing color"></label>
@@ -343,6 +343,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v76-20261229"></script>
+  <script src="map.js?v=gm-v77-20261229"></script>
 </body>
 </html>

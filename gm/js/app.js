@@ -211,7 +211,7 @@
       try {
         const moduleUrl = new URL('./reference-index.js', appScriptUrl || new URL('./', window.location.href));
         // Cache-bust the reference-index module when the index editor changes.
-        moduleUrl.searchParams.set('v', 'rulebook-folders-scroll2-20261211');
+        moduleUrl.searchParams.set('v', appScriptUrl?.searchParams?.get('v') || 'gm-v77-20261229');
         await import(moduleUrl.href);
       } catch (err) {
         console.error('Reference Index Builder failed to load', err);
@@ -220,7 +220,7 @@
 
     try {
       const moduleUrl = new URL('./monster-importer.js', appScriptUrl || new URL('./', window.location.href));
-      moduleUrl.searchParams.set('v', 'monster-bullet-normalize-20261125');
+      moduleUrl.searchParams.set('v', appScriptUrl?.searchParams?.get('v') || 'gm-v77-20261229');
       await import(moduleUrl.href);
     } catch (err) {
       console.error('Monster importer failed to load', err);
