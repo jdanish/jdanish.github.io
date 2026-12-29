@@ -18,6 +18,7 @@
   ];
   const copyDefaultObjectIcons = () => defaultObjectIcons.map((item) => ({ ...item }));
   const resolveObjectIcons = (icons) => (Array.isArray(icons) && icons.length ? icons : copyDefaultObjectIcons());
+  const normalizeTokenColor = (color, fallback = '#497fb9') => (/^#[0-9a-f]{6}$/i.test(color || '') ? color : fallback);
   const defaultAtmosphere = () => ({ particles: 'none', mood: 'none', audio: 'none', volume: 0.35 });
   const VALID_PARTICLES = new Set(['none', 'dust', 'embers', 'rain', 'mist']);
   const VALID_MOODS = new Set(['none', 'tavern', 'dungeon', 'scifi', 'forest', 'crimson']);
@@ -32,8 +33,31 @@
       volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
     };
   }
-  const initial = { background: '', backgroundAssetPath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
-  let scene = { ...initial, grid: { ...initial.grid }, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere() }, mode = 'select', selectedId = null, currentStroke = null;
+  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', sceneName: '', scenePath: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  function normalizeSceneState(raw, overrides = {}) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const grid = { ...initial.grid, ...(src.grid || {}), angle: 0 };
+    grid.spacing = Math.max(8, Number(grid.spacing) || 60);
+    const zoom = Math.max(.25, Math.min(2, Number(overrides.zoom ?? src.zoom) || .7));
+    return {
+      ...initial,
+      ...src,
+      ...overrides,
+      backgroundColor: normalizeTokenColor(overrides.backgroundColor ?? src.backgroundColor, '#ffffff'),
+      sceneName: String(overrides.sceneName ?? src.sceneName ?? '').trim(),
+      scenePath: String(overrides.scenePath ?? src.scenePath ?? '').trim(),
+      grid,
+      scale: { ...initial.scale, ...(src.scale || {}) },
+      objectIcons: resolveObjectIcons(src.objectIcons),
+      atmosphere: normalizeAtmosphere(src.atmosphere),
+      markers: Array.isArray(src.markers) ? src.markers : [],
+      strokes: Array.isArray(src.strokes) ? src.strokes : [],
+      fogStrokes: Array.isArray(src.fogStrokes) ? src.fogStrokes : [],
+      gridVisible: src.gridVisible !== false,
+      zoom,
+    };
+  }
+  let scene = normalizeSceneState(initial), mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
   let pointer = null, calibration = null, saveTimer = 0, db = null, mapSavePending = false;
   let mapPings = [];
@@ -1211,21 +1235,37 @@
   bindMapFxControls();
 
   function status(message) { $('mapStatus').textContent = message; }
-  function setMapSaveStatus(label, title = '') {
-    const indicator = $('mapSaveStatus');
-    if (!indicator) return;
-    const raw = String(label || '');
-    const state = raw === 'Save failed' || raw === 'Error' ? 'error'
-      : raw === 'Saving…' || raw === 'Syncing…' || raw === 'Sync pending…' ? 'pending'
-      : raw === 'Not saved' || raw === 'Unsaved' ? 'unsaved'
-      : 'saved';
-    const text = state === 'error' ? 'Error'
-      : state === 'pending' ? 'Saving…'
-      : state === 'unsaved' ? 'Unsaved'
-      : 'Saved';
-    indicator.textContent = text;
-    indicator.title = title || raw || text;
-    indicator.dataset.state = state;
+  let savedFileSnapshot = null;
+  function sceneSnapshotForFile() {
+    const { zoom, lastFx, ...rest } = scene;
+    return JSON.stringify(rest);
+  }
+  function updateSceneFileDirtyStatus() {
+    const badge = $('sceneFileStatus');
+    const saveBtn = $('saveScene');
+    const data = sceneDataApi(), connection = data?.getStatus?.() || {};
+    const writable = Boolean(connection.connected) && !connection.readOnly;
+    if (!writable) {
+      if (badge) badge.hidden = true;
+      if (saveBtn) delete saveBtn.dataset.dirty;
+      return;
+    }
+    const hasFile = Boolean(loadedScenePath);
+    const isClean = hasFile && savedFileSnapshot !== null && sceneSnapshotForFile() === savedFileSnapshot;
+    if (badge) {
+      badge.hidden = false;
+      badge.dataset.state = isClean ? 'saved' : 'unsaved';
+      badge.textContent = isClean ? 'File: saved' : 'File: unsaved';
+      badge.title = isClean
+        ? `Current map matches ${loadedScenePath}`
+        : hasFile
+          ? `Changes since last save to ${loadedScenePath} — click Save current to update the file`
+          : 'Not saved to a file in data/maps/ yet — click Save current';
+    }
+    if (saveBtn) {
+      if (isClean) delete saveBtn.dataset.dirty;
+      else saveBtn.dataset.dirty = 'true';
+    }
   }
   function hostGM() {
     try {
@@ -1237,7 +1277,6 @@
     const host = window.parent !== window ? window.parent : window.opener;
     host?.addEventListener?.('gm-lan-reconnected', () => {
       status('Connection restored. Syncing the shared map…');
-      setMapSaveStatus(mapSavePending ? 'Sync pending…' : 'Syncing…', 'Refreshing the shared map and temporary pings');
     });
   } catch {}
   function updateEmptyHint() {
@@ -1280,7 +1319,7 @@
         const pingResult = await lan.api('/api/map-pings');
         mapPings = Array.isArray(pingResult.pings) ? pingResult.pings : [];
         const stored = result.scene;
-        if (stored && Object.keys(stored).length) scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), atmosphere: normalizeAtmosphere(stored.atmosphere), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        if (stored && Object.keys(stored).length) scene = normalizeSceneState(stored);
         else if (lan.me.role === 'gm') {
           const databaseHandle = await database();
           const localScene = await new Promise((resolve, reject) => {
@@ -1289,14 +1328,13 @@
             request.onerror = () => reject(request.error);
           });
           if (localScene && typeof localScene === 'object') {
-            scene = { ...initial, ...localScene, grid: { ...initial.grid, ...(localScene.grid || {}) }, objectIcons: resolveObjectIcons(localScene.objectIcons), atmosphere: normalizeAtmosphere(localScene.atmosphere), markers: Array.isArray(localScene.markers) ? localScene.markers : [], strokes: Array.isArray(localScene.strokes) ? localScene.strokes : [], fogStrokes: Array.isArray(localScene.fogStrokes) ? localScene.fogStrokes : [] };
+            scene = normalizeSceneState(localScene);
             seedSharedMap = true;
           }
         }
       } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
-      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
+      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); syncSceneUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
       if (scene.lastFx?.id) markFxSeen(scene.lastFx.id);
-      setMapSaveStatus('Saved', 'Current map is shared through the LAN session');
       if (lan.me.role === 'player') {
         document.body.classList.add('lan-player');
         setMode('select');
@@ -1323,8 +1361,7 @@
       if (seedSharedMap) {
         try {
           await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
-          setMapSaveStatus('Saved', 'Your existing map has been published to the shared LAN data folder');
-        } catch (error) { setMapSaveStatus('Save failed', error.message || String(error)); status(`Could not publish the existing map: ${error.message || error}`); }
+        } catch (error) { status(`Could not publish the existing map: ${error.message || error}`); }
       }
       if (lan?.me) window.setInterval(async () => {
         if (pointer || currentStroke || currentFogStroke) return;
@@ -1337,13 +1374,12 @@
           const compareScene = latest.scene ? { ...latest.scene, zoom: scene.zoom } : null;
           if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
             loadingMap = true;
-            scene = { ...initial, ...latest.scene, zoom: scene.zoom, grid: { ...initial.grid, ...(latest.scene.grid || {}) }, objectIcons: resolveObjectIcons(latest.scene.objectIcons), atmosphere: normalizeAtmosphere(latest.scene.atmosphere), markers: Array.isArray(latest.scene.markers) ? latest.scene.markers : [], strokes: Array.isArray(latest.scene.strokes) ? latest.scene.strokes : [], fogStrokes: Array.isArray(latest.scene.fogStrokes) ? latest.scene.fogStrokes : [] };
-            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; applyAtmosphereUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateScale(); updateEmptyHint(); refreshTokenStatuses();
+            scene = normalizeSceneState(latest.scene, { zoom: scene.zoom });
+            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; syncSceneUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateScale(); updateEmptyHint(); refreshTokenStatuses();
             if (scene.lastFx) maybePlaySyncedFx(scene.lastFx);
           }
           lanSyncTick++;
           if (lanSyncTick % 2 === 0) refreshTokenStatuses();
-          if (!mapSavePending && $('mapSaveStatus').dataset.state === 'pending') setMapSaveStatus('Saved', 'Current map and pings are synced with the LAN server');
         } catch {}
       }, 1800);
       if (lan?.me) window.setInterval(async () => {
@@ -1371,28 +1407,27 @@
       });
       if (stored && typeof stored === 'object') {
         hasStoredState = true;
-        scene = { ...initial, ...stored, grid: { ...initial.grid, ...(stored.grid || {}) }, objectIcons: resolveObjectIcons(stored.objectIcons), atmosphere: normalizeAtmosphere(stored.atmosphere), markers: Array.isArray(stored.markers) ? stored.markers : [], strokes: Array.isArray(stored.strokes) ? stored.strokes : [], fogStrokes: Array.isArray(stored.fogStrokes) ? stored.fogStrokes : [] };
+        scene = normalizeSceneState(stored);
       }
     } catch (error) {
       try {
         const saved = JSON.parse(localStorage.getItem('gm-local-map-fallback-v1') || '{}');
         if (saved && Object.keys(saved).length) hasStoredState = true;
-        scene = { ...initial, ...saved, grid: { ...initial.grid, ...(saved.grid || {}) }, objectIcons: resolveObjectIcons(saved.objectIcons) };
+        scene = normalizeSceneState(saved);
       } catch {}
       status('Map storage is using a browser fallback.');
     }
-    scene.grid = { ...initial.grid, ...(scene.grid || {}), angle: 0 };
-    scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
+    scene = normalizeSceneState(scene);
     resetHistory();
-    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); applyAtmosphereUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
+    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); syncSceneUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
     syncSceneDataControls(); refreshSavedScenes();
-    setMapSaveStatus(hasStoredState ? 'Saved' : 'Not saved', hasStoredState ? 'Current map saved in this browser' : 'The current map has not been saved yet');
   }
   function serializeScene() { return JSON.stringify(scene); }
   function cloneSceneForHistory() {
     const copy = {
       ...scene,
       grid: { ...(scene.grid || {}) }, scale: { ...(scene.scale || {}) },
+      backgroundColor: normalizeTokenColor(scene.backgroundColor, '#ffffff'),
       atmosphere: normalizeAtmosphere(scene.atmosphere),
       objectIcons: (scene.objectIcons || []).map((item) => ({ ...item })),
       markers: (scene.markers || []).map((marker) => ({ ...marker })),
@@ -1423,16 +1458,15 @@
     if (loadingMap || isDisplayMode) return;
     broadcastDisplayMapState(false);
     const lan = hostGM()?.lan;
+    updateSceneFileDirtyStatus();
     if (lan?.me) {
       mapSavePending = true;
-      setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
       saveTimer = setTimeout(async () => {
-        try { await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) }); mapSavePending = false; setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder'); }
-        catch (error) { mapSavePending = error instanceof TypeError; setMapSaveStatus('Save failed', error.message || String(error)); if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`); }
+        try { await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) }); mapSavePending = false;}
+        catch (error) { mapSavePending = error instanceof TypeError; if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`); }
       }, 180);
       return;
     }
-    setMapSaveStatus('Saving…', 'Saving the current map in this browser');
     saveTimer = setTimeout(async () => {
       captureHistoryState();
       const snapshot = JSON.parse(JSON.stringify(scene));
@@ -1443,51 +1477,36 @@
           tx.objectStore(STORE).put(snapshot, 'active');
           tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
         });
-        setMapSaveStatus('Saved', 'Current map saved in this browser');
       } catch (error) {
         try {
           const backup = { ...snapshot };
           if (backup.background && backup.background.length > 1800000) backup.background = '';
           localStorage.setItem('gm-local-map-fallback-v1', JSON.stringify(backup));
-          setMapSaveStatus('Saved', backup.background ? 'Current map saved in browser storage' : 'Current map saved in browser storage; large background omitted');
-        } catch { setMapSaveStatus('Save failed', 'Could not save the current map'); status('Could not save. Try a smaller background image.'); }
+        } catch {status('Could not save. Try a smaller background image.'); }
       }
     }, 240);
   }
   async function saveImmediately() {
     clearTimeout(saveTimer);
     if (loadingMap || isDisplayMode) return;
+    updateSceneFileDirtyStatus();
     broadcastDisplayMapState(true);
     const lan = hostGM()?.lan;
     if (!lan?.me) { saveSoon(); return; }
     mapSavePending = true;
-    setMapSaveStatus('Saving…', 'Sending current map to the LAN server');
     try {
       await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
       mapSavePending = false;
-      setMapSaveStatus('Saved', 'Current map saved in the shared campaign data folder');
     } catch (error) {
       mapSavePending = error instanceof TypeError;
-      setMapSaveStatus('Save failed', error.message || String(error));
       if (lan.me.role === 'gm') status(`Map save failed: ${error.message || error}`);
     }
   }
   function restoreHistorySnapshot(saved) {
-    scene = {
-      ...initial, ...saved,
-      grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
-      scale: { ...initial.scale, ...(saved.scale || {}) },
-      atmosphere: normalizeAtmosphere(saved.atmosphere),
-      objectIcons: resolveObjectIcons(saved.objectIcons),
-      markers: Array.isArray(saved.markers) ? saved.markers : [],
-      strokes: Array.isArray(saved.strokes) ? saved.strokes : [],
-      fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
-    };
-    scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
-    scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
+    scene = normalizeSceneState(saved);
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null;
     $('gridVisible').checked = scene.gridVisible !== false;
-    fitMarkersToGrid(); applyAtmosphereUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
+    fitMarkersToGrid(); syncSceneUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
     lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons(); saveSoon();
   }
   function undoScene() {
@@ -1512,13 +1531,30 @@
     image.src = source;
     return image;
   }
+  function syncBackgroundColorControl() {
+    const input = $('backgroundColor');
+    if (input) input.value = normalizeTokenColor(scene.backgroundColor, '#ffffff');
+  }
+  function syncLoadedSceneMeta() {
+    loadedScenePath = String(scene.scenePath || '');
+    loadedSceneName = String(scene.sceneName || '');
+    const nameInput = $('sceneName');
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = loadedSceneName;
+  }
+  function syncSceneUI() {
+    applyAtmosphereUI();
+    syncBackgroundColorControl();
+    syncLoadedSceneMeta();
+    updateSceneFileDirtyStatus();
+  }
   function drawBackground() {
-    if (!scene.background) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); return; }
+    const bgColor = normalizeTokenColor(scene.backgroundColor, '#ffffff');
+    ctx.fillStyle = bgColor; ctx.fillRect(0, 0, W, H);
+    if (!scene.background) return;
     const image = imgFor(scene.background);
     if (!image?.complete || !image.naturalWidth) return;
     const ratio = Math.min(W / image.naturalWidth, H / image.naturalHeight);
     const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     ctx.drawImage(image, (W - width) / 2, (H - height) / 2, width, height);
   }
   function drawGrid() {
@@ -2086,6 +2122,7 @@
   }
 
   $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
+  $('backgroundColor')?.addEventListener('input', (event) => { scene.backgroundColor = normalizeTokenColor(event.target.value, '#ffffff'); render(); saveSoon(); });
   $('undoButton').addEventListener('click', undoScene);
   $('redoButton').addEventListener('click', redoScene);
   $('clearDrawing').addEventListener('click', () => { if (!scene.strokes.length || !confirm('Clear all sketch strokes from this map?')) return; scene.strokes = []; updateEmptyHint(); render(); saveSoon(); });
@@ -2094,9 +2131,10 @@
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
   $('clearAll').addEventListener('click', () => {
     if (!confirm('Clear the map image, sketch, fog, and map items? Default object icons will be kept.')) return;
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    savedFileSnapshot = null;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.sceneName = ''; scene.scenePath = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     stopAmbientBed(); ambientPlaying = false;
-    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; $('sceneName').value = ''; loadedScenePath = ''; loadedSceneName = ''; applyAtmosphereUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
+    selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; syncSceneUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status('Map cleared. The white one-inch grid is ready.');
   });
 
   function mapCenter() {
@@ -2850,7 +2888,7 @@
       editingTokenId = marker.id;
       $('tokenName').value = marker.name || '';
       $('tokenKind').value = ['person', 'monster', 'custom'].includes(marker.tokenKind) ? marker.tokenKind : 'person';
-      $('tokenColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#497fb9';
+      $('tokenColor').value = normalizeTokenColor(marker.color);
       if (marker.image || marker.imageAssetPath) {
         const assetPath = String(marker.imageAssetPath || '').trim().replace(/^data\//i, '');
         selectedTokenImage = {
@@ -2875,7 +2913,7 @@
       if ($('placePinButton')) $('placePinButton').textContent = 'Save changes';
       if ($('pinDialogHint')) $('pinDialogHint').hidden = true;
       $('pinName').value = marker.name || '';
-      if ($('pinColor')) $('pinColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#d85b52';
+      if ($('pinColor')) $('pinColor').value = normalizeTokenColor(marker.color, '#d85b52');
       $('pinLinkSelect').replaceChildren(new Option('Loading documents…', ''));
       if ($('pinLinkHeadingSelect')) $('pinLinkHeadingSelect').replaceChildren(new Option('Top of linked note', ''));
       if ($('pinLinkHeadingWrap')) $('pinLinkHeadingWrap').hidden = true;
@@ -2898,7 +2936,7 @@
     if (isShape && $('editMarkerShape')) $('editMarkerShape').value = marker.shape || 'circle';
     if (isObject && $('editMarkerIcon')) $('editMarkerIcon').value = marker.icon || '';
     if ((isShape || isObject) && $('editMarkerColor')) {
-      $('editMarkerColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : (isShape ? '#e3bd5b' : '#ffffff');
+      $('editMarkerColor').value = normalizeTokenColor(marker.color, isShape ? '#e3bd5b' : '#ffffff');
     }
     markerEditDialog.showModal();
     $('editMarkerName')?.focus();
@@ -3039,7 +3077,7 @@
       : editable
         ? `Change the selected ${marker.kind} color (also used for new shapes)`
         : 'Initial color for new shapes; select a token, shape, object, or pin to recolor it';
-    if (editable) input.value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : marker.kind === 'token' ? '#497fb9' : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff';
+    if (editable) input.value = normalizeTokenColor(marker.color, marker.kind === 'token' ? '#497fb9' : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff');
   }
   function applySelectedMarkerColor(event) {
     const marker = scene.markers.find((item) => item.id === selectedId);
@@ -3090,6 +3128,7 @@
     else if (!connected) $('sceneDataStatus').textContent = 'Connect a data folder to save or load scenes.';
     else if (connection.readOnly) $('sceneDataStatus').textContent = 'Read-only data folder: you can load scenes, but cannot save.';
     else $('sceneDataStatus').textContent = `Scenes save in ${connection.name || 'the connected data folder'} / maps.`;
+    updateSceneFileDirtyStatus();
     return { data, connection, connected };
   }
   function safeSceneSlug(value) {
@@ -3215,6 +3254,11 @@
       syncSceneDataControls(`Could not list scenes: ${error?.message || error}`);
     }
   }
+  function confirmMapAction({ title = 'Confirm', message = '', confirmLabel = 'Confirm', danger = false } = {}) {
+    const customConfirm = hostGM()?.ui?.confirmDialog;
+    if (typeof customConfirm === 'function') return customConfirm({ title, message, confirmLabel, danger });
+    return Promise.resolve(window.confirm(message));
+  }
   async function saveSceneToDataFolder() {
     const { data, connection, connected } = syncSceneDataControls();
     if (!connected || connection.readOnly || typeof data?.writeFile !== 'function') return;
@@ -3225,15 +3269,27 @@
     const path = reuseLoadedPath ? loadedScenePath : `maps/${slug}.json`;
     try {
       if (!reuseLoadedPath) await data.createDirectory?.('maps');
-      if (await data.readFile(path) !== null && !confirm(`A scene named “${name}” already exists. Replace it?`)) return;
+      if (await data.readFile(path) !== null) {
+        const replace = await confirmMapAction({
+          title: 'Replace saved map',
+          message: `A map named “${name}” already exists. Replace it?`,
+          confirmLabel: 'Replace',
+          danger: true,
+        });
+        if (!replace) return;
+      }
       const sceneCopy = JSON.parse(JSON.stringify(scene));
+      sceneCopy.scenePath = path;
+      sceneCopy.sceneName = name;
       $('sceneDataStatus').textContent = 'Copying scene images to images/…';
       await makeScenePortableForData(sceneCopy, data, slug);
       const document = { format: 'gm-map-scene', version: 1, name, savedAt: new Date().toISOString(), scene: sceneCopy };
       await data.writeFile(path, `${JSON.stringify(document, null, 2)}\n`);
-      loadedScenePath = path;
-      loadedSceneName = name;
-      $('sceneName').value = name;
+      scene.scenePath = path;
+      scene.sceneName = name;
+      savedFileSnapshot = sceneSnapshotForFile();
+      syncLoadedSceneMeta();
+      saveSoon();
       await refreshSavedScenes(); $('savedSceneSelect').value = path; $('loadSceneButton').disabled = false;
       syncSceneDataControls(`Saved “${name}” in the data folder.`);
     } catch (error) { syncSceneDataControls(`Could not save scene: ${error?.message || error}`); }
@@ -3300,7 +3356,7 @@
       cb.checked = marker.tokenKind !== 'monster' && marker.tokenKind !== 'custom';
       const swatch = document.createElement('span');
       swatch.className = 'move-tokens-swatch';
-      swatch.style.background = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#497fb9';
+      swatch.style.background = normalizeTokenColor(marker.color);
       const name = document.createElement('span');
       name.className = 'move-tokens-name';
       name.textContent = marker.name || 'Unnamed token';
@@ -3382,30 +3438,16 @@
       }
       if (/^images\//i.test(String(saved.background || ''))) saved.backgroundAssetPath = saved.background;
       await makeSceneUsableInBrowser(saved, data);
-      scene = {
-        ...initial, ...saved,
-        grid: { ...initial.grid, ...(saved.grid || {}), angle: 0 },
-        scale: { ...initial.scale, ...(saved.scale || {}) },
-        objectIcons: resolveObjectIcons(saved.objectIcons),
-        atmosphere: normalizeAtmosphere(saved.atmosphere),
-        markers: saved.markers,
-        strokes: saved.strokes,
-        fogStrokes: Array.isArray(saved.fogStrokes) ? saved.fogStrokes : [],
-        gridVisible: saved.gridVisible !== false,
-      };
-      scene.zoom = Math.max(.25, Math.min(2, Number(scene.zoom) || .7));
-      loadedScenePath = path;
-      loadedSceneName = targetSceneName;
-      scene.grid.spacing = Math.max(8, Number(scene.grid.spacing) || 60);
+      scene = normalizeSceneState(saved, { scenePath: path, sceneName: targetSceneName });
       fitMarkersToGrid();
+      savedFileSnapshot = movedSummary ? null : sceneSnapshotForFile();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
-      $('gridVisible').checked = scene.gridVisible; $('sceneName').value = loadedSceneName;
-      setZoom(scene.zoom, false); applyAtmosphereUI(); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); refreshTokenStatuses();
+      $('gridVisible').checked = scene.gridVisible;
+      setZoom(scene.zoom, false); syncSceneUI(); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); refreshTokenStatuses();
       const lan = hostGM()?.lan;
       if (lan?.me?.role === 'gm') {
         clearTimeout(saveTimer);
         await lan.api('/api/map', { method: 'PUT', body: JSON.stringify({ scene }) });
-        setMapSaveStatus('Saved', 'Loaded map is now shared with players and saved in the campaign data folder');
       } else saveSoon();
       syncSceneDataControls(`Loaded “${document.name || 'map scene'}”${movedSummary}.`);
       return true;
@@ -3432,7 +3474,7 @@
       if (destination !== path) await data.renameFile(path, destination);
       document.name = name;
       await data.writeFile(destination, `${JSON.stringify(document, null, 2)}\n`);
-      if (loadedScenePath === path) { loadedScenePath = destination; loadedSceneName = name; }
+      if (loadedScenePath === path) { scene.scenePath = destination; scene.sceneName = name; syncLoadedSceneMeta(); saveSoon(); }
       await refreshSavedScenes(); $('savedSceneSelect').value = destination;
       if ($('sceneName').value.trim().toLowerCase() === currentName.toLowerCase()) $('sceneName').value = name;
       syncSceneDataControls(`Renamed saved map to “${name}”.`);
@@ -3446,7 +3488,7 @@
     if (!window.confirm(`Delete map “${name}”? The current map and image files will remain.`)) return;
     try {
       await data.removeFile(path);
-      if (loadedScenePath === path) { loadedScenePath = ''; loadedSceneName = ''; }
+      if (loadedScenePath === path) { savedFileSnapshot = null; scene.scenePath = ''; scene.sceneName = ''; syncLoadedSceneMeta(); saveSoon(); }
       await refreshSavedScenes();
       syncSceneDataControls(`Deleted saved map “${name}”.`);
     } catch (error) { syncSceneDataControls(`Could not delete saved map: ${error?.message || error}`); }

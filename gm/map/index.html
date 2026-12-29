@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v95-20261229">
-  <link rel="stylesheet" href="map.css?v=gm-v95-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v104-20261229">
+  <link rel="stylesheet" href="map.css?v=gm-v104-20261229">
 </head>
 <body>
   <main class="map-app">
     <header class="map-toolbar">
       <div class="map-toolbar-heading">
-        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status" id="mapSaveStatus" data-state="unsaved" role="status" aria-live="polite" title="Current map has not been saved yet">Unsaved</span></div>
+        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status scene-file-status" id="sceneFileStatus" data-state="unsaved" role="status" aria-live="polite" hidden>File: unsaved</span></div>
         <div class="map-quick-bar" role="toolbar" aria-label="Active map tool and history">
           <button class="tool-button active" data-mode="select" type="button" aria-pressed="true" title="Select and move markers">↖ <span>Select</span></button>
           <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
@@ -39,6 +39,7 @@
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
           <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
           <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
+          <label class="map-color" title="Map background color"><span>Bg</span><input id="backgroundColor" type="color" value="#ffffff" aria-label="Map background color"></label>
           <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
           <span id="scaleReadout" class="scale-readout" aria-live="polite">1 in grid = 2 yd</span>
@@ -361,6 +362,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v95-20261229"></script>
+  <script src="map.js?v=gm-v104-20261229"></script>
 </body>
 </html>

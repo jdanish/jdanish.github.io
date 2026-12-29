@@ -2,10 +2,13 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-29T04:21:43.069Z",
+  "savedAt": "2026-12-29T16:50:10.925Z",
   "scene": {
     "background": "images/dungeon-test-background.webp",
     "backgroundAssetPath": "images/dungeon-test-background.webp",
+    "backgroundColor": "#ffffff",
+    "sceneName": "Dungeon Demo",
+    "scenePath": "maps/dungeon-demo.json",
     "markers": [
       {
         "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
@@ -86,7 +89,7 @@
     ],
     "atmosphere": {
       "particles": "none",
-      "mood": "none",
+      "mood": "tavern",
       "audio": "none",
       "volume": 0.35
     },

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Clues And Npcs Demo",
-  "updatedAt": 1798476826657,
+  "updatedAt": 1798563142982,
   "entries": [
     {
       "id": "e_my5aqc64_ddeuj",
@@ -78,10 +78,10 @@
       }
     },
     "viewBox": {
-      "x": 18.5,
-      "y": -66,
-      "w": 900,
-      "h": 500
+      "x": 65.3,
+      "y": -37.6,
+      "w": 795.8,
+      "h": 442.1
     }
   }
 }

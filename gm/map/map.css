@@ -835,3 +835,30 @@ html.display-mode .map-fx-canvas {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.scene-file-status[hidden] {
+  display: none !important;
+}
+.scene-file-status[data-state="unsaved"] {
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.55);
+  background: rgba(249, 115, 22, 0.14);
+}
+.scene-file-status[data-state="unsaved"]::before {
+  background: #f97316;
+}
+html[data-theme="light"] .scene-file-status[data-state="unsaved"] {
+  color: #c2410c;
+  border-color: #fdba74;
+  background: #ffedd5;
+}
+html[data-theme="light"] .scene-file-status[data-state="unsaved"]::before {
+  background: #ea580c;
+}
+#saveScene[data-dirty="true"]:not(:disabled) {
+  border-color: rgba(249, 115, 22, 0.65);
+  color: #fdba74;
+}
+html[data-theme="light"] #saveScene[data-dirty="true"]:not(:disabled) {
+  border-color: #fb923c;
+  color: #c2410c;
+}

@@ -175,7 +175,7 @@
     setStatus('Saving…');
     dom.saveTimer = window.setTimeout(() => {
       window.GM.storage?.saveState?.();
-      setStatus('Saved');
+      setStatus('Saved locally');
     }, 250);
   }
 
@@ -315,7 +315,7 @@
 
     dom.editorBound = true;
     updateMeta();
-    setStatus('Saved');
+    setStatus('Saved locally');
   }
 
   function setupResizer() {
@@ -446,7 +446,7 @@
         setEditorValue(current);
       }
       updateMeta();
-      setStatus('Saved');
+      setStatus('Saved locally');
     }
 
     if (!dom.panelBound) {
@@ -520,7 +520,7 @@
     setEditorValue(next);
     window.GM.storage?.saveState?.();
     updateMeta();
-    setStatus('Saved');
+    setStatus('Saved locally');
     window.setTimeout(refreshEditor, 0);
   }
 

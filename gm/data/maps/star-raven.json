@@ -2,10 +2,13 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Star Raven",
-  "savedAt": "2026-12-29T16:29:47.742Z",
+  "savedAt": "2026-12-29T16:43:14.661Z",
   "scene": {
     "background": "images/starraven.png",
     "backgroundAssetPath": "images/starraven.png",
+    "backgroundColor": "#050505",
+    "sceneName": "Star Raven",
+    "scenePath": "maps/star-raven.json",
     "markers": [],
     "strokes": [],
     "fogStrokes": [],
@@ -52,6 +55,6 @@
       "audio": "none",
       "volume": 0.35
     },
-    "zoom": 0.9785046758610472
+    "zoom": 0.9282390010452667
   }
 }
