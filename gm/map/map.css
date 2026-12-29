@@ -716,6 +716,7 @@ html.display-mode .map-fx-canvas {
 #tokenModeChooser[hidden],
 #tokenImportPanel[hidden],
 #tokenCustomPanel[hidden],
+#tokenSourceLinkSection[hidden],
 #backTokenDialog[hidden],
 #saveToken[hidden],
 #editMarkerShapeWrap[hidden],
@@ -723,4 +724,25 @@ html.display-mode .map-fx-canvas {
 #editMarkerColorWrap[hidden],
 #editMarkerAppearanceRow[hidden] {
   display: none !important;
+}
+.token-source-link-section {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2);
+}
+.token-source-link-section > label {
+  margin: 0 0 6px !important;
+}
+.token-source-link-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.token-source-link-actions .tool-button {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
 }

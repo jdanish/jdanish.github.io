@@ -2498,39 +2498,151 @@
   let editingTokenId = null;
   let editingPinId = null;
   let editingGenericMarkerId = null;
-  function setTokenDialogStep(step) {
-    const isEditing = Boolean(editingTokenId);
-    const chooser = $('tokenModeChooser');
-    const importPanel = $('tokenImportPanel');
-    const customPanel = $('tokenCustomPanel');
-    const backBtn = $('backTokenDialog');
-    const saveBtn = $('saveToken');
-    const kicker = $('tokenDialogKicker');
-    const title = $('tokenDialogTitle');
-    if (chooser) chooser.hidden = isEditing || step !== 'choose';
-    if (importPanel) importPanel.hidden = isEditing || step !== 'import';
-    if (customPanel) customPanel.hidden = !isEditing && step !== 'custom';
-    if (backBtn) backBtn.hidden = isEditing || step === 'choose';
-    if (saveBtn) {
-      saveBtn.hidden = !isEditing && step !== 'custom';
-      saveBtn.textContent = isEditing ? 'Save changes' : 'Add token';
-    }
-    if (kicker) kicker.textContent = isEditing ? 'EDIT TOKEN' : 'ADD A TOKEN';
-    if (title) title.textContent = isEditing ? 'Edit token' : step === 'import' ? 'Import open document' : step === 'custom' ? 'Create custom token' : 'Person or creature';
-    if (step === 'import') loadOpenTokenCandidates();
-    if (step === 'custom' || isEditing) $('tokenName')?.focus();
+  function syncTokenSourceButtons() {
+    const val = $('tokenSourceSelect')?.value || '';
+    if ($('tokenApplyLinkedDoc')) $('tokenApplyLinkedDoc').disabled = !val;
+    if ($('tokenOpenLinkedDoc')) $('tokenOpenLinkedDoc').disabled = !val;
   }
-  $('tokenChooseImport')?.addEventListener('click', () => setTokenDialogStep('import'));
-  $('tokenChooseCustom')?.addEventListener('click', () => setTokenDialogStep('custom'));
-  $('backTokenDialog')?.addEventListener('click', () => setTokenDialogStep('choose'));
+  async function loadTokenLinkChoices(currentSourcePath = '') {
+    const select = $('tokenSourceSelect');
+    const statusEl = $('tokenSourceStatus');
+    if (!select) return;
+    const cleanCurrent = String(currentSourcePath || '').trim();
+    select.replaceChildren(new Option('No linked document (custom token)', ''));
+    if (statusEl) statusEl.textContent = 'Loading documents…';
+    try {
+      const gm = hostGM();
+      const sidebar = gm?.sidebarData;
+      if (typeof sidebar?.listDocuments !== 'function') throw new Error('Document links are unavailable outside the GM app.');
+      await sidebar.readyPromise;
+      const docs = await sidebar.listDocuments();
+      const choices = docs.filter((item) => /^(?:characters|monsters|notes)\//i.test(String(item.path || '')));
+      choices.sort((a, b) => {
+        const aRank = /^(?:characters|monsters)\//i.test(String(a.path || '')) ? 0 : 1;
+        const bRank = /^(?:characters|monsters)\//i.test(String(b.path || '')) ? 0 : 1;
+        if (aRank !== bRank) return aRank - bRank;
+        return String(a.name || a.path).localeCompare(String(b.name || b.path), undefined, { sensitivity: 'base' });
+      });
+      choices.forEach((item) => {
+        const kind = item.type === 'character' ? 'Character' : item.type === 'monster' ? 'Monster' : 'Note';
+        select.appendChild(new Option(`${item.name} · ${kind}`, item.path));
+      });
+      if (cleanCurrent && !Array.from(select.options).some((opt) => opt.value === cleanCurrent)) {
+        const fallbackName = cleanCurrent.split('/').pop()?.replace(/\.md$/i, '') || cleanCurrent;
+        select.appendChild(new Option(`${fallbackName} · Current link`, cleanCurrent));
+      }
+      select.value = cleanCurrent;
+      if (statusEl) {
+        statusEl.textContent = editingTokenId
+          ? (cleanCurrent
+            ? 'Change the linked note or choose "No linked document" to convert to a custom token.'
+            : 'Optionally link this token to a character, monster, or note.')
+          : 'Optional: pick a document to pre-fill label, kind, color, and portrait.';
+      }
+    } catch (error) {
+      if (cleanCurrent) {
+        select.appendChild(new Option(cleanCurrent, cleanCurrent));
+        select.value = cleanCurrent;
+      }
+      if (statusEl) statusEl.textContent = error?.message || 'Could not load documents.';
+    }
+    syncTokenSourceButtons();
+  }
+  async function syncFieldsFromLinkedDoc(docPath) {
+    const statusEl = $('tokenSourceStatus');
+    const btn = $('tokenApplyLinkedDoc');
+    if (!docPath) return;
+    if (btn) btn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Reading note…';
+    try {
+      const gm = hostGM();
+      const data = gm?.data;
+      if (typeof data?.readFile !== 'function') throw new Error('Data folder is unavailable.');
+      const markdown = await data.readFile(docPath);
+      if (typeof markdown !== 'string') throw new Error('Could not read that document.');
+      const parsed = parseOpenTokenDocument(docPath, markdown) || {
+        path: docPath,
+        type: 'note',
+        name: (markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || docPath.split('/').pop()?.replace(/\.md$/i, '') || 'Token'),
+        portrait: (markdown.match(/^portrait\s*:\s*(.+)$/im)?.[1] || '').trim().replace(/^['"]|['"]$/g, ''),
+      };
+      $('tokenName').value = String(parsed.name || '').slice(0, 32);
+      if (parsed.type === 'monster') { $('tokenKind').value = 'monster'; $('tokenColor').value = '#8c5d91'; }
+      else if (parsed.type === 'character') { $('tokenKind').value = 'person'; $('tokenColor').value = '#497fb9'; }
+      else { $('tokenKind').value = 'custom'; }
+      if (parsed.portrait) {
+        const normalizedPortrait = String(parsed.portrait).trim().replace(/^data\//i, '');
+        const assetPath = /^images\//i.test(normalizedPortrait) ? normalizedPortrait : '';
+        const previewUrl = await loadPortraitData(parsed.portrait);
+        selectedTokenImage = previewUrl ? {
+          source: assetPath ? 'existing' : 'local',
+          assetPath,
+          previewUrl,
+          label: assetPath ? (assetPath.split('/').pop() || assetPath) : 'Note portrait',
+        } : null;
+      } else {
+        selectedTokenImage = null;
+      }
+      updateTokenPortraitPreview();
+      if (statusEl) {
+        statusEl.textContent = editingTokenId
+          ? `Loaded fields from ${parsed.name}. Click Save changes to apply.`
+          : `Pre-filled from ${parsed.name}. Adjust anything below or click Add token.`;
+      }
+    } catch (error) {
+      if (statusEl) statusEl.textContent = `Could not sync note: ${error?.message || error}`;
+    } finally {
+      syncTokenSourceButtons();
+    }
+  }
+  $('tokenSourceSelect')?.addEventListener('change', () => {
+    syncTokenSourceButtons();
+    const val = $('tokenSourceSelect')?.value || '';
+    if ($('tokenDialogKicker')) {
+      $('tokenDialogKicker').textContent = editingTokenId
+        ? (val ? 'EDIT LINKED TOKEN' : 'EDIT TOKEN')
+        : (val ? 'ADD LINKED TOKEN' : 'ADD A TOKEN');
+    }
+    if (!editingTokenId && val) {
+      syncFieldsFromLinkedDoc(val);
+    }
+  });
+  $('tokenApplyLinkedDoc')?.addEventListener('click', () => {
+    const docPath = $('tokenSourceSelect')?.value || '';
+    if (docPath) syncFieldsFromLinkedDoc(docPath);
+  });
+  $('tokenOpenLinkedDoc')?.addEventListener('click', () => {
+    const docPath = $('tokenSourceSelect')?.value || '';
+    if (!docPath) return;
+    hostGM()?.ui?.setSidebarTab?.('current');
+    hostGM()?.sidebarData?.openDocument?.(docPath)?.catch?.(() => {});
+  });
+  function updateTokenDialogHeader() {
+    const isEditing = Boolean(editingTokenId);
+    const hasLink = Boolean(
+      $('tokenSourceSelect')?.value
+      || (isEditing && scene.markers.find((m) => m.id === editingTokenId)?.sourcePath)
+    );
+    if ($('tokenDialogKicker')) {
+      $('tokenDialogKicker').textContent = isEditing
+        ? (hasLink ? 'EDIT LINKED TOKEN' : 'EDIT TOKEN')
+        : (hasLink ? 'ADD LINKED TOKEN' : 'ADD A TOKEN');
+    }
+    if ($('tokenDialogTitle')) $('tokenDialogTitle').textContent = isEditing ? 'Edit token' : 'Person or creature';
+    if ($('saveToken')) $('saveToken').textContent = isEditing ? 'Save changes' : 'Add token';
+  }
   $('addTokenButton').addEventListener('click', () => {
     editingTokenId = null;
     $('tokenForm').reset();
     $('tokenColor').value = '#497fb9';
     selectedTokenImage = null;
     updateTokenPortraitPreview();
-    setTokenDialogStep('choose');
+    if ($('tokenSourceSelect')) $('tokenSourceSelect').value = '';
+    updateTokenDialogHeader();
+    syncTokenSourceButtons();
     tokenDialog.showModal();
+    $('tokenName')?.focus();
+    loadTokenLinkChoices('');
   });
   $('closeTokenDialog').addEventListener('click', () => { editingTokenId = null; tokenDialog.close(); });
   $('cancelTokenDialog').addEventListener('click', () => { editingTokenId = null; tokenDialog.close(); });
@@ -2543,29 +2655,6 @@
     if (!['character', 'monster'].includes(type)) return null;
     const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim(), fallback = String(path).split('/').pop()?.replace(/\.md$/i, '') || 'Untitled';
     return { path, type, name: fields.name || active.name || heading || fallback, portrait: fields.portrait || active.portrait || '' };
-  }
-  async function loadOpenTokenCandidates() {
-    const select = $('openDocumentSelect'), statusNode = $('openDocumentStatus'), importButton = $('importOpenDocument');
-    select.replaceChildren(new Option('Looking for open documents…', '')); importButton.disabled = true; statusNode.textContent = '';
-    try {
-      const gm = hostGM(), sidebar = gm?.sidebarData, data = gm?.data;
-      if (!sidebar || typeof data?.readFile !== 'function') throw new Error('Open this map inside the GM app to import documents.');
-      await sidebar.readyPromise;
-      const active = sidebar.getActiveDocument?.() || {}, paths = [...new Set([...(sidebar.getWorkspaceDocuments?.() || []), active.path].filter(Boolean).map(String))];
-      openTokenCandidates = [];
-      for (const path of paths) {
-        const markdown = path === active.path && typeof active.markdown === 'string' ? active.markdown : await data.readFile(path);
-        const item = parseOpenTokenDocument(path, markdown, path === active.path ? active : {});
-        if (item) openTokenCandidates.push(item);
-      }
-      select.replaceChildren();
-      if (!openTokenCandidates.length) select.appendChild(new Option('No open characters or monsters', ''));
-      openTokenCandidates.forEach((item, index) => select.appendChild(new Option(`${item.name} · ${item.type}${item.portrait ? ' · portrait' : ''}`, String(index))));
-      importButton.disabled = !openTokenCandidates.length;
-      statusNode.textContent = openTokenCandidates.length ? `${openTokenCandidates.length} open document${openTokenCandidates.length === 1 ? '' : 's'} found.` : 'Open a character or monster in Current to import it here.';
-    } catch (error) {
-      openTokenCandidates = []; select.replaceChildren(new Option('Open documents unavailable', '')); statusNode.textContent = error?.message || 'Could not read open documents.';
-    }
   }
   async function loadPortraitData(portrait) {
     const reference = String(portrait || '').trim(); if (!reference) return '';
@@ -2581,24 +2670,8 @@
       return await compressedImage(new File([blob], 'map-token-portrait', { type: blob.type || 'image/png' }), 320);
     } catch { return source; }
   }
-  $('importOpenDocument').addEventListener('click', async () => {
-    const candidate = openTokenCandidates[Number($('openDocumentSelect').value)]; if (!candidate) return;
-    const button = $('importOpenDocument'), statusNode = $('openDocumentStatus'); button.disabled = true; statusNode.textContent = 'Loading name and portrait…';
-    try {
-      const image = await loadPortraitData(candidate.portrait);
-      const normalizedPortrait = String(candidate.portrait || '').trim().replace(/^data\//i, '');
-      const imageAssetPath = /^images\//i.test(normalizedPortrait) ? normalizedPortrait : '';
-      addMarker({ kind: 'token', tokenKind: candidate.type === 'monster' ? 'monster' : 'person', name: candidate.name, color: candidate.type === 'monster' ? '#8c5d91' : '#497fb9', image, imageAssetPath, sourcePath: candidate.path });
-      refreshTokenStatuses();
-      statusNode.textContent = `Added ${candidate.name}${image ? ' with portrait' : ' with initials'}.`;
-      status(`Imported ${candidate.type}: ${candidate.name}.`);
-      tokenDialog.close();
-    } catch (error) { statusNode.textContent = `Could not import ${candidate.name}: ${error?.message || error}`; }
-    finally { button.disabled = false; }
-  });
   $('tokenForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!editingTokenId && $('tokenCustomPanel')?.hidden) return;
     const name = $('tokenName').value.trim(); if (!name) return;
     let image = '';
     try {
@@ -2613,6 +2686,7 @@
     const kind = $('tokenKind').value;
     const normalizedAsset = String(selectedTokenImage?.assetPath || '').trim().replace(/^data\//i, '');
     const imageAssetPath = /^images\//i.test(normalizedAsset) ? normalizedAsset : '';
+    const sourcePath = $('tokenSourceSelect')?.value || '';
     if (editingTokenId) {
       const existing = scene.markers.find((m) => m.id === editingTokenId);
       if (existing) {
@@ -2621,6 +2695,8 @@
         existing.color = $('tokenColor').value;
         existing.image = image;
         existing.imageAssetPath = imageAssetPath;
+        existing.sourcePath = sourcePath;
+        refreshTokenStatuses();
         render(); updateDeleteButton(); updateTokenQuickPopover(); saveSoon();
         status(`Updated ${existing.name}.`);
       }
@@ -2629,7 +2705,8 @@
       tokenDialog.close();
       return;
     }
-    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image, imageAssetPath });
+    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image, imageAssetPath, sourcePath });
+    refreshTokenStatuses();
     selectedTokenImage = null;
     tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag to move; double-click or long-press to edit.`);
   });
@@ -2786,7 +2863,8 @@
         selectedTokenImage = null;
       }
       updateTokenPortraitPreview();
-      setTokenDialogStep('custom');
+      updateTokenDialogHeader();
+      loadTokenLinkChoices(marker.sourcePath || '');
       tokenDialog.showModal();
       return;
     }

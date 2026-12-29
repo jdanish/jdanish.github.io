@@ -2,7 +2,7 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-29T04:04:39.499Z",
+  "savedAt": "2026-12-29T04:21:43.069Z",
   "scene": {
     "background": "images/dungeon-test-background.webp",
     "backgroundAssetPath": "images/dungeon-test-background.webp",
@@ -15,7 +15,7 @@
         "kind": "token",
         "tokenKind": "person",
         "name": "Darq Night",
-        "color": "#497fb9",
+        "color": "#fcfcfd",
         "image": "images/darqnight_portrait.png",
         "imageAssetPath": "images/darqnight_portrait.png",
         "sourcePath": "characters/darq-night.md",
@@ -90,6 +90,6 @@
       "audio": "none",
       "volume": 0.35
     },
-    "zoom": 1.2942191175322795
+    "zoom": 0.8663090027591182
   }
 }

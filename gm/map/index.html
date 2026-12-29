@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v65-20261228">
-  <link rel="stylesheet" href="map.css?v=gm-v65-20261228">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v67-20261228">
+  <link rel="stylesheet" href="map.css?v=gm-v67-20261228">
 </head>
 <body>
   <main class="map-app">
@@ -191,30 +191,8 @@
   <dialog id="tokenDialog" class="token-dialog">
     <form method="dialog" id="tokenForm">
       <header><div><span class="map-kicker" id="tokenDialogKicker">ADD A TOKEN</span><h2 id="tokenDialogTitle">Person or creature</h2></div><button class="dialog-close" id="closeTokenDialog" type="button" aria-label="Close">×</button></header>
-      <div id="tokenModeChooser" class="token-mode-chooser">
-        <p class="token-mode-intro">How would you like to add this token?</p>
-        <button class="token-mode-card" id="tokenChooseImport" type="button">
-          <span class="token-mode-icon" aria-hidden="true">📄</span>
-          <span class="token-mode-copy">
-            <strong>Import open character or monster</strong>
-            <small>Pull name, portrait, and sheet link from a document open in Current.</small>
-          </span>
-        </button>
-        <button class="token-mode-card" id="tokenChooseCustom" type="button">
-          <span class="token-mode-icon" aria-hidden="true">✨</span>
-          <span class="token-mode-copy">
-            <strong>Create custom token</strong>
-            <small>Set a custom label, kind, color, and optional portrait or icon.</small>
-          </span>
-        </button>
-      </div>
-      <section id="tokenImportPanel" class="open-doc-import" aria-label="Import an open character or monster" hidden>
-        <label for="openDocumentSelect">Choose an open character or monster</label>
-        <div class="open-doc-row"><select id="openDocumentSelect"><option value="">Looking for open documents…</option></select><button class="tool-button primary" id="importOpenDocument" type="button">Import</button></div>
-        <span id="openDocumentStatus" role="status" aria-live="polite"></span>
-      </section>
-      <section id="tokenCustomPanel" hidden>
-        <div id="tokenSourceLinkSection" class="token-source-link-section" hidden>
+      <section id="tokenCustomPanel">
+        <div id="tokenSourceLinkSection" class="token-source-link-section">
           <label for="tokenSourceSelect">Linked document <span class="optional">optional</span></label>
           <select id="tokenSourceSelect"><option value="">No linked document (custom token)</option></select>
           <div class="token-source-link-actions">
@@ -241,9 +219,8 @@
         <p id="tokenCustomHint">Tokens can be dragged on the map. Portraits are kept in this browser with this map.</p>
       </section>
       <footer>
-        <button class="tool-button" id="backTokenDialog" type="button" hidden>← Back</button>
         <button class="tool-button" id="cancelTokenDialog" type="button">Cancel</button>
-        <button class="tool-button primary" id="saveToken" type="submit" value="default" hidden>Add token</button>
+        <button class="tool-button primary" id="saveToken" type="submit" value="default">Add token</button>
       </footer>
     </form>
   </dialog>
@@ -360,6 +337,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v65-20261228"></script>
+  <script src="map.js?v=gm-v67-20261228"></script>
 </body>
 </html>
