@@ -19,6 +19,8 @@
   const DISPLAY_CHANNEL_NAME = 'gm-display-v1';
   const DISPLAY_DOC_KEY = 'gm-display-doc-v1';
   const DISPLAY_THEME_KEY = 'gm-display-theme-v1';
+  const DISPLAY_BG_IMAGE_KEY = 'gm-display-bg-image-v1';
+  const DISPLAY_MAP_STATE_KEY = 'gm-display-map-state-v1';
   const displayChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DISPLAY_CHANNEL_NAME) : null;
   let displayedDocPath = '';
   try {
@@ -127,7 +129,7 @@
     displayedDocPath = docPath;
     try { localStorage.setItem(DISPLAY_DOC_KEY, JSON.stringify(payload)); } catch {}
     displayChannel?.postMessage({ type: 'show-doc', doc: payload });
-    pushLanDisplayState({ doc: payload });
+    pushLanDisplayState({ doc: payload, deck: { visible: false }, dramaticTask: { visible: false } });
     syncDisplayDocButtons();
     if (!isDisplayPopoutOpen()) openDisplayPopout();
   }
@@ -144,6 +146,10 @@
       try {
         const savedDoc = JSON.parse(localStorage.getItem(DISPLAY_DOC_KEY) || 'null');
         if (savedDoc?.html) displayChannel?.postMessage({ type: 'show-doc', doc: savedDoc });
+      } catch {}
+      try {
+        const savedBg = JSON.parse(localStorage.getItem(DISPLAY_BG_IMAGE_KEY) || 'null');
+        if (savedBg?.url) displayChannel?.postMessage({ type: 'bg-image', image: savedBg });
       } catch {}
     }
   });
@@ -301,9 +307,24 @@
     syncPopoutControls();
   }
 
-  function openDisplayPopout() {
-    if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
-    if (isDisplayPopoutOpen()) { try { displayPopoutWindow.focus(); } catch {} return; }
+  function isMapLoadedForDisplay() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DISPLAY_MAP_STATE_KEY) || 'null');
+      const scene = saved?.scene;
+      if (!scene || typeof scene !== 'object') return false;
+      return Boolean(
+        scene.background ||
+        scene.scenePath ||
+        (Array.isArray(scene.markers) && scene.markers.length) ||
+        (Array.isArray(scene.strokes) && scene.strokes.length) ||
+        (Array.isArray(scene.fogStrokes) && scene.fogStrokes.length)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function launchDisplayPopoutWindow() {
     try {
       const resolvedTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
       const target = new URL('display.html', document.baseURI);
@@ -324,6 +345,46 @@
       console.error('Could not open Display window:', error);
       showToast(`Could not open Display window: ${error?.message || error}`);
     }
+  }
+
+  async function openDisplayPopout() {
+    if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
+    if (isDisplayPopoutOpen()) { try { displayPopoutWindow.focus(); } catch {} return; }
+    if (!isMapLoadedForDisplay() && typeof showAppConfirm === 'function' && typeof openDataImageGalleryDialog === 'function') {
+      const wantBg = await showAppConfirm({
+        title: 'No Map Loaded',
+        message: 'No map is currently loaded on Display. Would you like to select an image from the gallery for the background?',
+        confirmLabel: 'Choose image',
+        danger: false,
+      });
+      if (wantBg) {
+        let currentPath = '';
+        try {
+          const savedBg = JSON.parse(localStorage.getItem(DISPLAY_BG_IMAGE_KEY) || 'null');
+          currentPath = String(savedBg?.path || '');
+        } catch {}
+        openDataImageGalleryDialog({
+          currentPath,
+          suggestedBaseName: 'display-bg',
+          onSelect: async (selectedPath) => {
+            const path = String(selectedPath || '').trim();
+            if (path) {
+              let resolvedUrl = '';
+              try {
+                resolvedUrl = await window.GM.data?.resolveAssetUrl?.(path);
+              } catch {}
+              const bgPayload = { path, url: String(resolvedUrl || path) };
+              try { localStorage.setItem(DISPLAY_BG_IMAGE_KEY, JSON.stringify(bgPayload)); } catch {}
+              displayChannel?.postMessage({ type: 'bg-image', image: bgPayload });
+              pushLanDisplayState({ bgImage: bgPayload });
+            }
+            launchDisplayPopoutWindow();
+          },
+        });
+        return;
+      }
+    }
+    launchDisplayPopoutWindow();
   }
 
   function openChatPopout() {

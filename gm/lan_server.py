@@ -16,6 +16,7 @@ import math
 import mimetypes
 import os
 import posixpath
+import random
 import re
 import secrets
 import socket
@@ -793,6 +794,67 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save dice history: {error}"}); return
             self.send_json(200, {"history": history}); return
+        if path == "/api/deck-draw":
+            reason = str(body.get("reason", "")).strip()[:120]
+            target = data_path("system/tools/lan-active.json")
+            suits = [
+                {"name": "Clubs", "symbol": "♣", "rank": 0, "red": False},
+                {"name": "Diamonds", "symbol": "♦", "rank": 1, "red": True},
+                {"name": "Hearts", "symbol": "♥", "rank": 2, "red": True},
+                {"name": "Spades", "symbol": "♠", "rank": 3, "red": False},
+            ]
+            ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+
+            def make_deck():
+                deck = [{"value": val, "suit": suit, "rank": idx} for suit in suits for idx, val in enumerate(ranks)]
+                deck.extend([{"joker": True, "color": "red"}, {"joker": True, "color": "black"}])
+                random.shuffle(deck)
+                return deck
+
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with STATE_LOCK:
+                    src = system_state_path("tools/lan-active.json", "tools/lan-active.json")
+                    try:
+                        state = json.loads(src.read_text(encoding="utf-8")) if src.is_file() else {}
+                    except (OSError, ValueError):
+                        state = {}
+                    if not isinstance(state, dict):
+                        state = {}
+                    extra_deck = state.get("extraDeck") if isinstance(state.get("extraDeck"), list) else []
+                    extra_discard = state.get("extraDiscard") if isinstance(state.get("extraDiscard"), list) else []
+                    card_draws = state.get("cardDraws") if isinstance(state.get("cardDraws"), list) else []
+                    if not extra_deck:
+                        extra_deck = list(extra_discard)
+                        extra_discard = []
+                        random.shuffle(extra_deck)
+                    if not extra_deck:
+                        extra_deck = make_deck()
+                    card = extra_deck.pop(0)
+                    extra_discard.append(card)
+                    if isinstance(card, dict) and card.get("joker"):
+                        random.shuffle(extra_deck)
+                    now_ms = int(time.time() * 1000)
+                    draw = {
+                        "id": secrets.token_urlsafe(9),
+                        "card": card,
+                        "reason": reason,
+                        "drawnBy": user["name"],
+                        "timestamp": now_ms,
+                    }
+                    card_draws = [draw, *card_draws][:12]
+                    state["extraDeck"] = extra_deck
+                    state["extraDiscard"] = extra_discard
+                    state["cardDraws"] = card_draws
+                    state["deckUpdatedAt"] = now_ms
+                    atomic_write_text(target, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+                    data_path("tools/lan-active.json").unlink(missing_ok=True)
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except (OSError, TypeError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not draw a card: {error}"}); return
+            self.send_json(200, {"ok": True, "state": state, "draw": draw, "revision": rev}); return
         if path == "/api/chat":
             text = str(body.get("text", "")).strip()
             if not text:
@@ -1037,7 +1099,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/display-state":
             if user.get("role") != "gm":
                 self.send_json(403, {"error": "Only the GM can update the display window."}); return
-            allowed = ("theme", "mapState", "diceRolls", "doc", "initiative")
+            allowed = ("theme", "mapState", "diceRolls", "doc", "initiative", "deck", "dramaticTask", "bgImage")
             with STATE_LOCK:
                 for key in allowed:
                     if key in body:

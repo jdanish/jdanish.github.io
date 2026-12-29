@@ -1271,7 +1271,7 @@
   function updateSceneFileDirtyStatus() {
     const badge = $('sceneFileStatus');
     const saveBtn = $('saveScene');
-    if (!isSceneFileWritable()) {
+    if (!isSceneFileWritable() || !hasMeaningfulSceneContent()) {
       if (badge) badge.hidden = true;
       if (saveBtn) delete saveBtn.dataset.dirty;
       return;

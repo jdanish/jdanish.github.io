@@ -755,3 +755,235 @@ html[data-theme="light"] .display-dice-result .roll-outcome-mark.raise {
 .display-doc-body img[hidden] {
   display: block !important;
 }
+
+/* === Background image fallback when no map is loaded === */
+.display-bg-image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  z-index: 5;
+  pointer-events: none;
+}
+.display-bg-image[hidden] {
+  display: none !important;
+}
+
+/* === Movable overlay panels === */
+.display-drag-handle {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.display-drag-handle:active {
+  cursor: grabbing;
+}
+.display-panel-dragging {
+  opacity: 0.92;
+  transition: none !important;
+}
+.display-initiative-panel.is-moved,
+.display-dice-overlay.is-moved {
+  bottom: auto;
+  right: auto;
+}
+
+/* === Shared right-side Deck & Dramatic Task views === */
+.display-deck-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--disp-muted);
+}
+.display-deck-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.display-deck-card-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--disp-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.display-deck-initials {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(125, 162, 232, 0.18);
+  border: 1px solid rgba(125, 162, 232, 0.4);
+  color: #cfe0ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+html[data-theme="light"] .display-deck-initials {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  color: #3730a3;
+}
+html[data-theme="light"] .display-deck-card-row {
+  background: rgba(15, 23, 42, 0.03);
+}
+.display-deck-card-face {
+  flex: 0 0 54px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #152033;
+  font-size: 18px;
+  font-weight: 800;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+}
+.display-deck-card-face.is-red {
+  color: #c92a2a;
+}
+.display-deck-card-face.is-joker {
+  background: rgba(245, 197, 66, 0.22);
+  color: var(--disp-ace);
+  border-color: rgba(245, 197, 66, 0.55);
+  font-size: 12px;
+}
+.display-deck-card-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.display-deck-card-name {
+  font-weight: 700;
+  color: var(--disp-text);
+}
+.display-deck-card-reason {
+  font-size: 13px;
+  color: var(--disp-muted);
+}
+.display-dramatic-scoreboard {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.display-dramatic-score strong {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--disp-accent);
+  font-variant-numeric: tabular-nums;
+}
+.display-dramatic-score span {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--disp-muted);
+  margin-left: 6px;
+}
+.display-dramatic-round {
+  text-align: right;
+  font-size: 13px;
+  color: var(--disp-muted);
+}
+.display-dramatic-round strong {
+  display: block;
+  font-size: 20px;
+  color: var(--disp-text);
+}
+.display-dramatic-progress {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.display-dramatic-progress span {
+  display: block;
+  height: 100%;
+  background: var(--disp-accent);
+  border-radius: 999px;
+  transition: width 180ms ease;
+}
+.display-dramatic-complication {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(242, 95, 92, 0.55);
+  background: rgba(242, 95, 92, 0.14);
+  margin-bottom: 12px;
+  font-size: 13.5px;
+}
+.display-dramatic-complication strong {
+  display: block;
+  color: var(--disp-crit);
+  margin-bottom: 2px;
+}
+.display-dramatic-outcome {
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: var(--disp-accent);
+}
+.display-dramatic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.display-dramatic-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--disp-border);
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-theme="light"] .display-dramatic-row {
+  background: rgba(15, 23, 42, 0.03);
+}
+.display-dramatic-row.has-complication {
+  border-color: rgba(242, 95, 92, 0.55);
+}
+.display-dramatic-row.is-joker {
+  border-color: rgba(245, 197, 66, 0.6);
+}
+.display-dramatic-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+}
+.display-dramatic-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.display-dramatic-badge.is-complication {
+  color: var(--disp-crit);
+  background: rgba(242, 95, 92, 0.16);
+}
+.display-dramatic-badge.is-joker {
+  color: var(--disp-ace);
+  background: rgba(245, 197, 66, 0.16);
+}
+.display-panel-empty {
+  color: var(--disp-muted);
+  font-size: 14px;
+}

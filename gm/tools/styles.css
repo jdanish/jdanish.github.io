@@ -32,6 +32,8 @@ html[data-theme="light"] .deck-strip,html[data-theme="light"] .combatant-row,htm
 html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] .modifier-wrap,html[data-theme="light"] .roll-controls select,html[data-theme="light"] .roll-mode-row select,html[data-theme="light"] .add-form input,html[data-theme="light"] .draw-controls input{background:#fff;color:#1f2937;border-color:#cbd5e1}
 html[data-theme="light"] .button-secondary,html[data-theme="light"] .turn-button,html[data-theme="light"] .resource-stepper button,html[data-theme="light"] .row-redraw{background:#edf2f7;border-color:#cbd5e1;color:#334155}
 html[data-theme="light"] .text-button,html[data-theme="light"] .row-menu,html[data-theme="light"] .result-hint,html[data-theme="light"] .die-breakdown,html[data-theme="light"] .draw-reason,html[data-theme="light"] .resource-label{color:#475569}
+.draw-initials{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:999px;background:rgba(125,162,232,.18);border:1px solid rgba(125,162,232,.4);color:#cfe0ff;font:700 10px var(--mono);letter-spacing:.4px}
+html[data-theme="light"] .draw-initials{background:#e0e7ff;border-color:#a5b4fc;color:#3730a3}
 html[data-theme="light"] .tip-card{background:#eff6ff;border-color:#bfdbfe}
 html[data-theme="light"] .tip-card strong,html[data-theme="light"] .tip-card p{color:#334155}
 html[data-theme="light"] .round-badge{background:#eff6ff;border-color:#bfdbfe}

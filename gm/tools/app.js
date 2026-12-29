@@ -14,8 +14,16 @@
   const DISPLAY_DICE_KEY = 'gm-display-dice-v1';
   const DISPLAY_INITIATIVE_KEY = 'gm-display-initiative-v1';
   const DISPLAY_INITIATIVE_VISIBLE_KEY = 'gm-display-initiative-visible-v1';
+  const DISPLAY_DECK_KEY = 'gm-display-deck-v1';
+  const DISPLAY_DECK_VISIBLE_KEY = 'gm-display-deck-visible-v1';
+  const DISPLAY_DRAMATIC_KEY = 'gm-display-dramatic-v1';
+  const DISPLAY_DRAMATIC_VISIBLE_KEY = 'gm-display-dramatic-visible-v1';
   let initiativeDisplayVisible = false;
+  let deckDisplayVisible = false;
+  let dramaticDisplayVisible = false;
   try { initiativeDisplayVisible = localStorage.getItem(DISPLAY_INITIATIVE_VISIBLE_KEY) === 'true'; } catch {}
+  try { deckDisplayVisible = localStorage.getItem(DISPLAY_DECK_VISIBLE_KEY) === 'true'; } catch {}
+  try { dramaticDisplayVisible = localStorage.getItem(DISPLAY_DRAMATIC_VISIBLE_KEY) === 'true'; } catch {}
   const displayChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DISPLAY_CHANNEL_NAME) : null;
   const EXTERNAL_LINKS_KEY = 'wildcard-external-links-v1';
   const EXTERNAL_LINKS_FILE = 'external-links.json';
@@ -677,7 +685,7 @@
   }
   function setLanPlayerControls() {
     document.body.classList.add('lan-player');
-    const readOnlyPanels = ['initiativePanel', 'deckPanel', 'chasePanel', 'dramaticPanel'];
+    const readOnlyPanels = ['initiativePanel', 'chasePanel', 'dramaticPanel'];
     const disablePanelControls = panel => panel.querySelectorAll('button, input, select, textarea').forEach(control => {
       control.disabled = true;
       control.tabIndex = -1;
@@ -690,6 +698,10 @@
       disablePanelControls(panel);
       new MutationObserver(() => disablePanelControls(panel)).observe(panel, { childList: true, subtree: true });
     });
+    const reshuffleDeckBtn = document.getElementById('reshuffleDrawDeck');
+    if (reshuffleDeckBtn) { reshuffleDeckBtn.disabled = true; reshuffleDeckBtn.hidden = true; reshuffleDeckBtn.tabIndex = -1; }
+    const deckDisplayBtn = document.getElementById('deckDisplayToggle');
+    if (deckDisplayBtn) { deckDisplayBtn.disabled = true; deckDisplayBtn.hidden = true; deckDisplayBtn.tabIndex = -1; }
     document.querySelectorAll('.tool-tabs [data-tool-panel]').forEach(button => {
       button.disabled = false;
     });
@@ -755,6 +767,18 @@
         if (!remote || !Array.isArray(remote.combatants)) return;
         const remoteSig = stableJson(remote);
         if (lan.me.role === 'gm') {
+          const remoteDeckUpdated = Number(remote.deckUpdatedAt) || 0;
+          const localDeckUpdated = Number(state.deckUpdatedAt) || 0;
+          if (remoteDeckUpdated > localDeckUpdated) {
+            state.extraDeck = Array.isArray(remote.extraDeck) ? remote.extraDeck : state.extraDeck;
+            state.extraDiscard = Array.isArray(remote.extraDiscard) ? remote.extraDiscard : state.extraDiscard;
+            state.cardDraws = Array.isArray(remote.cardDraws) ? remote.cardDraws : state.cardDraws;
+            state.deckUpdatedAt = remoteDeckUpdated;
+            save();
+            render();
+            lastPublishedToolsSignature = stableJson(state);
+            return;
+          }
           const localSig = stableJson(state);
           if (remoteSig !== localSig) {
             pushLanToolsState(lan, true);
@@ -782,6 +806,7 @@
   }
   const playerToolActionGuard = event => {
     if (parentGM()?.lan?.me?.role !== 'player') return;
+    if (event.target?.closest?.('#deckPanel') && !event.target?.closest?.('#reshuffleDrawDeck, #deckDisplayToggle')) return;
     if (!event.target?.closest?.('#initiativePanel, #deckPanel, #chasePanel, #dramaticPanel')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1624,8 +1649,8 @@
     const targetWin = hostWindow() || window;
     return Boolean(targetWin.matchMedia && targetWin.matchMedia(PHONE_DISPLAY_MEDIA).matches);
   }
-  function syncInitiativeDisplayToggle() {
-    const btn = $('#initiativeDisplayToggle');
+  function syncDisplayToggleButton(selector, visible, showTitle, hideTitle) {
+    const btn = $(selector);
     if (!btn) return;
     const lanUser = parentGM()?.lan?.me;
     const isNonGmPlayer = Boolean(lanUser && lanUser.role !== 'gm');
@@ -1633,11 +1658,106 @@
     const shouldHide = isNonGmPlayer || isPhoneDisplayViewport() || !displayOpen;
     btn.hidden = shouldHide;
     btn.style.display = shouldHide ? 'none' : '';
-    btn.setAttribute('aria-pressed', String(initiativeDisplayVisible));
-    btn.textContent = initiativeDisplayVisible ? '⧉ Hide Display' : '⧉ Display';
-    btn.title = initiativeDisplayVisible
-      ? 'Hide initiative order from Display window'
-      : 'Show compact initiative order on Display window';
+    btn.setAttribute('aria-pressed', String(visible));
+    btn.textContent = visible ? '⧉ Hide Display' : '⧉ Display';
+    btn.title = visible ? hideTitle : showTitle;
+  }
+  function syncInitiativeDisplayToggle() {
+    syncDisplayToggleButton(
+      '#initiativeDisplayToggle',
+      initiativeDisplayVisible,
+      'Show compact initiative order on Display window',
+      'Hide initiative order from Display window'
+    );
+  }
+  function syncDeckDisplayToggle() {
+    syncDisplayToggleButton(
+      '#deckDisplayToggle',
+      deckDisplayVisible,
+      'Show drawn cards on Display window',
+      'Hide drawn cards from Display window'
+    );
+  }
+  function syncDramaticDisplayToggle() {
+    syncDisplayToggleButton(
+      '#dramaticDisplayToggle',
+      dramaticDisplayVisible,
+      'Show Dramatic Task on Display window',
+      'Hide Dramatic Task from Display window'
+    );
+  }
+  function syncAllDisplayToggles() {
+    syncInitiativeDisplayToggle();
+    syncDeckDisplayToggle();
+    syncDramaticDisplayToggle();
+  }
+  function serializeDisplayCard(card) {
+    if (!card) {
+      return { hasCard: false, cardText: '···', suitSymbol: '', isRed: false, isJoker: false, label: '' };
+    }
+    const isJoker = Boolean(card.joker);
+    const cardText = isJoker ? 'JOKER' : String(card.value || '');
+    const suitSymbol = isJoker ? '★' : String(card.suit?.symbol || '');
+    const isRed = Boolean(!isJoker && card.suit?.red);
+    const label = isJoker ? (card.label || 'Joker') : `${cardText} of ${card.suit?.name || ''}`.trim();
+    return { hasCard: true, cardText, suitSymbol, isRed, isJoker, label };
+  }
+  function buildDisplayDeckPayload() {
+    return {
+      visible: deckDisplayVisible,
+      remaining: Array.isArray(state.extraDeck) ? state.extraDeck.length : 0,
+      draws: (Array.isArray(state.cardDraws) ? state.cardDraws : []).map((item) => ({
+        ...serializeDisplayCard(item.card),
+        reason: String(item.reason || ''),
+        drawnBy: String(item.drawnBy || ''),
+      })),
+    };
+  }
+  function broadcastDisplayDeck() {
+    if (CHAT_ONLY) return;
+    syncDeckDisplayToggle();
+    const lanUser = parentGM()?.lan?.me;
+    if (lanUser && lanUser.role !== 'gm') return;
+    const data = buildDisplayDeckPayload();
+    try { localStorage.setItem(DISPLAY_DECK_KEY, JSON.stringify(data)); } catch {}
+    displayChannel?.postMessage({ type: 'deck', data });
+    pushLanDisplayState({ deck: data });
+  }
+  function buildDisplayDramaticPayload() {
+    const task = state.dramaticTask || {};
+    const participants = (Array.isArray(task.participants) ? task.participants : []).map((p) => {
+      const cardInfo = serializeDisplayCard(p.card);
+      const hasComplication = Boolean(p.card && !p.card.joker && (p.card.suit?.name === 'Clubs' || p.card.suit?.symbol === '♣'));
+      return {
+        name: String(p.name || 'Participant'),
+        ...cardInfo,
+        hasComplication,
+      };
+    });
+    const hasComplication = participants.some((p) => p.hasComplication);
+    const outcome = task.status === 'success' ? 'Success!' : task.status === 'failed' ? 'Failed' : '';
+    return {
+      visible: dramaticDisplayVisible,
+      name: String(task.title || 'Dramatic Task'),
+      status: String(task.status || 'setup'),
+      tokens: Number(task.tokens) || 0,
+      targetTokens: Number(task.targetTokens) || 4,
+      round: Number(task.currentRound) || 1,
+      roundLimit: Number(task.maxRounds) || 3,
+      hasComplication,
+      outcome,
+      participants,
+    };
+  }
+  function broadcastDisplayDramatic() {
+    if (CHAT_ONLY) return;
+    syncDramaticDisplayToggle();
+    const lanUser = parentGM()?.lan?.me;
+    if (lanUser && lanUser.role !== 'gm') return;
+    const data = buildDisplayDramaticPayload();
+    try { localStorage.setItem(DISPLAY_DRAMATIC_KEY, JSON.stringify(data)); } catch {}
+    displayChannel?.postMessage({ type: 'dramatic-task', data });
+    pushLanDisplayState({ dramaticTask: data });
   }
   function getResolvedPortraitUrl(portraitPath) {
     const raw = String(portraitPath || '').trim();
@@ -1926,17 +2046,34 @@
     renderChase();
     renderDramaticTask();
   }
+  function formatDrawerInitials(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return 'GM';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+  }
   function renderDraws() {
     ui.drawList.replaceChildren();
-    if(!state.cardDraws.length){const empty=document.createElement('div');empty.className='empty-draw';empty.textContent='Draw a card for any table moment.';ui.drawList.append(empty);return;}
+    if(!state.cardDraws.length){const empty=document.createElement('div');empty.className='empty-draw';empty.textContent='Draw a card for any table moment.';ui.drawList.append(empty);if(deckDisplayVisible)broadcastDisplayDeck();return;}
+    const inLan = Boolean(parentGM()?.lan?.me);
     state.cardDraws.forEach(item=>{
       const row=document.createElement('div');row.className='drawn-card-row';
+      if(inLan || item.drawnBy){
+        const initials=document.createElement('span');
+        initials.className='draw-initials';
+        const drawer=String(item.drawnBy||'GM');
+        initials.textContent=formatDrawerInitials(drawer);
+        initials.title=drawer;
+        row.append(initials);
+      }
       const face=cardFace(item.card);
       if(item.id&&item.id===activeDrawAnimationId)face.classList.add('is-dealing-card');
       row.append(face);
       const reason=document.createElement('span');reason.className=`draw-reason${item.reason?'':' no-reason'}`;reason.textContent=item.reason||'No reason added';
       row.append(reason);ui.drawList.append(row);
     });
+    if(deckDisplayVisible)broadcastDisplayDeck();
   }
   function chaseOrder() {
     return [...state.chase.participants].sort((a,b) => {
@@ -2144,6 +2281,7 @@
       $('#dramaticTaskName').value = task.title;
       $('#dramaticTargetTokens').value = task.targetTokens;
       $('#dramaticRoundLimit').value = task.maxRounds;
+      if (dramaticDisplayVisible) broadcastDisplayDramatic();
       return;
     }
 
@@ -2178,6 +2316,7 @@
     $('#endTaskRound').disabled = !active;
     $('#undoTaskAction').disabled = task.actions.length === 0;
     $('#endTaskRound').textContent = task.currentRound >= task.maxRounds ? 'Finish task' : 'Next round';
+    if (dramaticDisplayVisible) broadcastDisplayDramatic();
   }
   function dealChaseRound() {
     const chase = state.chase;
@@ -2727,14 +2866,53 @@
     const nextIndex=(currentIndex+direction+inRound.length)%inRound.length;
     state.activeId=inRound[nextIndex].id;save();render();
   }
-  function drawExtraCard() {
+  async function drawExtraCard() {
+    const reason=$('#drawReason').value.trim();
+    const lan = parentGM()?.lan;
+    if (lan?.me && typeof lan.api === 'function') {
+      try {
+        const result = await lan.api('/api/deck-draw', {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        const remote = result?.state;
+        const draw = result?.draw;
+        if (remote) {
+          playSound('card-place');
+          if (draw?.card?.joker) playSound('card-fan');
+          activeJokerRevealIds=[];
+          state.extraDeck = Array.isArray(remote.extraDeck) ? remote.extraDeck : state.extraDeck;
+          state.extraDiscard = Array.isArray(remote.extraDiscard) ? remote.extraDiscard : state.extraDiscard;
+          state.cardDraws = Array.isArray(remote.cardDraws) ? remote.cardDraws : state.cardDraws;
+          state.deckUpdatedAt = Number(remote.deckUpdatedAt) || Date.now();
+          const drawId = draw?.id || null;
+          if (drawId) {
+            activeDrawAnimationId = drawId;
+            if (drawAnimationTimer) window.clearTimeout(drawAnimationTimer);
+            drawAnimationTimer = window.setTimeout(() => {
+              if (activeDrawAnimationId !== drawId) return;
+              activeDrawAnimationId = null; drawAnimationTimer = null; render();
+            }, 900);
+          }
+          $('#drawReason').value='';
+          if (lan.me.role === 'gm') {
+            lastPublishedToolsSignature = stableJson(state);
+            save();
+          }
+          render();
+          return;
+        }
+      } catch (error) {
+        console.error('Could not draw card in LAN mode:', error);
+        return;
+      }
+    }
     if(!state.extraDeck.length){playSound('card-fan');state.extraDeck=state.extraDiscard;state.extraDiscard=[];for(let i=state.extraDeck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[state.extraDeck[i],state.extraDeck[j]]=[state.extraDeck[j],state.extraDeck[i]];}}
     if(!state.extraDeck.length)state.extraDeck=shuffledDeck();
     const card=state.extraDeck.shift();state.extraDiscard.push(card);
     playSound('card-place');
     activeJokerRevealIds=[];
     if(card.joker)shuffleExtraUndealt();
-    const reason=$('#drawReason').value.trim();
     const drawId=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;
     activeDrawAnimationId=drawId;
     if(drawAnimationTimer)window.clearTimeout(drawAnimationTimer);
@@ -2743,6 +2921,7 @@
       activeDrawAnimationId=null;drawAnimationTimer=null;render();
     },900);
     state.cardDraws.unshift({id:drawId,card,reason});state.cardDraws=state.cardDraws.slice(0,12);
+    state.deckUpdatedAt=Date.now();
     $('#drawReason').value='';save();render();
   }
   ui.type.addEventListener('change',()=>{ui.extraCountControl.hidden=ui.type.value!=='extra';});
@@ -2762,7 +2941,7 @@
   $('#drawReason').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();drawExtraCard();}});
   $('#reshuffleDrawDeck').addEventListener('click',()=>{
     playSound('card-fan');
-    state.extraDeck=shuffledDeck();state.extraDiscard=[];state.cardDraws=[];save();render();
+    state.extraDeck=shuffledDeck();state.extraDiscard=[];state.cardDraws=[];state.deckUpdatedAt=Date.now();save();render();
   });
   const importOpenButton = $('#importOpenDocuments');
   if (document.documentElement.classList.contains('embedded') || IS_POPOUT) {
@@ -3894,6 +4073,8 @@
   window.addEventListener('storage',event=>{
     if(event.key===SOUND_KEY){soundEnabled=event.newValue!=='false';syncSoundToggle();}
     if(event.key===DISPLAY_INITIATIVE_VISIBLE_KEY){initiativeDisplayVisible=event.newValue==='true';syncInitiativeDisplayToggle();}
+    if(event.key===DISPLAY_DECK_VISIBLE_KEY){deckDisplayVisible=event.newValue==='true';syncDeckDisplayToggle();}
+    if(event.key===DISPLAY_DRAMATIC_VISIBLE_KEY){dramaticDisplayVisible=event.newValue==='true';syncDramaticDisplayToggle();}
   });
   async function executeDiceRoll({ isPrivate = false } = {}){
     const rollOpts={isPrivate};
@@ -3991,12 +4172,53 @@
     try { localStorage.setItem(DISPLAY_INITIATIVE_VISIBLE_KEY,String(initiativeDisplayVisible)); } catch {}
     broadcastDisplayInitiative();
   });
+  $('#deckDisplayToggle')?.addEventListener('click',()=>{
+    deckDisplayVisible=!deckDisplayVisible;
+    if (deckDisplayVisible && dramaticDisplayVisible) {
+      dramaticDisplayVisible = false;
+      try { localStorage.setItem(DISPLAY_DRAMATIC_VISIBLE_KEY,'false'); } catch {}
+      broadcastDisplayDramatic();
+    }
+    try { localStorage.setItem(DISPLAY_DECK_VISIBLE_KEY,String(deckDisplayVisible)); } catch {}
+    broadcastDisplayDeck();
+  });
+  $('#dramaticDisplayToggle')?.addEventListener('click',()=>{
+    dramaticDisplayVisible=!dramaticDisplayVisible;
+    if (dramaticDisplayVisible && deckDisplayVisible) {
+      deckDisplayVisible = false;
+      try { localStorage.setItem(DISPLAY_DECK_VISIBLE_KEY,'false'); } catch {}
+      broadcastDisplayDeck();
+    }
+    try { localStorage.setItem(DISPLAY_DRAMATIC_VISIBLE_KEY,String(dramaticDisplayVisible)); } catch {}
+    broadcastDisplayDramatic();
+  });
   displayChannel?.addEventListener('message',event=>{
-    if(event.data?.type==='request-sync'){broadcastPublicDiceRolls();broadcastDisplayInitiative();}
+    if(event.data?.type==='request-sync'){
+      broadcastPublicDiceRolls();
+      broadcastDisplayInitiative();
+      if(deckDisplayVisible) broadcastDisplayDeck();
+      if(dramaticDisplayVisible) broadcastDisplayDramatic();
+    }
+    if(event.data?.type==='show-doc'){
+      let changed = false;
+      if(deckDisplayVisible){ deckDisplayVisible=false; try { localStorage.setItem(DISPLAY_DECK_VISIBLE_KEY,'false'); } catch {} changed=true; }
+      if(dramaticDisplayVisible){ dramaticDisplayVisible=false; try { localStorage.setItem(DISPLAY_DRAMATIC_VISIBLE_KEY,'false'); } catch {} changed=true; }
+      if(changed) syncAllDisplayToggles();
+    }
     if(event.data?.type==='initiative-hidden-by-display'){
       initiativeDisplayVisible=false;
       try { localStorage.setItem(DISPLAY_INITIATIVE_VISIBLE_KEY,'false'); } catch {}
       syncInitiativeDisplayToggle();
+    }
+    if(event.data?.type==='deck-hidden-by-display'){
+      deckDisplayVisible=false;
+      try { localStorage.setItem(DISPLAY_DECK_VISIBLE_KEY,'false'); } catch {}
+      syncDeckDisplayToggle();
+    }
+    if(event.data?.type==='dramatic-hidden-by-display'){
+      dramaticDisplayVisible=false;
+      try { localStorage.setItem(DISPLAY_DRAMATIC_VISIBLE_KEY,'false'); } catch {}
+      syncDramaticDisplayToggle();
     }
   });
   updateDiceControls();
@@ -4004,12 +4226,12 @@
   initializeDiceHistorySync();
   broadcastPublicDiceRolls();
   if(hostWindow()){
-    try { hostWindow().addEventListener('gm-lan-changed', () => { syncInitiativeDisplayToggle(); renderDiceHistory(); }); } catch {}
-    try { hostWindow().addEventListener('gm-display-changed', syncInitiativeDisplayToggle); } catch {}
+    try { hostWindow().addEventListener('gm-lan-changed', () => { syncAllDisplayToggles(); renderDiceHistory(); }); } catch {}
+    try { hostWindow().addEventListener('gm-display-changed', syncAllDisplayToggles); } catch {}
     try {
       const mq = (hostWindow() || window).matchMedia && (hostWindow() || window).matchMedia(PHONE_DISPLAY_MEDIA);
-      if (mq && mq.addEventListener) mq.addEventListener('change', syncInitiativeDisplayToggle);
-      else if (mq && mq.addListener) mq.addListener(syncInitiativeDisplayToggle);
+      if (mq && mq.addEventListener) mq.addEventListener('change', syncAllDisplayToggles);
+      else if (mq && mq.addListener) mq.addListener(syncAllDisplayToggles);
     } catch {}
     loadStatusCatalog().then(()=>{if(state.combatants.some(c=>(c.statuses&&c.statuses.length)||(c.extraStatuses&&c.extraStatuses.some(l=>l.length))))render();});
     window.WildCardToolsReady=true;

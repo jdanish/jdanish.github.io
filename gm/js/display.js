@@ -6,9 +6,14 @@
     doc: 'gm-display-doc-v1',
     theme: 'gm-display-theme-v1',
     initiative: 'gm-display-initiative-v1',
+    deck: 'gm-display-deck-v1',
+    dramaticTask: 'gm-display-dramatic-v1',
+    bgImage: 'gm-display-bg-image-v1',
   };
 
   const mapFrame = document.getElementById('displayMapFrame');
+  const mapPane = document.querySelector('.display-map-pane');
+  const bgImageEl = document.getElementById('displayBgImage');
   const diceOverlay = document.getElementById('displayDiceOverlay');
   const diceList = document.getElementById('displayDiceList');
   const docPanel = document.getElementById('displayDocPanel');
@@ -27,6 +32,7 @@
   let lastLanUpdatedAt = 0;
   let lanPollTimer = 0;
   let lanPollFailures = 0;
+  let activeRightPanelMode = '';
 
   function applyTheme(theme) {
     const resolved = theme === 'light' ? 'light' : 'dark';
@@ -197,16 +203,273 @@
     return parsed.innerHTML;
   }
 
-  function showDoc(doc) {
-    if (!doc || !doc.html) {
-      hideDoc();
+  function setBgImage(bg) {
+    if (!bgImageEl) return;
+    const url = String(bg?.url || '').trim();
+    if (!url || /^\s*javascript:/i.test(url)) {
+      bgImageEl.hidden = true;
+      bgImageEl.removeAttribute('src');
       return;
     }
+    bgImageEl.src = url;
+    bgImageEl.hidden = false;
+  }
+
+  function sceneHasVisibleContent(scene) {
+    if (!scene || typeof scene !== 'object') return false;
+    return Boolean(
+      scene.background ||
+      scene.scenePath ||
+      (Array.isArray(scene.markers) && scene.markers.length) ||
+      (Array.isArray(scene.strokes) && scene.strokes.length) ||
+      (Array.isArray(scene.fogStrokes) && scene.fogStrokes.length)
+    );
+  }
+
+  function showDoc(doc) {
+    if (!doc || !doc.html) {
+      if (activeRightPanelMode === 'doc') hideRightPanel();
+      return;
+    }
+    activeRightPanelMode = 'doc';
     docCategory.textContent = String(doc.category || '').trim();
     docTitle.textContent = String(doc.title || 'Shared Document').trim();
     docBody.innerHTML = sanitizeDocHtml(doc.html);
     docBody.scrollTop = 0;
     docPanel.hidden = false;
+  }
+
+  function renderDeckPanel(data) {
+    if (!data || !data.visible) {
+      if (activeRightPanelMode === 'deck') hideRightPanel();
+      return;
+    }
+    activeRightPanelMode = 'deck';
+    docCategory.textContent = 'DECK';
+    docTitle.textContent = 'Drawn Cards';
+    const wrap = document.createElement('div');
+    const summary = document.createElement('div');
+    summary.className = 'display-deck-summary';
+    const remaining = Number(data.remaining);
+    summary.textContent = Number.isFinite(remaining) ? `${remaining} cards left in deck` : '';
+    wrap.appendChild(summary);
+    const draws = Array.isArray(data.draws) ? data.draws : [];
+    if (!draws.length) {
+      const empty = document.createElement('p');
+      empty.className = 'display-panel-empty';
+      empty.textContent = 'No cards drawn yet.';
+      wrap.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'display-deck-list';
+      draws.forEach((draw) => {
+        const row = document.createElement('div');
+        row.className = 'display-deck-card-row';
+        if (draw.drawnBy) {
+          const initials = document.createElement('span');
+          initials.className = 'display-deck-initials';
+          const parts = String(draw.drawnBy).trim().split(/\s+/).filter(Boolean);
+          initials.textContent = parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : String(draw.drawnBy).trim().slice(0, 2).toUpperCase();
+          initials.title = String(draw.drawnBy);
+          row.appendChild(initials);
+        }
+        const face = document.createElement('div');
+        face.className = 'display-deck-card-face';
+        if (draw.isJoker) face.classList.add('is-joker');
+        else if (draw.isRed) face.classList.add('is-red');
+        face.textContent = draw.isJoker ? '★ JKR' : `${draw.cardText || ''}${draw.suitSymbol || ''}`;
+        const meta = document.createElement('div');
+        meta.className = 'display-deck-card-meta';
+        const name = document.createElement('div');
+        name.className = 'display-deck-card-name';
+        name.textContent = String(draw.label || (draw.isJoker ? 'Joker' : 'Card'));
+        meta.appendChild(name);
+        if (draw.reason) {
+          const reason = document.createElement('div');
+          reason.className = 'display-deck-card-reason';
+          reason.textContent = String(draw.reason);
+          meta.appendChild(reason);
+        }
+        row.append(face, meta);
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+    }
+    docBody.replaceChildren(wrap);
+    docBody.scrollTop = 0;
+    docPanel.hidden = false;
+  }
+
+  function renderDramaticTaskPanel(data) {
+    if (!data || !data.visible) {
+      if (activeRightPanelMode === 'dramatic') hideRightPanel();
+      return;
+    }
+    activeRightPanelMode = 'dramatic';
+    docCategory.textContent = 'DRAMATIC TASK';
+    docTitle.textContent = String(data.name || 'Dramatic Task').trim();
+    const wrap = document.createElement('div');
+    if (data.status && data.status !== 'setup') {
+      const tokens = Math.max(0, Number(data.tokens) || 0);
+      const target = Math.max(1, Number(data.targetTokens) || 4);
+      const round = Math.max(1, Number(data.round) || 1);
+      const roundLimit = Math.max(1, Number(data.roundLimit) || 3);
+      const score = document.createElement('div');
+      score.className = 'display-dramatic-scoreboard';
+      const tokEl = document.createElement('div');
+      tokEl.className = 'display-dramatic-score';
+      tokEl.innerHTML = `<strong>${tokens}</strong><span>of ${target} tokens</span>`;
+      const roundEl = document.createElement('div');
+      roundEl.className = 'display-dramatic-round';
+      roundEl.innerHTML = `ROUND<strong>${round} / ${roundLimit}</strong>`;
+      score.append(tokEl, roundEl);
+      const bar = document.createElement('div');
+      bar.className = 'display-dramatic-progress';
+      const fill = document.createElement('span');
+      fill.style.width = `${Math.min(100, Math.round((tokens / target) * 100))}%`;
+      bar.appendChild(fill);
+      wrap.append(score, bar);
+      if (data.hasComplication) {
+        const comp = document.createElement('div');
+        comp.className = 'display-dramatic-complication';
+        comp.innerHTML = '<strong>♣ CLUB COMPLICATION</strong>Task and Support rolls take −2. A failed roll during this complication fails the task.';
+        wrap.appendChild(comp);
+      }
+      if (data.outcome) {
+        const outcome = document.createElement('div');
+        outcome.className = 'display-dramatic-outcome';
+        outcome.textContent = String(data.outcome);
+        wrap.appendChild(outcome);
+      }
+    }
+    const participants = Array.isArray(data.participants) ? data.participants : [];
+    if (!participants.length) {
+      const empty = document.createElement('p');
+      empty.className = 'display-panel-empty';
+      empty.textContent = 'No participants yet.';
+      wrap.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'display-dramatic-list';
+      participants.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'display-dramatic-row';
+        if (item.hasComplication) row.classList.add('has-complication');
+        if (item.isJoker) row.classList.add('is-joker');
+        const card = document.createElement('span');
+        card.className = 'display-init-card';
+        if (!item.hasCard) card.classList.add('is-pending');
+        else if (item.isJoker) card.classList.add('is-joker');
+        else if (item.isRed) card.classList.add('is-red');
+        card.textContent = item.isJoker ? '★' : (item.hasCard ? `${item.cardText || ''}${item.suitSymbol || ''}` : '···');
+        const name = document.createElement('span');
+        name.className = 'display-dramatic-name';
+        name.textContent = String(item.name || 'Participant');
+        row.append(card, name);
+        if (item.hasComplication) {
+          const badge = document.createElement('span');
+          badge.className = 'display-dramatic-badge is-complication';
+          badge.textContent = '♣ −2';
+          row.appendChild(badge);
+        } else if (item.isJoker) {
+          const badge = document.createElement('span');
+          badge.className = 'display-dramatic-badge is-joker';
+          badge.textContent = '★ +2';
+          row.appendChild(badge);
+        }
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+    }
+    docBody.replaceChildren(wrap);
+    docBody.scrollTop = 0;
+    docPanel.hidden = false;
+  }
+
+  function hideRightPanel() {
+    activeRightPanelMode = '';
+    docPanel.hidden = true;
+    docBody.replaceChildren();
+    docTitle.textContent = '';
+    docCategory.textContent = '';
+  }
+
+  function clampPanelPosition(panel, left, top) {
+    const container = mapPane || document.body;
+    const maxLeft = Math.max(8, container.clientWidth - panel.offsetWidth - 8);
+    const maxTop = Math.max(8, container.clientHeight - panel.offsetHeight - 8);
+    return {
+      left: Math.min(Math.max(8, left), maxLeft),
+      top: Math.min(Math.max(8, top), maxTop),
+    };
+  }
+
+  function applySavedPanelPosition(panel, storageKey) {
+    if (!panel) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        const clamped = clampPanelPosition(panel, saved.left, saved.top);
+        panel.classList.add('is-moved');
+        panel.style.left = `${clamped.left}px`;
+        panel.style.top = `${clamped.top}px`;
+      }
+    } catch {}
+  }
+
+  function makePanelDraggable(panel, handle, storageKey) {
+    if (!panel || !handle) return;
+    let dragging = null;
+    handle.addEventListener('dblclick', (event) => {
+      if (event.target.closest('button')) return;
+      panel.classList.remove('is-moved');
+      panel.style.left = '';
+      panel.style.top = '';
+      try { localStorage.removeItem(storageKey); } catch {}
+    });
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button')) return;
+      const paneRect = (mapPane || document.body).getBoundingClientRect();
+      const rect = panel.getBoundingClientRect();
+      dragging = {
+        pointerId: event.pointerId,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+        paneLeft: paneRect.left,
+        paneTop: paneRect.top,
+      };
+      panel.classList.add('is-moved', 'display-panel-dragging');
+      panel.style.left = `${rect.left - paneRect.left}px`;
+      panel.style.top = `${rect.top - paneRect.top}px`;
+      handle.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (!dragging || event.pointerId !== dragging.pointerId) return;
+      const next = clampPanelPosition(panel, event.clientX - dragging.paneLeft - dragging.offsetX, event.clientY - dragging.paneTop - dragging.offsetY);
+      panel.style.left = `${next.left}px`;
+      panel.style.top = `${next.top}px`;
+    });
+    const endDrag = (event) => {
+      if (!dragging || event.pointerId !== dragging.pointerId) return;
+      panel.classList.remove('display-panel-dragging');
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({
+          left: parseFloat(panel.style.left) || 16,
+          top: parseFloat(panel.style.top) || 16,
+        }));
+      } catch {}
+      dragging = null;
+    };
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', () => {
+      if (!panel.classList.contains('is-moved') || panel.hidden) return;
+      const clamped = clampPanelPosition(panel, parseFloat(panel.style.left) || 16, parseFloat(panel.style.top) || 16);
+      panel.style.left = `${clamped.left}px`;
+      panel.style.top = `${clamped.top}px`;
+    });
+    applySavedPanelPosition(panel, storageKey);
   }
 
   function renderInitiative(data) {
@@ -294,15 +557,14 @@
     initPanel.hidden = false;
   }
 
-  function hideDoc() {
-    docPanel.hidden = true;
-    docBody.replaceChildren();
-    docTitle.textContent = '';
-    docCategory.textContent = '';
-  }
+  function hideDoc() { hideRightPanel(); }
 
   function forwardMapState(payload) {
     if (!payload || !payload.scene) return;
+    if (sceneHasVisibleContent(payload.scene)) {
+      setBgImage(null);
+      try { localStorage.removeItem(STORAGE_KEYS.bgImage); } catch {}
+    }
     try {
       mapFrame?.contentWindow?.postMessage({ type: 'gm-display-map-state', payload }, '*');
     } catch {}
@@ -330,6 +592,15 @@
       case 'initiative':
         renderInitiative(message.data);
         break;
+      case 'deck':
+        renderDeckPanel(message.data);
+        break;
+      case 'dramatic-task':
+        renderDramaticTaskPanel(message.data);
+        break;
+      case 'bg-image':
+        setBgImage(message.image);
+        break;
       default:
         break;
     }
@@ -356,6 +627,11 @@
       if (state.doc === null) hideDoc();
       else if (state.doc && state.doc.html) showDoc(state.doc);
       if ('initiative' in state) renderInitiative(state.initiative);
+      if ('deck' in state && state.deck?.visible) renderDeckPanel(state.deck);
+      else if ('deck' in state && activeRightPanelMode === 'deck') hideRightPanel();
+      if ('dramaticTask' in state && state.dramaticTask?.visible) renderDramaticTaskPanel(state.dramaticTask);
+      else if ('dramaticTask' in state && activeRightPanelMode === 'dramatic') hideRightPanel();
+      if ('bgImage' in state) setBgImage(state.bgImage);
     } catch {
       lanPollFailures += 1;
       if (lanPollFailures >= 2 && lanPollTimer) {
@@ -371,9 +647,16 @@
   });
 
   docClose?.addEventListener('click', () => {
-    hideDoc();
-    try { localStorage.removeItem(STORAGE_KEYS.doc); } catch {}
-    channel?.postMessage({ type: 'doc-hidden-by-display' });
+    const closingMode = activeRightPanelMode;
+    hideRightPanel();
+    if (closingMode === 'deck') {
+      channel?.postMessage({ type: 'deck-hidden-by-display' });
+    } else if (closingMode === 'dramatic') {
+      channel?.postMessage({ type: 'dramatic-hidden-by-display' });
+    } else {
+      try { localStorage.removeItem(STORAGE_KEYS.doc); } catch {}
+      channel?.postMessage({ type: 'doc-hidden-by-display' });
+    }
   });
 
   if (channel) {
@@ -391,6 +674,9 @@
       else if (event.key === STORAGE_KEYS.doc) showDoc(parsed);
       else if (event.key === STORAGE_KEYS.map) forwardMapState(parsed);
       else if (event.key === STORAGE_KEYS.initiative) renderInitiative(parsed);
+      else if (event.key === STORAGE_KEYS.deck) renderDeckPanel(parsed);
+      else if (event.key === STORAGE_KEYS.dramaticTask) renderDramaticTaskPanel(parsed);
+      else if (event.key === STORAGE_KEYS.bgImage) setBgImage(parsed);
       else if (event.key === STORAGE_KEYS.theme) applyTheme(event.newValue);
     } catch {
       if (event.key === STORAGE_KEYS.theme) applyTheme(event.newValue);
@@ -414,6 +700,18 @@
       const rawInit = localStorage.getItem(STORAGE_KEYS.initiative);
       if (rawInit) renderInitiative(JSON.parse(rawInit));
     } catch {}
+    try {
+      const rawDeck = localStorage.getItem(STORAGE_KEYS.deck);
+      if (rawDeck) renderDeckPanel(JSON.parse(rawDeck));
+    } catch {}
+    try {
+      const rawDramatic = localStorage.getItem(STORAGE_KEYS.dramaticTask);
+      if (rawDramatic) renderDramaticTaskPanel(JSON.parse(rawDramatic));
+    } catch {}
+    try {
+      const rawBg = localStorage.getItem(STORAGE_KEYS.bgImage);
+      if (rawBg) setBgImage(JSON.parse(rawBg));
+    } catch {}
   }
 
   const theme = initialTheme();
@@ -431,6 +729,8 @@
     }
   });
 
+  makePanelDraggable(initPanel, initPanel?.querySelector('.display-drag-handle'), 'gm-display-panel-pos-init-v1');
+  makePanelDraggable(diceOverlay, diceOverlay?.querySelector('.display-drag-handle'), 'gm-display-panel-pos-dice-v1');
   hydrateFromStorage();
   channel?.postMessage({ type: 'request-sync' });
   if (location.protocol === 'http:' || location.protocol === 'https:') {
