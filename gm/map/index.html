@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v61-20261228">
-  <link rel="stylesheet" href="map.css?v=gm-v61-20261228">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v65-20261228">
+  <link rel="stylesheet" href="map.css?v=gm-v65-20261228">
 </head>
 <body>
   <main class="map-app">
@@ -37,7 +37,7 @@
       </div>
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
-          <label class="tool-button file-button" title="Choose a map image">▧ <span>Background</span><input id="backgroundInput" type="file" accept="image/*"></label>
+          <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
           <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
           <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
@@ -92,7 +92,7 @@
             <div id="objectPaletteButtons" class="object-palette-buttons"></div>
           </div>
           <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
-          <button class="tool-button" id="renameMarker" type="button" disabled title="Rename the selected marker">Rename</button>
+          <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
           <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
         </section>
         <section class="map-control-panel" id="templatesControlsPanel" role="tabpanel" aria-labelledby="templatesControlsTab" hidden>
@@ -190,34 +190,66 @@
 
   <dialog id="tokenDialog" class="token-dialog">
     <form method="dialog" id="tokenForm">
-      <header><div><span class="map-kicker">ADD A TOKEN</span><h2>Person or creature</h2></div><button class="dialog-close" id="closeTokenDialog" type="button" aria-label="Close">×</button></header>
-      <label>Label<input id="tokenName" maxlength="32" placeholder="e.g. Jean Grayson" required></label>
-      <div class="token-fields"><label>Kind<select id="tokenKind"><option value="person">Character</option><option value="monster">Monster</option><option value="custom">Other</option></select></label><label>Token color<input id="tokenColor" type="color" value="#497fb9"></label></div>
-      <div class="token-portrait-field">
-        <span class="token-portrait-label">Portrait or icon <span class="optional">optional</span></span>
-        <div class="token-portrait-row">
-          <div class="token-portrait-thumb" id="tokenPortraitThumb" aria-hidden="true">?</div>
-          <div class="token-portrait-meta">
-            <span class="token-portrait-name" id="tokenPortraitName">No image (uses initials)</span>
-            <div class="token-portrait-actions">
-              <button class="tool-button" id="chooseTokenImage" type="button">Choose / Import…</button>
-              <button class="tool-button" id="clearTokenImage" type="button" hidden>Clear</button>
+      <header><div><span class="map-kicker" id="tokenDialogKicker">ADD A TOKEN</span><h2 id="tokenDialogTitle">Person or creature</h2></div><button class="dialog-close" id="closeTokenDialog" type="button" aria-label="Close">×</button></header>
+      <div id="tokenModeChooser" class="token-mode-chooser">
+        <p class="token-mode-intro">How would you like to add this token?</p>
+        <button class="token-mode-card" id="tokenChooseImport" type="button">
+          <span class="token-mode-icon" aria-hidden="true">📄</span>
+          <span class="token-mode-copy">
+            <strong>Import open character or monster</strong>
+            <small>Pull name, portrait, and sheet link from a document open in Current.</small>
+          </span>
+        </button>
+        <button class="token-mode-card" id="tokenChooseCustom" type="button">
+          <span class="token-mode-icon" aria-hidden="true">✨</span>
+          <span class="token-mode-copy">
+            <strong>Create custom token</strong>
+            <small>Set a custom label, kind, color, and optional portrait or icon.</small>
+          </span>
+        </button>
+      </div>
+      <section id="tokenImportPanel" class="open-doc-import" aria-label="Import an open character or monster" hidden>
+        <label for="openDocumentSelect">Choose an open character or monster</label>
+        <div class="open-doc-row"><select id="openDocumentSelect"><option value="">Looking for open documents…</option></select><button class="tool-button primary" id="importOpenDocument" type="button">Import</button></div>
+        <span id="openDocumentStatus" role="status" aria-live="polite"></span>
+      </section>
+      <section id="tokenCustomPanel" hidden>
+        <div id="tokenSourceLinkSection" class="token-source-link-section" hidden>
+          <label for="tokenSourceSelect">Linked document <span class="optional">optional</span></label>
+          <select id="tokenSourceSelect"><option value="">No linked document (custom token)</option></select>
+          <div class="token-source-link-actions">
+            <button class="tool-button" id="tokenApplyLinkedDoc" type="button" disabled>Sync name &amp; portrait</button>
+            <button class="tool-button" id="tokenOpenLinkedDoc" type="button" disabled>Open note ↗</button>
+          </div>
+          <span id="tokenSourceStatus" class="token-img-status" role="status" aria-live="polite"></span>
+        </div>
+        <label>Label<input id="tokenName" maxlength="32" placeholder="e.g. Jean Grayson" required></label>
+        <div class="token-fields"><label>Kind<select id="tokenKind"><option value="person">Character</option><option value="monster">Monster</option><option value="custom">Other</option></select></label><label>Token color<input id="tokenColor" type="color" value="#497fb9"></label></div>
+        <div class="token-portrait-field">
+          <span class="token-portrait-label">Portrait or icon <span class="optional">optional</span></span>
+          <div class="token-portrait-row">
+            <div class="token-portrait-thumb" id="tokenPortraitThumb" aria-hidden="true">?</div>
+            <div class="token-portrait-meta">
+              <span class="token-portrait-name" id="tokenPortraitName">No image (uses initials)</span>
+              <div class="token-portrait-actions">
+                <button class="tool-button" id="chooseTokenImage" type="button">Choose / Import…</button>
+                <button class="tool-button" id="clearTokenImage" type="button" hidden>Clear</button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <section class="open-doc-import" aria-label="Import an open character or monster">
-        <label for="openDocumentSelect">Use an open character or monster</label>
-        <div class="open-doc-row"><select id="openDocumentSelect"><option value="">Looking for open documents…</option></select><button class="tool-button" id="importOpenDocument" type="button">Import</button></div>
-        <span id="openDocumentStatus" role="status" aria-live="polite"></span>
+        <p id="tokenCustomHint">Tokens can be dragged on the map. Portraits are kept in this browser with this map.</p>
       </section>
-      <p>Tokens can be dragged on the map. Portraits are kept in this browser with this map.</p>
-      <footer><button class="tool-button" id="cancelTokenDialog" type="button">Cancel</button><button class="tool-button primary" id="saveToken" type="submit" value="default">Add token</button></footer>
+      <footer>
+        <button class="tool-button" id="backTokenDialog" type="button" hidden>← Back</button>
+        <button class="tool-button" id="cancelTokenDialog" type="button">Cancel</button>
+        <button class="tool-button primary" id="saveToken" type="submit" value="default" hidden>Add token</button>
+      </footer>
     </form>
   </dialog>
   <dialog id="tokenImagePickerDialog" class="token-dialog token-image-picker-dialog">
     <form method="dialog" id="tokenImagePickerForm">
-      <header><div><span class="map-kicker">TOKEN IMAGE</span><h2>Choose portrait or icon</h2></div><button class="dialog-close" id="closeTokenImgPicker" type="button" aria-label="Close">×</button></header>
+      <header><div><span class="map-kicker" id="tokenImgDialogKicker">TOKEN IMAGE</span><h2 id="tokenImgDialogTitle">Choose portrait or icon</h2></div><button class="dialog-close" id="closeTokenImgPicker" type="button" aria-label="Close">×</button></header>
       <div class="token-img-tabs" role="tablist" aria-label="Token image source">
         <button type="button" class="token-img-tab active" id="tokenImgTabExisting" role="tab" aria-selected="true" aria-controls="tokenImgPanelExisting">Reuse existing</button>
         <button type="button" class="token-img-tab" id="tokenImgTabImport" role="tab" aria-selected="false" aria-controls="tokenImgPanelImport">Import new</button>
@@ -250,12 +282,28 @@
   </dialog>
   <dialog id="pinDialog" class="token-dialog pin-dialog">
     <form method="dialog" id="pinForm">
-      <header><div><span class="map-kicker">MAP PIN</span><h2>Place a pin</h2></div><button class="dialog-close" id="closePinDialog" type="button" aria-label="Close">×</button></header>
-      <label>Label<input id="pinName" maxlength="48" placeholder="e.g. Hidden entrance" required></label>
+      <header><div><span class="map-kicker" id="pinDialogKicker">MAP PIN</span><h2 id="pinDialogTitle">Place a pin</h2></div><button class="dialog-close" id="closePinDialog" type="button" aria-label="Close">×</button></header>
+      <div class="token-fields">
+        <label>Label<input id="pinName" maxlength="48" placeholder="e.g. Hidden entrance" required></label>
+        <label>Pin color<input id="pinColor" type="color" value="#d85b52"></label>
+      </div>
       <label>Link to a document <span class="optional">optional</span><select id="pinLinkSelect"><option value="">No linked document</option></select></label>
+      <label id="pinLinkHeadingWrap" hidden>Heading in document <span class="optional">optional</span><select id="pinLinkHeadingSelect"><option value="">Top of linked note</option></select></label>
       <span id="pinDocumentStatus" role="status" aria-live="polite">A linked pin opens the document when tapped.</span>
-      <p>After continuing, tap the map where the pin should go. You can drag it later.</p>
+      <p id="pinDialogHint">After continuing, tap the map where the pin should go. You can drag it later.</p>
       <footer><button class="tool-button" id="cancelPinDialog" type="button">Cancel</button><button class="tool-button primary" id="placePinButton" type="submit" value="default">Choose map location</button></footer>
+    </form>
+  </dialog>
+  <dialog id="markerEditDialog" class="token-dialog">
+    <form method="dialog" id="markerEditForm">
+      <header><div><span class="map-kicker" id="markerEditKicker">EDIT MARKER</span><h2 id="markerEditTitle">Edit marker</h2></div><button class="dialog-close" id="closeMarkerEditDialog" type="button" aria-label="Close">×</button></header>
+      <label>Label<input id="editMarkerName" maxlength="48" placeholder="Optional label" autocomplete="off"></label>
+      <div class="token-fields" id="editMarkerAppearanceRow">
+        <label id="editMarkerShapeWrap" hidden>Shape<select id="editMarkerShape"><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="star">Star</option></select></label>
+        <label id="editMarkerIconWrap" hidden>Icon<input id="editMarkerIcon" maxlength="8" placeholder="e.g. 🌲" autocomplete="off"></label>
+        <label id="editMarkerColorWrap">Color<input id="editMarkerColor" type="color" value="#e3bd5b"></label>
+      </div>
+      <footer><button class="tool-button" id="cancelMarkerEditDialog" type="button">Cancel</button><button class="tool-button primary" id="saveMarkerEdit" type="submit" value="default">Save changes</button></footer>
     </form>
   </dialog>
   <dialog id="objectManagerDialog" class="token-dialog object-manager-dialog">
@@ -312,6 +360,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v61-20261228"></script>
+  <script src="map.js?v=gm-v65-20261228"></script>
 </body>
 </html>

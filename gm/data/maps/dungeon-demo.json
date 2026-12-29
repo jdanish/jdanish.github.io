@@ -1,0 +1,95 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "Dungeon Demo",
+  "savedAt": "2026-12-29T04:04:39.499Z",
+  "scene": {
+    "background": "images/dungeon-test-background.webp",
+    "backgroundAssetPath": "images/dungeon-test-background.webp",
+    "markers": [
+      {
+        "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
+        "x": 280.1568502458645,
+        "y": 191.61788700674015,
+        "size": 46.79285793146492,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "Darq Night",
+        "color": "#497fb9",
+        "image": "images/darqnight_portrait.png",
+        "imageAssetPath": "images/darqnight_portrait.png",
+        "sourcePath": "characters/darq-night.md",
+        "userSized": true
+      },
+      {
+        "id": "197652fa-74d3-4f24-93bc-f23e45c4b562",
+        "x": 101.89760367848616,
+        "y": 125.39095141458756,
+        "size": 35.87275184530617,
+        "kind": "pin",
+        "name": "Red Death Notes",
+        "linkPath": "notes/red-death.md",
+        "color": "#d85b52",
+        "imageAssetPath": ""
+      },
+      {
+        "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
+        "x": 403.96817175484387,
+        "y": 110.82746238345622,
+        "size": 35.87275184530617,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "KC",
+        "color": "#b915f4",
+        "image": "",
+        "imageAssetPath": ""
+      }
+    ],
+    "strokes": [],
+    "fogStrokes": [],
+    "scale": {
+      "pixelsPerInch": 35.87275184530617,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 35.87275184530617,
+      "originX": 224.81754860172575,
+      "originY": 215.9762344740474,
+      "angle": 0
+    },
+    "gridVisible": true,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "atmosphere": {
+      "particles": "none",
+      "mood": "none",
+      "audio": "none",
+      "volume": 0.35
+    },
+    "zoom": 1.2942191175322795
+  }
+}

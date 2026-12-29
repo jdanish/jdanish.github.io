@@ -1950,12 +1950,26 @@
     const marker = nearestMarker(point, Boolean(hostGM()?.lan?.me && hostGM()?.lan?.me.role === 'player'));
     selectedId = marker?.id || null;
     updateSelectedColorControl();
-    if (marker) pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false };
+    if (marker) {
+      pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false, longPressTimer: 0 };
+      if (event.pointerType === 'touch' && mode === 'select' && hostGM()?.lan?.me?.role !== 'player') {
+        const targetMarker = marker;
+        pointer.longPressTimer = window.setTimeout(() => {
+          if (!pointer || pointer.kind !== 'marker' || pointer.marker !== targetMarker || pointer.didMove) return;
+          pointer.longPressTimer = 0;
+          pointer.longPressed = true;
+          try { navigator.vibrate?.(15); } catch {}
+          pointer = null;
+          openMarkerEditor(targetMarker);
+        }, 550);
+      }
+    }
     render(); updateDeleteButton();
   });
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch' && touchPointers.has(event.pointerId)) touchPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
     if (pinchStart && touchPointers.size >= 2) {
+      if (pointer?.longPressTimer) { clearTimeout(pointer.longPressTimer); pointer.longPressTimer = 0; }
       const [first, second] = [...touchPointers.values()], distance = Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY));
       const anchor = { clientX: (first.clientX + second.clientX) / 2, clientY: (first.clientY + second.clientY) / 2 };
       setZoom(pinchStart.zoom * distance / pinchStart.distance, true, anchor); return;
@@ -1965,7 +1979,10 @@
     const point = canvasPoint(event);
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
     else if (pointer?.kind === 'marker') {
-      if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 6) pointer.didMove = true;
+      if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 6) {
+        pointer.didMove = true;
+        if (pointer.longPressTimer) { clearTimeout(pointer.longPressTimer); pointer.longPressTimer = 0; }
+      }
       pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render();
     }
     else if (pointer?.kind === 'resize') {
@@ -1978,6 +1995,7 @@
     else if (currentFogStroke) { currentFogStroke.points.push(point); render(); }
   });
   function stopPointer(event) {
+    if (pointer?.longPressTimer) { clearTimeout(pointer.longPressTimer); pointer.longPressTimer = 0; }
     if (event?.pointerType === 'touch') {
       touchPointers.delete(event.pointerId);
       if (pinchStart) {
@@ -1992,11 +2010,11 @@
     if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
     if (completedPointer?.kind === 'ping') releaseMapPing();
-    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
+    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && !completedPointer.longPressed && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
     if (completedPointer?.kind === 'ruler') render();
   }
   canvas.addEventListener('pointerup', stopPointer); canvas.addEventListener('pointercancel', stopPointer);
-  canvas.addEventListener('dblclick', (event) => { if (hostGM()?.lan?.me?.role === 'player') return; if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) { const next = prompt('Marker label', marker.name || ''); if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); } } } });
+  canvas.addEventListener('dblclick', (event) => { if (hostGM()?.lan?.me?.role === 'player') return; if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) openMarkerEditor(marker); } });
 
   function setMode(next) {
     if (next !== 'place-pin') pendingPin = null;
@@ -2066,12 +2084,7 @@
       reader.readAsDataURL(typedBlob);
     });
   }
-  $('backgroundInput').addEventListener('change', async (event) => {
-    const file = event.target.files?.[0]; if (!file) return;
-    try { scene.background = await compressedImage(file, 2400); scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status(`Map image loaded: ${file.name}`); }
-    catch { status('That image could not be loaded. Choose a different image file.'); }
-    event.target.value = '';
-  });
+
   $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
   $('undoButton').addEventListener('click', undoScene);
   $('redoButton').addEventListener('click', redoScene);
@@ -2169,6 +2182,7 @@
   });
 
   const tokenImgDialog = $('tokenImagePickerDialog');
+  let imgPickerContext = 'token';
   let tokenImgTab = 'existing';
   let tokenImgExistingItems = [];
   let tokenImgSelectedPath = '';
@@ -2316,7 +2330,7 @@
     }
     tokenImgImportObjectUrl = URL.createObjectURL(file);
     if ($('tokenImgImportThumb')) $('tokenImgImportThumb').src = tokenImgImportObjectUrl;
-    if ($('tokenImgImportName')) $('tokenImgImportName').value = file.name || 'token-image.png';
+    if ($('tokenImgImportName')) $('tokenImgImportName').value = file.name || (imgPickerContext === 'background' ? 'map-background.png' : 'token-image.png');
     const data = hostGM()?.data;
     const conn = data?.getStatus?.() || {};
     const canSaveToFolder = Boolean(conn.connected && !conn.readOnly && typeof data?.importImageFile === 'function');
@@ -2328,28 +2342,61 @@
     if (preview) preview.hidden = false;
     updateTokenImgConfirmButton();
   }
+  function syncImagePickerHeader() {
+    const isBg = imgPickerContext === 'background';
+    if ($('tokenImgDialogKicker')) $('tokenImgDialogKicker').textContent = isBg ? 'MAP BACKGROUND' : 'TOKEN IMAGE';
+    if ($('tokenImgDialogTitle')) $('tokenImgDialogTitle').textContent = isBg ? 'Choose background image' : 'Choose portrait or icon';
+  }
+  async function loadBackgroundFromAssetPath(assetPath, fallbackUrl = '') {
+    const normalized = String(assetPath || '').trim().replace(/^data\//i, '');
+    let url = fallbackUrl || '';
+    if (!url && typeof hostGM()?.data?.resolveAssetUrl === 'function') {
+      try { url = await hostGM().data.resolveAssetUrl(normalized) || ''; } catch {}
+    }
+    if (!url) throw new Error('Could not locate that image.');
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not load image (HTTP ${response.status}).`);
+    const blob = await response.blob();
+    return blobDataUrl(blob, normalized);
+  }
   async function confirmTokenImagePicker() {
+    const isBg = imgPickerContext === 'background';
+    const btn = $('confirmTokenImgPicker');
     if (tokenImgTab === 'existing') {
       if (!tokenImgSelectedPath) return;
       const item = tokenImgExistingItems.find((i) => i.path === tokenImgSelectedPath);
+      const normPath = String(tokenImgSelectedPath).trim().replace(/^data\//i, '');
       let url = tokenImgSelectedUrl || item?.url || '';
       if (!url && typeof hostGM()?.data?.resolveAssetUrl === 'function') {
-        try { url = await hostGM().data.resolveAssetUrl(tokenImgSelectedPath) || ''; } catch {}
+        try { url = await hostGM().data.resolveAssetUrl(normPath) || ''; } catch {}
+      }
+      if (isBg) {
+        if (btn) btn.disabled = true;
+        try {
+          scene.background = await loadBackgroundFromAssetPath(normPath, url);
+          scene.backgroundAssetPath = /^images\//i.test(normPath) ? normPath : '';
+          updateEmptyHint(); render(); saveSoon();
+          status(`Map image loaded: ${item?.name || normPath.split('/').pop() || normPath}`);
+          tokenImgDialog?.close();
+        } catch (error) {
+          if ($('tokenImgGalleryStatus')) $('tokenImgGalleryStatus').textContent = `Could not load image: ${error?.message || error}`;
+          updateTokenImgConfirmButton();
+        }
+        return;
       }
       selectedTokenImage = {
         source: 'existing',
-        assetPath: tokenImgSelectedPath,
+        assetPath: normPath,
         previewUrl: url,
-        label: item?.name || tokenImgSelectedPath.split('/').pop() || tokenImgSelectedPath,
+        label: item?.name || normPath.split('/').pop() || normPath,
       };
       updateTokenPortraitPreview();
       tokenImgDialog?.close();
       return;
     }
     if (!tokenImgImportFile) return;
-    const btn = $('confirmTokenImgPicker');
     const statusEl = $('tokenImgImportStatus');
-    const requestedName = String($('tokenImgImportName')?.value || tokenImgImportFile.name || 'token-image').trim();
+    const requestedName = String($('tokenImgImportName')?.value || tokenImgImportFile.name || (isBg ? 'map-background' : 'token-image')).trim();
     const origExt = (tokenImgImportFile.name.match(/\.[a-z0-9]+$/i)?.[0] || '.png').toLowerCase();
     const finalName = /\.[a-z0-9]+$/i.test(requestedName) ? requestedName : `${requestedName}${origExt}`;
     const renamedFile = finalName !== tokenImgImportFile.name
@@ -2361,15 +2408,30 @@
       const conn = data?.getStatus?.() || {};
       if (conn.connected && !conn.readOnly && typeof data?.importImageFile === 'function') {
         if (statusEl) statusEl.textContent = 'Importing into images/…';
-        const savedPath = await data.importImageFile(renamedFile);
+        const savedPath = String(await data.importImageFile(renamedFile) || '').trim().replace(/^data\//i, '');
         let url = '';
         try { url = await data.resolveAssetUrl?.(savedPath) || ''; } catch {}
+        if (isBg) {
+          scene.background = url ? await loadBackgroundFromAssetPath(savedPath, url).catch(() => compressedImage(renamedFile, 2400)) : await compressedImage(renamedFile, 2400);
+          scene.backgroundAssetPath = /^images\//i.test(savedPath) ? savedPath : '';
+          updateEmptyHint(); render(); saveSoon();
+          status(`Map image imported: ${savedPath.split('/').pop() || finalName}`);
+          tokenImgDialog?.close();
+          return;
+        }
         selectedTokenImage = {
           source: 'existing',
           assetPath: savedPath,
           previewUrl: url || await compressedImage(renamedFile, 320),
           label: savedPath.split('/').pop() || finalName,
         };
+      } else if (isBg) {
+        scene.background = await compressedImage(renamedFile, 2400);
+        scene.backgroundAssetPath = '';
+        updateEmptyHint(); render(); saveSoon();
+        status(`Map image loaded: ${finalName}`);
+        tokenImgDialog?.close();
+        return;
       } else {
         const dataUrl = await compressedImage(renamedFile, 320);
         selectedTokenImage = {
@@ -2387,6 +2449,8 @@
     }
   }
   function openTokenImagePickerDialog() {
+    imgPickerContext = 'token';
+    syncImagePickerHeader();
     tokenImgSelectedPath = selectedTokenImage?.assetPath || '';
     tokenImgSelectedUrl = selectedTokenImage?.previewUrl || '';
     if ($('tokenImgFilter')) $('tokenImgFilter').value = '';
@@ -2396,6 +2460,19 @@
     tokenImgDialog?.showModal();
     loadTokenImageGallery();
   }
+  function openBackgroundImagePickerDialog() {
+    imgPickerContext = 'background';
+    syncImagePickerHeader();
+    tokenImgSelectedPath = /^images\//i.test(String(scene.backgroundAssetPath || '')) ? String(scene.backgroundAssetPath).replace(/^data\//i, '') : '';
+    tokenImgSelectedUrl = '';
+    if ($('tokenImgFilter')) $('tokenImgFilter').value = '';
+    if ($('tokenImgFileInput')) $('tokenImgFileInput').value = '';
+    setTokenImgImportFile(null);
+    setTokenImgTab('existing');
+    tokenImgDialog?.showModal();
+    loadTokenImageGallery();
+  }
+  $('chooseBackgroundButton')?.addEventListener('click', openBackgroundImagePickerDialog);
   $('chooseTokenImage')?.addEventListener('click', openTokenImagePickerDialog);
   $('closeTokenImgPicker')?.addEventListener('click', () => tokenImgDialog?.close());
   $('cancelTokenImgPicker')?.addEventListener('click', () => tokenImgDialog?.close());
@@ -2418,17 +2495,46 @@
     confirmTokenImagePicker();
   });
 
+  let editingTokenId = null;
+  let editingPinId = null;
+  let editingGenericMarkerId = null;
+  function setTokenDialogStep(step) {
+    const isEditing = Boolean(editingTokenId);
+    const chooser = $('tokenModeChooser');
+    const importPanel = $('tokenImportPanel');
+    const customPanel = $('tokenCustomPanel');
+    const backBtn = $('backTokenDialog');
+    const saveBtn = $('saveToken');
+    const kicker = $('tokenDialogKicker');
+    const title = $('tokenDialogTitle');
+    if (chooser) chooser.hidden = isEditing || step !== 'choose';
+    if (importPanel) importPanel.hidden = isEditing || step !== 'import';
+    if (customPanel) customPanel.hidden = !isEditing && step !== 'custom';
+    if (backBtn) backBtn.hidden = isEditing || step === 'choose';
+    if (saveBtn) {
+      saveBtn.hidden = !isEditing && step !== 'custom';
+      saveBtn.textContent = isEditing ? 'Save changes' : 'Add token';
+    }
+    if (kicker) kicker.textContent = isEditing ? 'EDIT TOKEN' : 'ADD A TOKEN';
+    if (title) title.textContent = isEditing ? 'Edit token' : step === 'import' ? 'Import open document' : step === 'custom' ? 'Create custom token' : 'Person or creature';
+    if (step === 'import') loadOpenTokenCandidates();
+    if (step === 'custom' || isEditing) $('tokenName')?.focus();
+  }
+  $('tokenChooseImport')?.addEventListener('click', () => setTokenDialogStep('import'));
+  $('tokenChooseCustom')?.addEventListener('click', () => setTokenDialogStep('custom'));
+  $('backTokenDialog')?.addEventListener('click', () => setTokenDialogStep('choose'));
   $('addTokenButton').addEventListener('click', () => {
+    editingTokenId = null;
     $('tokenForm').reset();
     $('tokenColor').value = '#497fb9';
     selectedTokenImage = null;
     updateTokenPortraitPreview();
+    setTokenDialogStep('choose');
     tokenDialog.showModal();
-    $('tokenName').focus();
-    loadOpenTokenCandidates();
   });
-  $('closeTokenDialog').addEventListener('click', () => tokenDialog.close());
-  $('cancelTokenDialog').addEventListener('click', () => tokenDialog.close());
+  $('closeTokenDialog').addEventListener('click', () => { editingTokenId = null; tokenDialog.close(); });
+  $('cancelTokenDialog').addEventListener('click', () => { editingTokenId = null; tokenDialog.close(); });
+  tokenDialog?.addEventListener('close', () => { editingTokenId = null; });
   function parseOpenTokenDocument(path, markdown, active = {}) {
     const text = String(markdown || '').replace(/^\uFEFF/, ''), matter = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/), fields = {};
     matter?.[1].split(/\r?\n/).forEach((line) => { const match = line.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/); if (match) fields[match[1].toLowerCase()] = match[2].trim().replace(/^['"]|['"]$/g, ''); });
@@ -2480,15 +2586,20 @@
     const button = $('importOpenDocument'), statusNode = $('openDocumentStatus'); button.disabled = true; statusNode.textContent = 'Loading name and portrait…';
     try {
       const image = await loadPortraitData(candidate.portrait);
-      addMarker({ kind: 'token', tokenKind: candidate.type === 'monster' ? 'monster' : 'person', name: candidate.name, color: candidate.type === 'monster' ? '#8c5d91' : '#497fb9', image, sourcePath: candidate.path });
+      const normalizedPortrait = String(candidate.portrait || '').trim().replace(/^data\//i, '');
+      const imageAssetPath = /^images\//i.test(normalizedPortrait) ? normalizedPortrait : '';
+      addMarker({ kind: 'token', tokenKind: candidate.type === 'monster' ? 'monster' : 'person', name: candidate.name, color: candidate.type === 'monster' ? '#8c5d91' : '#497fb9', image, imageAssetPath, sourcePath: candidate.path });
       refreshTokenStatuses();
       statusNode.textContent = `Added ${candidate.name}${image ? ' with portrait' : ' with initials'}.`;
       status(`Imported ${candidate.type}: ${candidate.name}.`);
+      tokenDialog.close();
     } catch (error) { statusNode.textContent = `Could not import ${candidate.name}: ${error?.message || error}`; }
     finally { button.disabled = false; }
   });
   $('tokenForm').addEventListener('submit', async (event) => {
-    event.preventDefault(); const name = $('tokenName').value.trim(); if (!name) return;
+    event.preventDefault();
+    if (!editingTokenId && $('tokenCustomPanel')?.hidden) return;
+    const name = $('tokenName').value.trim(); if (!name) return;
     let image = '';
     try {
       if (selectedTokenImage?.assetPath) {
@@ -2500,12 +2611,30 @@
       status('The token image could not be loaded. The token will use initials instead.');
     }
     const kind = $('tokenKind').value;
-    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image });
+    const normalizedAsset = String(selectedTokenImage?.assetPath || '').trim().replace(/^data\//i, '');
+    const imageAssetPath = /^images\//i.test(normalizedAsset) ? normalizedAsset : '';
+    if (editingTokenId) {
+      const existing = scene.markers.find((m) => m.id === editingTokenId);
+      if (existing) {
+        existing.name = name;
+        existing.tokenKind = kind;
+        existing.color = $('tokenColor').value;
+        existing.image = image;
+        existing.imageAssetPath = imageAssetPath;
+        render(); updateDeleteButton(); updateTokenQuickPopover(); saveSoon();
+        status(`Updated ${existing.name}.`);
+      }
+      editingTokenId = null;
+      selectedTokenImage = null;
+      tokenDialog.close();
+      return;
+    }
+    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image, imageAssetPath });
     selectedTokenImage = null;
-    tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag it to move; double-click to rename.`);
+    tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag to move; double-click or long-press to edit.`);
   });
   const pinDialog = $('pinDialog');
-  async function loadPinDocuments() {
+  async function loadPinDocuments(preferredLinkPath = '') {
     const select = $('pinLinkSelect'), statusNode = $('pinDocumentStatus');
     select.replaceChildren(new Option('Loading documents…', ''));
     try {
@@ -2519,34 +2648,202 @@
         const kind = item.type === 'character' ? 'Character' : item.type === 'monster' ? 'Monster' : 'Note';
         select.appendChild(new Option(`${item.name} · ${kind}`, item.path));
       });
+      const raw = String(preferredLinkPath || '').trim();
+      const hashIdx = raw.indexOf('#');
+      const basePath = (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
+      const preferredHeading = hashIdx >= 0 ? raw.slice(hashIdx + 1).trim() : '';
+      if (basePath && Array.from(select.options).some((opt) => opt.value === basePath)) {
+        select.value = basePath;
+        await loadPinDocumentHeadings(basePath, preferredHeading);
+      }
       statusNode.textContent = choices.length ? 'Optional: tap a linked pin to open its document.' : 'No documents found. You can still place an unlinked pin.';
     } catch (error) {
       select.replaceChildren(new Option('No linked document', ''));
       statusNode.textContent = error?.message || 'Could not load documents. You can still place an unlinked pin.';
     }
   }
+  async function loadPinDocumentHeadings(docPath, preferredHeading = '') {
+    const wrap = $('pinLinkHeadingWrap');
+    const headingSelect = $('pinLinkHeadingSelect');
+    if (!headingSelect) return;
+    headingSelect.replaceChildren(new Option('Top of linked note', ''));
+    const cleanPath = String(docPath || '').trim();
+    if (!cleanPath) {
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    if (wrap) wrap.hidden = false;
+    if (typeof hostGM()?.data?.readFile !== 'function') return;
+    try {
+      const raw = await hostGM().data.readFile(cleanPath);
+      if ($('pinLinkSelect')?.value !== cleanPath || typeof raw !== 'string') return;
+      const body = raw.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '');
+      const seen = new Set();
+      body.split(/\r?\n/).forEach((line) => {
+        const m = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+        if (!m) return;
+        const level = m[1].length;
+        const text = m[2].replace(/[*_`~]/g, '').replace(/\|/g, '—').trim();
+        if (!text || seen.has(text.toLowerCase())) return;
+        seen.add(text.toLowerCase());
+        headingSelect.appendChild(new Option(`${'  '.repeat(Math.max(0, level - 1))}${text}`, text));
+      });
+      const targetHeading = String(preferredHeading || '').trim().toLowerCase();
+      if (targetHeading) {
+        const match = Array.from(headingSelect.options).find((o) => o.value.toLowerCase() === targetHeading);
+        if (match) headingSelect.value = match.value;
+      }
+    } catch {}
+  }
+  $('pinLinkSelect')?.addEventListener('change', (event) => {
+    loadPinDocumentHeadings(event.target.value || '');
+  });
   $('addPinButton').addEventListener('click', () => {
+    editingPinId = null;
+    if ($('pinDialogKicker')) $('pinDialogKicker').textContent = 'MAP PIN';
+    if ($('pinDialogTitle')) $('pinDialogTitle').textContent = 'Place a pin';
+    if ($('placePinButton')) $('placePinButton').textContent = 'Choose map location';
+    if ($('pinDialogHint')) $('pinDialogHint').hidden = false;
     $('pinName').value = '';
+    if ($('pinColor')) $('pinColor').value = '#d85b52';
     $('pinLinkSelect').replaceChildren(new Option('Loading documents…', ''));
+    if ($('pinLinkHeadingSelect')) $('pinLinkHeadingSelect').replaceChildren(new Option('Top of linked note', ''));
+    if ($('pinLinkHeadingWrap')) $('pinLinkHeadingWrap').hidden = true;
     $('pinDocumentStatus').textContent = 'Loading documents…';
     pinDialog.showModal(); $('pinName').focus();
     loadPinDocuments();
   });
-  $('closePinDialog').addEventListener('click', () => pinDialog.close());
-  $('cancelPinDialog').addEventListener('click', () => pinDialog.close());
+  $('closePinDialog').addEventListener('click', () => { editingPinId = null; pinDialog.close(); });
+  $('cancelPinDialog').addEventListener('click', () => { editingPinId = null; pinDialog.close(); });
+  pinDialog?.addEventListener('close', () => { editingPinId = null; });
   $('pinForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const name = $('pinName').value.trim();
     if (!name) { $('pinName').focus(); return; }
-    pendingPin = { name: name.slice(0, 48), linkPath: $('pinLinkSelect').value || '', color: '#d85b52' };
+    const basePath = $('pinLinkSelect').value || '';
+    const heading = basePath ? String($('pinLinkHeadingSelect')?.value || '').replace(/[\[\]#|\r\n]/g, ' ').trim() : '';
+    const linkPath = basePath ? (heading ? `${basePath}#${heading}` : basePath) : '';
+    const color = $('pinColor')?.value || '#d85b52';
+    if (editingPinId) {
+      const existing = scene.markers.find((m) => m.id === editingPinId);
+      if (existing) {
+        existing.name = name.slice(0, 48);
+        existing.linkPath = linkPath;
+        existing.color = color;
+        render(); updateDeleteButton(); saveSoon();
+        status(`Updated pin: ${existing.name}.`);
+      }
+      editingPinId = null;
+      pinDialog.close();
+      return;
+    }
+    pendingPin = { name: name.slice(0, 48), linkPath, color };
     pinDialog.close(); setMode('place-pin');
   });
+  const markerEditDialog = $('markerEditDialog');
+  $('closeMarkerEditDialog')?.addEventListener('click', () => { editingGenericMarkerId = null; markerEditDialog?.close(); });
+  $('cancelMarkerEditDialog')?.addEventListener('click', () => { editingGenericMarkerId = null; markerEditDialog?.close(); });
+  markerEditDialog?.addEventListener('close', () => { editingGenericMarkerId = null; });
+  $('markerEditForm')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const marker = scene.markers.find((m) => m.id === editingGenericMarkerId);
+    if (marker) {
+      marker.name = String($('editMarkerName')?.value || '').trim().slice(0, 48);
+      if (marker.kind === 'shape' && $('editMarkerShape')) marker.shape = $('editMarkerShape').value || marker.shape;
+      if (marker.kind === 'object' && $('editMarkerIcon')) {
+        const nextIcon = String($('editMarkerIcon').value || '').trim();
+        if (nextIcon) marker.icon = nextIcon;
+      }
+      if (['shape', 'object'].includes(marker.kind) && $('editMarkerColor')) {
+        marker.color = $('editMarkerColor').value;
+      }
+      render(); updateSelectedColorControl(); updateDeleteButton(); saveSoon();
+      status(`Updated ${marker.kind}.`);
+    }
+    editingGenericMarkerId = null;
+    markerEditDialog?.close();
+  });
+  function openMarkerEditor(marker) {
+    if (!marker || hostGM()?.lan?.me?.role === 'player') return;
+    selectedId = marker.id;
+    updateSelectedColorControl();
+    updateDeleteButton();
+    render();
+    if (marker.kind === 'token') {
+      editingTokenId = marker.id;
+      $('tokenName').value = marker.name || '';
+      $('tokenKind').value = ['person', 'monster', 'custom'].includes(marker.tokenKind) ? marker.tokenKind : 'person';
+      $('tokenColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#497fb9';
+      if (marker.image || marker.imageAssetPath) {
+        const assetPath = String(marker.imageAssetPath || '').trim().replace(/^data\//i, '');
+        selectedTokenImage = {
+          source: assetPath ? 'existing' : 'local',
+          assetPath,
+          previewUrl: marker.image || '',
+          label: assetPath ? (assetPath.split('/').pop() || assetPath) : 'Current image',
+        };
+      } else {
+        selectedTokenImage = null;
+      }
+      updateTokenPortraitPreview();
+      setTokenDialogStep('custom');
+      tokenDialog.showModal();
+      return;
+    }
+    if (marker.kind === 'pin') {
+      editingPinId = marker.id;
+      if ($('pinDialogKicker')) $('pinDialogKicker').textContent = 'EDIT MAP PIN';
+      if ($('pinDialogTitle')) $('pinDialogTitle').textContent = 'Edit pin';
+      if ($('placePinButton')) $('placePinButton').textContent = 'Save changes';
+      if ($('pinDialogHint')) $('pinDialogHint').hidden = true;
+      $('pinName').value = marker.name || '';
+      if ($('pinColor')) $('pinColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : '#d85b52';
+      $('pinLinkSelect').replaceChildren(new Option('Loading documents…', ''));
+      if ($('pinLinkHeadingSelect')) $('pinLinkHeadingSelect').replaceChildren(new Option('Top of linked note', ''));
+      if ($('pinLinkHeadingWrap')) $('pinLinkHeadingWrap').hidden = true;
+      $('pinDocumentStatus').textContent = 'Loading documents…';
+      pinDialog.showModal(); $('pinName').focus();
+      loadPinDocuments(marker.linkPath || '');
+      return;
+    }
+    if (!markerEditDialog) return;
+    editingGenericMarkerId = marker.id;
+    const isShape = marker.kind === 'shape';
+    const isObject = marker.kind === 'object';
+    if ($('markerEditKicker')) $('markerEditKicker').textContent = `EDIT ${String(marker.kind || 'MARKER').toUpperCase()}`;
+    if ($('markerEditTitle')) $('markerEditTitle').textContent = isShape ? 'Edit shape' : isObject ? 'Edit object' : 'Edit template';
+    if ($('editMarkerName')) $('editMarkerName').value = marker.name || '';
+    if ($('editMarkerShapeWrap')) $('editMarkerShapeWrap').hidden = !isShape;
+    if ($('editMarkerIconWrap')) $('editMarkerIconWrap').hidden = !isObject;
+    if ($('editMarkerColorWrap')) $('editMarkerColorWrap').hidden = !(isShape || isObject);
+    if ($('editMarkerAppearanceRow')) $('editMarkerAppearanceRow').hidden = !(isShape || isObject);
+    if (isShape && $('editMarkerShape')) $('editMarkerShape').value = marker.shape || 'circle';
+    if (isObject && $('editMarkerIcon')) $('editMarkerIcon').value = marker.icon || '';
+    if ((isShape || isObject) && $('editMarkerColor')) {
+      $('editMarkerColor').value = /^#[0-9a-f]{6}$/i.test(marker.color || '') ? marker.color : (isShape ? '#e3bd5b' : '#ffffff');
+    }
+    markerEditDialog.showModal();
+    $('editMarkerName')?.focus();
+  }
   async function openPinDocument(marker) {
     if (!marker?.linkPath) return;
     try {
-      const sidebar = hostGM()?.sidebarData;
+      const gm = hostGM();
+      const sidebar = gm?.sidebarData;
       if (typeof sidebar?.openDocument !== 'function') throw new Error('Document links are unavailable outside the GM app.');
-      await sidebar.openDocument(marker.linkPath);
+      const raw = String(marker.linkPath).trim();
+      const hashIdx = raw.indexOf('#');
+      const path = (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
+      const heading = hashIdx >= 0 ? raw.slice(hashIdx + 1).trim() : '';
+      if (!path) return;
+      gm?.ui?.setSidebarTab?.('current');
+      await sidebar.openDocument(path);
+      if (!heading || typeof sidebar?.scrollToHeading !== 'function') return;
+      const tryScroll = (attempts = 6) => {
+        if (sidebar.scrollToHeading(heading)) return;
+        if (attempts > 0) window.setTimeout(() => tryScroll(attempts - 1), 60);
+      };
+      requestAnimationFrame(() => tryScroll());
     } catch (error) {
       window.alert(`Could not open the linked document: ${error?.message || error}`);
     }
@@ -2684,8 +2981,7 @@
   $('renameMarker')?.addEventListener('click', () => {
     const marker = scene.markers.find((item) => item.id === selectedId);
     if (!marker || hostGM()?.lan?.me?.role === 'player') return;
-    const next = prompt('Marker label', marker.name || '');
-    if (next !== null) { marker.name = next.trim().slice(0, 32); render(); saveSoon(); }
+    openMarkerEditor(marker);
   });
   $('deleteMarker').addEventListener('click', removeSelectedMarker);
   $('removeSelectedTemplate').addEventListener('click', () => { if (scene.markers.find((marker) => marker.id === selectedId)?.kind === 'template') removeSelectedMarker(); });
@@ -2763,7 +3059,18 @@
       sceneCopy.backgroundAssetPath = '';
     }
     for (const marker of sceneCopy.markers || []) {
-      if (marker.image) marker.image = await copy(marker.image, `the portrait for ${marker.name || 'a token'}`, `token-${marker.name || marker.id || 'portrait'}`);
+      if (marker.image) {
+        const existingDataImage = String(marker.imageAssetPath || '').trim().replace(/^data\//i, '');
+        if (/^images\//i.test(existingDataImage)) {
+          marker.image = existingDataImage;
+          marker.imageAssetPath = existingDataImage;
+        } else {
+          marker.image = await copy(marker.image, `the portrait for ${marker.name || 'a token'}`, `token-${marker.name || marker.id || 'portrait'}`);
+          if (/^images\//i.test(String(marker.image || ''))) marker.imageAssetPath = marker.image;
+        }
+      } else {
+        marker.imageAssetPath = '';
+      }
     }
     return sceneCopy;
   }
@@ -2785,7 +3092,11 @@
     };
     if (sceneCopy.background) sceneCopy.background = await restore(sceneCopy.background, 'map background');
     for (const marker of sceneCopy.markers || []) {
-      if (marker.image) marker.image = await restore(marker.image, `portrait for ${marker.name || 'a token'}`);
+      if (marker.image) {
+        const rawPath = String(marker.image).trim().replace(/^data\//i, '');
+        if (/^images\//i.test(rawPath)) marker.imageAssetPath = rawPath;
+        marker.image = await restore(marker.image, `portrait for ${marker.name || 'a token'}`);
+      }
     }
     return sceneCopy;
   }

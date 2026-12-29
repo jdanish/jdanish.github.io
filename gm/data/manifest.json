@@ -33,7 +33,7 @@
     "index.json",
     "manifest.json",
     "maps/.DS_Store",
-    "maps/dungeon-test.json",
+    "maps/dungeon-demo.json",
     "monsters/.DS_Store",
     "monsters/fantasy/dragon.md",
     "monsters/sci-fi/bozrak-air-demon.md",
