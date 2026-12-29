@@ -123,7 +123,8 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 .tokens-panel .map-shapes-group{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-width:0}
 .tokens-panel .map-shapes-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .tokens-row-objects .object-palette-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0}
-.tokens-row-objects .manage-objects-btn{margin-left:auto}
+.tokens-row-objects .manage-objects-btn{margin-left:2px}
+.tokens-panel .selected-marker-color{margin:0 2px 0 0}
 @media(max-width:720px){
   .tokens-selection-actions,.tokens-row-objects .manage-objects-btn{margin-left:0}
   .tokens-panel .control-divider{display:none}
