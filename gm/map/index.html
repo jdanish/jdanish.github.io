@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v67-20261228">
-  <link rel="stylesheet" href="map.css?v=gm-v67-20261228">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v68-20261228">
+  <link rel="stylesheet" href="map.css?v=gm-v68-20261228">
 </head>
 <body>
   <main class="map-app">
@@ -73,27 +73,33 @@
           <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button danger-action" id="clearDrawing" type="button" title="Clear all drawing strokes">Clear sketch</button>
         </section>
-        <section class="map-control-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
-          <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
-          <button class="tool-button" id="addPinButton" type="button" title="Add a labeled pin linked to a note, character, or monster">＋ Map pin</button>
-          <div class="map-shapes-group">
-            <span class="palette-caption">SHAPES</span>
-            <div class="map-shapes-buttons">
-              <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
-              <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
-              <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
-              <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+        <section class="map-control-panel tokens-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
+          <div class="tokens-row tokens-row-primary">
+            <div class="tokens-group">
+              <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
+              <button class="tool-button" id="addPinButton" type="button" title="Add a labeled pin linked to a note, character, or monster">＋ Map pin</button>
+            </div>
+            <span class="control-divider" aria-hidden="true"></span>
+            <div class="tokens-group map-shapes-group">
+              <span class="palette-caption">SHAPES</span>
+              <div class="map-shapes-buttons">
+                <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
+                <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
+                <button class="marker-button" data-marker="triangle" title="Add a triangle" aria-label="Add triangle">▲</button>
+                <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
+              </div>
+              <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
+            </div>
+            <div class="tokens-group tokens-selection-actions">
+              <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
+              <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
             </div>
           </div>
-          <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Shape color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
-          <span class="control-divider" aria-hidden="true"></span>
-          <div class="map-object-group">
+          <div class="tokens-row tokens-row-objects">
             <span class="palette-caption">OBJECTS</span>
             <div id="objectPaletteButtons" class="object-palette-buttons"></div>
+            <button class="tool-button manage-objects-btn" id="manageObjects" type="button">Manage icons</button>
           </div>
-          <button class="tool-button" id="manageObjects" type="button">Manage icons</button>
-          <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
-          <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
         </section>
         <section class="map-control-panel" id="templatesControlsPanel" role="tabpanel" aria-labelledby="templatesControlsTab" hidden>
           <span class="palette-caption">BLAST TEMPLATES</span>
@@ -337,6 +343,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v67-20261228"></script>
+  <script src="map.js?v=gm-v68-20261228"></script>
 </body>
 </html>

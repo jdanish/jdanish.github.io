@@ -112,12 +112,28 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 #returnToMain[hidden]{display:none!important}
 .pin-dialog #pinDocumentStatus{display:block;color:var(--muted);font-size:11px;line-height:1.4}
 
-.map-object-group{display:flex;flex:1 1 220px;flex-direction:column;align-items:flex-start;gap:4px;min-width:180px}
-.map-object-group .object-palette-buttons{width:100%;min-width:0}
-@media(max-width:520px){.map-object-group{flex-basis:100%;min-width:0}}
-
-.map-shapes-group{display:flex;flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:4px;min-width:max-content}
-.map-shapes-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* Two-row organized layout for Tokens & Objects sub-tab */
+.tokens-panel{flex-direction:column;align-items:stretch;gap:7px;padding:2px 0 4px}
+.tokens-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.tokens-row-objects{padding-top:7px;border-top:1px solid var(--line)}
+.tokens-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.tokens-selection-actions{margin-left:auto}
+.tokens-panel .delete-marker{margin-left:0}
+.tokens-panel .selected-marker-color{margin:0 0 0 4px}
+.tokens-panel .map-shapes-group{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-width:0}
+.tokens-panel .map-shapes-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.tokens-row-objects .object-palette-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0}
+.tokens-row-objects .manage-objects-btn{margin-left:auto}
+@media(max-width:720px){
+  .tokens-selection-actions,.tokens-row-objects .manage-objects-btn{margin-left:0}
+  .tokens-panel .control-divider{display:none}
+}
+@media(max-width:520px){
+  .tokens-row{gap:6px}
+  .tokens-group{gap:5px}
+  .tokens-panel .palette-caption{width:100%;margin-bottom:-2px}
+  .tokens-row-objects .manage-objects-btn{margin-left:0}
+}
 
 /* Persistent quick bar keeps active tool mode and Undo/Redo visible on every sub-tab. */
 .map-toolbar-heading{flex-wrap:wrap}
