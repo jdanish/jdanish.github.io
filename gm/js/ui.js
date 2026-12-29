@@ -1090,7 +1090,7 @@
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'gm-current-document-sticky-action gm-workspace-tab-edit';
-    edit.textContent = '';
+    edit.innerHTML = GM_ICONS.pencil(18);
     edit.title = `Edit ${name.textContent}`;
     edit.setAttribute('aria-label', `Edit ${name.textContent}`);
     edit.addEventListener('click', () => openSidebarMarkdownEditor('current'));
@@ -2619,7 +2619,7 @@
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'gm-workspace-tab-edit';
-      edit.textContent = '';
+      edit.innerHTML = GM_ICONS.pencil(16);
       edit.title = `Edit ${label.textContent}`;
       edit.setAttribute('aria-label', `Edit ${label.textContent}`);
       markDocumentEditSensitive(edit, path, `Edit ${label.textContent}`);
@@ -3605,7 +3605,7 @@
         rulesEditTrigger.tabIndex = 0;
         rulesEditTrigger.setAttribute('aria-label', 'Edit Rules');
         rulesEditTrigger.title = 'Edit Rules (rules.md)';
-        rulesEditTrigger.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        rulesEditTrigger.innerHTML = GM_ICONS.pencil(14);
         const handleRulesEdit = (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -3639,7 +3639,7 @@
         editButton.className = 'sidebar-tab-button sidebar-data-button icon-button';
         editButton.setAttribute('aria-label', 'Open data and Markdown tools');
         editButton.title = 'Open data and Markdown tools';
-        editButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+        editButton.innerHTML = GM_ICONS.database(18);
         editButton.addEventListener('click', () => toggleSidebarDataPopup());
         dom.sidebarTabsEl.appendChild(editButton);
       }
@@ -6086,7 +6086,7 @@
       modeBadge.innerHTML = readOnly
         ? '<span aria-hidden="true">🔒</span><strong>READ-ONLY</strong><span>Server data</span>'
         : (status.connected
-          ? '<span aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><strong>EDITABLE</strong><span>Local data folder</span>'
+          ? `<span aria-hidden="true">${GM_ICONS.pencil(14)}</span><strong>EDITABLE</strong><span>Local data folder</span>`
           : '<span aria-hidden="true">○</span><strong>NOT CONNECTED</strong><span>No data source</span>');
     };
     updateConnectionUi();

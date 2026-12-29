@@ -943,7 +943,7 @@
       const highlight = root.querySelector('[data-ref="highlight"]').value.trim();
       const aliases = root.querySelector('[data-ref="aliases"]').value.split(',').map((v) => v.trim()).filter(Boolean);
       const tags = normalizeTags(root.querySelector('[data-ref="tags"]')?.value || '');
-      if (!name || !book) { window.alert('Name and book are required.'); return; }
+      if (!name || !book) { (window.GM?.ui?.alertDialog || window.alert)('Name and book are required.'); return; }
       saveReferenceEditorState({ ...getReferenceEditorState(), lastType: normalizeType(type) });
       const sourceValue = `${book}/${page}${highlight ? `?highlight=${encodeURIComponent(highlight)}` : ''}`;
 
@@ -958,7 +958,7 @@
       const sameRecord = original && original.category === normalizeType(type) && original.key === targetKey;
 
       if (conflicting && !sameRecord) {
-        const overwrite = window.confirm(`A reference named \"${name}\" already exists in ${normalizeType(type)}. Replace that entry?`);
+        const overwrite = await (window.GM?.ui?.confirmDialog ? window.GM.ui.confirmDialog({ title: 'Replace entry', message: `A reference named "${name}" already exists in ${normalizeType(type)}. Replace that entry?`, confirmLabel: 'Replace', danger: true }) : Promise.resolve(window.confirm(`A reference named "${name}" already exists in ${normalizeType(type)}. Replace that entry?`)));
         if (!overwrite) return;
         removeEntry(normalizeType(type), targetKey);
       }
@@ -1341,7 +1341,7 @@
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'reference-index-row-edit';
-        edit.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        edit.innerHTML = window.GM?.icons?.pencil?.(16) || '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
         edit.title = `Edit ${entry.label}`;
         edit.setAttribute('aria-label', `Edit ${entry.label}`);
         edit.disabled = readOnly;
@@ -1398,7 +1398,7 @@
               copy.setAttribute('aria-label', `Copy link to ${entry.label}`);
             }, 1400);
           } catch (err) {
-            window.alert(err?.message || 'Could not copy this link.');
+            (window.GM?.ui?.alertDialog || window.alert)(err?.message || 'Could not copy this link.');
           }
         });
 

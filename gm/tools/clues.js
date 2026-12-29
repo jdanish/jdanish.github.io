@@ -390,7 +390,7 @@
     if (insertBtn) insertBtn.textContent = hasLink ? 'Update link' : 'Insert link';
   }
 
-  const EDIT_PENCIL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4 16.5V20h3.5L18.2 9.3l-3.5-3.5L4 16.5Zm15.7-9.9c.4-.4.4-1 0-1.4l-1.9-1.9c-.4-.4-1-.4-1.4 0l-1.1 1.1 3.5 3.5 1.1-1.3Z"/></svg>';
+  const EDIT_PENCIL_SVG = (window.parent?.GM?.icons?.pencil?.(15)) || '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
   async function loadClueNoteHeadings(docPath, preferredHeading = '') {
     const headingSelect = $('#clueNoteHeadingSelect');

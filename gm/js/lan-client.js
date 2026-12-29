@@ -346,7 +346,7 @@
       markDirty();
     }));
     const removePlayerWithConfirm = async (playerName) => {
-      if (!window.confirm(`Remove player "${playerName}"? This will delete their login, clear their visibility overrides, and sign them out.`)) return;
+      if (!await (window.GM?.ui?.confirmDialog ? window.GM.ui.confirmDialog({ title: 'Remove player', message: `Remove player "${playerName}"? This will delete their login, clear their visibility overrides, and sign them out.`, confirmLabel: 'Remove', danger: true }) : Promise.resolve(window.confirm(`Remove player "${playerName}"? This will delete their login, clear their visibility overrides, and sign them out.`)))) return;
       await api('/api/admin/remove-player', { method: 'POST', body: JSON.stringify({ name: playerName }) });
       closeAdmin(); adminPanel();
     };

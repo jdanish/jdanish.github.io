@@ -221,7 +221,7 @@
             const message = created.fallbackReason
               ? `Downloaded ${created.filename}. The connected folder changed, so reconnect it before the next direct save.`
               : `Downloaded ${created.filename}.`;
-            window.setTimeout(() => window.alert(message), 0);
+            window.setTimeout(() => (window.GM?.ui?.alertDialog || window.alert)(message), 0);
           }
           return;
         }
@@ -274,7 +274,7 @@
         }
       } catch (err) {
         console.error(err);
-        if (action === 'create-monster') window.alert(`Could not create monster/NPC Markdown: ${err?.message || err}`);
+        if (action === 'create-monster') (window.GM?.ui?.alertDialog || window.alert)(`Could not create monster/NPC Markdown: ${err?.message || err}`);
       }
     });
 

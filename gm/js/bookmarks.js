@@ -373,11 +373,11 @@
       closeEditor();
     }
 
-    function onDelete() {
+    async function onDelete() {
       if (!editorState.tab || !editorState.bookmarkId) return;
       const bookmark = getBookmark(editorState.tab, editorState.bookmarkId);
       if (!bookmark) return;
-      if (!window.confirm(`Remove bookmark “${bookmark.name}”?`)) return;
+      if (!await (window.GM?.ui?.confirmDialog ? window.GM.ui.confirmDialog({ title: 'Remove bookmark', message: `Remove bookmark “${bookmark.name}”?`, confirmLabel: 'Remove', danger: true }) : Promise.resolve(window.confirm(`Remove bookmark “${bookmark.name}”?`)))) return;
       removeBookmark(editorState.tab, editorState.bookmarkId);
       refreshBookmarkBar(editorState.tab);
       closeEditor();
@@ -554,7 +554,7 @@
       edit.className = 'bookmark-edit';
       edit.title = `Edit ${bm.name}`;
       edit.setAttribute('aria-label', `Edit bookmark ${bm.name}`);
-      edit.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      edit.innerHTML = window.GM?.icons?.pencil?.(14) || '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
       edit.dataset.action = 'bookmark-edit';
       edit.dataset.bookmarkId = bm.id;
 
