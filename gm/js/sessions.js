@@ -191,9 +191,9 @@
         } catch (error) { setStatus(`Could not update session: ${error.message || error}`, true); }
       }));
       actions.append(makeButton('Edit name / summary', async () => {
-        const nextName = window.prompt('Session name', session.name);
+        const nextName = await (window.GM?.ui?.promptDialog ? window.GM.ui.promptDialog({ title: 'Edit session', label: 'Session name', value: session.name, confirmLabel: 'Next' }) : Promise.resolve(window.prompt('Session name', session.name)));
         if (nextName === null) return;
-        const nextSummary = window.prompt('Session summary', session.summary || '');
+        const nextSummary = await (window.GM?.ui?.promptDialog ? window.GM.ui.promptDialog({ title: 'Edit session', label: 'Session summary', value: session.summary || '', confirmLabel: 'Save' }) : Promise.resolve(window.prompt('Session summary', session.summary || '')));
         if (nextSummary === null) return;
         if (!nextName.trim()) { setStatus('Enter a session name.', true); return; }
         session.name = nextName.trim().slice(0, 100); session.summary = nextSummary.trim().slice(0, 600); session.updatedAt = Date.now();
@@ -205,7 +205,7 @@
         actions.append(makeButton('Add initiative link to current note', () => insertLink(session, 'initiative')));
       }
       actions.append(makeButton('Delete', async () => {
-        if (!window.confirm(`Delete saved session “${session.name}”?`)) return;
+        if (!await (window.GM?.ui?.confirmDialog ? window.GM.ui.confirmDialog({ title: 'Delete session', message: `Delete saved session “${session.name}”?`, confirmLabel: 'Delete', danger: true }) : Promise.resolve(window.confirm(`Delete saved session “${session.name}”?`)))) return;
         await deleteSession(session.id); await removeDataBackup(session.id); await renderList();
       }, 'danger'));
       card.append(info, actions); list.append(card);

@@ -1105,7 +1105,7 @@
     rename.addEventListener('click', async () => {
       try {
         const current = window.GM.sidebarData?.getActiveDocument?.();
-        const nextName = window.prompt('Rename document', current?.name || name.textContent);
+        const nextName = await showAppPrompt({ title: 'Rename document', label: 'Document name', value: current?.name || name.textContent, confirmLabel: 'Rename' });
         if (!nextName?.trim() || nextName.trim() === current?.name) return;
         await window.GM.sidebarData?.renameActiveDocument?.(nextName.trim());
       } catch (error) { window.alert(`Could not rename document: ${error?.message || error}`); }
@@ -2648,7 +2648,7 @@
         try {
           if (path !== active.path) await window.GM.sidebarData?.openDocument?.(path);
           const currentName = window.GM.sidebarData?.getActiveDocument?.()?.name || label.textContent;
-          const nextName = window.prompt('Rename document', currentName);
+          const nextName = await showAppPrompt({ title: 'Rename document', label: 'Document name', value: currentName, confirmLabel: 'Rename' });
           if (!nextName?.trim() || nextName.trim() === currentName) return;
           await window.GM.sidebarData?.renameActiveDocument?.(nextName.trim());
         } catch (err) { window.alert(`Could not rename document: ${err?.message || err}`); }
@@ -4219,7 +4219,7 @@
         setDirty(true);
       });
       portraitChooseBtn.addEventListener('click', () => {
-        openPortraitPickerDialog({
+        openDataImageGalleryDialog({
           currentPath: portraitInput.value,
           suggestedBaseName: String(activeDoc?.name || activeDoc?.path?.split('/').pop()?.replace(/\.md$/i, '') || 'portrait'),
           onSelect: (selectedPath) => {
@@ -4381,335 +4381,6 @@
       setDirty(true);
       updatePortraitPreview?.(portraitInput.value);
     });
-
-    function formatBytes(bytes) {
-      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-      if (bytes < 1024) return `${bytes} B`;
-      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-    }
-
-    function slugifyFilenameBase(value) {
-      return String(value || '')
-        .normalize('NFKD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'portrait';
-    }
-
-    async function openPortraitPickerDialog({
-      currentPath = '',
-      suggestedBaseName = 'portrait',
-      dialogTitle = 'Set portrait',
-      confirmLabel = 'Import & use',
-      onSelect,
-    } = {}) {
-      const existing = document.getElementById('portraitPickerDialog');
-      if (existing) existing.remove();
-
-      const dataStatus = window.GM.data?.getStatus?.() || {};
-      const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && typeof window.GM.data?.importImageFile === 'function';
-
-      const dialog = document.createElement('dialog');
-      dialog.id = 'portraitPickerDialog';
-      dialog.className = 'portrait-picker-dialog';
-      dialog.setAttribute('aria-labelledby', 'portraitPickerTitle');
-
-      const shell = document.createElement('div');
-      shell.className = 'portrait-picker-shell';
-
-      const header = document.createElement('div');
-      header.className = 'portrait-picker-header';
-      const title = document.createElement('h2');
-      title.id = 'portraitPickerTitle';
-      title.textContent = dialogTitle;
-      const closeBtn = document.createElement('button');
-      closeBtn.type = 'button';
-      closeBtn.className = 'icon-button';
-      closeBtn.textContent = '×';
-      closeBtn.setAttribute('aria-label', 'Close portrait picker');
-      header.append(title, closeBtn);
-
-      const tabs = document.createElement('div');
-      tabs.className = 'portrait-picker-tabs';
-      tabs.setAttribute('role', 'tablist');
-      const reuseTab = document.createElement('button');
-      reuseTab.type = 'button';
-      reuseTab.className = 'portrait-picker-tab active';
-      reuseTab.setAttribute('role', 'tab');
-      reuseTab.setAttribute('aria-selected', 'true');
-      reuseTab.textContent = 'Reuse existing';
-      const importTab = document.createElement('button');
-      importTab.type = 'button';
-      importTab.className = 'portrait-picker-tab';
-      importTab.setAttribute('role', 'tab');
-      importTab.setAttribute('aria-selected', 'false');
-      importTab.textContent = 'Import new';
-      tabs.append(reuseTab, importTab);
-
-      const reuseBody = document.createElement('div');
-      reuseBody.className = 'portrait-picker-body';
-      reuseBody.setAttribute('role', 'tabpanel');
-      const searchInput = document.createElement('input');
-      searchInput.type = 'search';
-      searchInput.className = 'portrait-picker-search';
-      searchInput.placeholder = 'Filter images…';
-      searchInput.setAttribute('aria-label', 'Filter existing images');
-      const grid = document.createElement('div');
-      grid.className = 'portrait-picker-grid';
-      const emptyMsg = document.createElement('p');
-      emptyMsg.className = 'portrait-picker-empty';
-      emptyMsg.hidden = true;
-      reuseBody.append(searchInput, grid, emptyMsg);
-
-      const importBody = document.createElement('div');
-      importBody.className = 'portrait-picker-body';
-      importBody.setAttribute('role', 'tabpanel');
-      importBody.hidden = true;
-
-      const fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.accept = 'image/*';
-      fileInput.hidden = true;
-
-      const dropzone = document.createElement('div');
-      dropzone.className = 'portrait-import-dropzone';
-      dropzone.tabIndex = 0;
-      dropzone.setAttribute('role', 'button');
-      dropzone.setAttribute('aria-label', 'Choose an image file to import');
-      const dzTitle = document.createElement('strong');
-      dzTitle.textContent = canImport ? 'Drop an image here or click to browse' : 'Import unavailable';
-      const dzSub = document.createElement('span');
-      dzSub.textContent = canImport
-        ? 'Copies the art into images/ and links it as this character’s portrait.'
-        : 'Connect a writable local data folder to import new images. You can still reuse existing images.';
-      dropzone.append(dzTitle, dzSub);
-
-      const previewBox = document.createElement('div');
-      previewBox.className = 'portrait-import-preview';
-      previewBox.hidden = true;
-      const previewImg = document.createElement('img');
-      previewImg.alt = 'Portrait import preview';
-      const previewMeta = document.createElement('div');
-      previewMeta.className = 'portrait-import-meta';
-      const nameLabel = document.createElement('label');
-      nameLabel.textContent = 'Save as filename (in images/)';
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.autocomplete = 'off';
-      nameLabel.appendChild(nameInput);
-      const infoText = document.createElement('div');
-      infoText.className = 'portrait-import-info';
-      previewMeta.append(nameLabel, infoText);
-      previewBox.append(previewImg, previewMeta);
-
-      importBody.append(fileInput, dropzone, previewBox);
-
-      const footer = document.createElement('div');
-      footer.className = 'portrait-picker-footer';
-      const statusText = document.createElement('span');
-      statusText.className = 'portrait-picker-status';
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.textContent = 'Cancel';
-      const confirmImportBtn = document.createElement('button');
-      confirmImportBtn.type = 'button';
-      confirmImportBtn.className = 'primary';
-      confirmImportBtn.textContent = confirmLabel;
-      confirmImportBtn.hidden = true;
-      confirmImportBtn.disabled = true;
-      footer.append(statusText, cancelBtn, confirmImportBtn);
-
-      shell.append(header, tabs, reuseBody, importBody, footer);
-      dialog.appendChild(shell);
-      document.body.appendChild(dialog);
-
-      let pendingFile = null;
-      let pendingPreviewUrl = '';
-      const cleanup = () => {
-        if (pendingPreviewUrl) {
-          URL.revokeObjectURL(pendingPreviewUrl);
-          pendingPreviewUrl = '';
-        }
-        dialog.remove();
-      };
-      const closeDialog = () => {
-        if (dialog.open) dialog.close();
-        cleanup();
-      };
-      const setStatusMsg = (msg, isError = false) => {
-        statusText.textContent = msg || '';
-        statusText.classList.toggle('is-error', Boolean(isError));
-      };
-      const setTab = (mode) => {
-        const isImport = mode === 'import';
-        reuseTab.classList.toggle('active', !isImport);
-        reuseTab.setAttribute('aria-selected', String(!isImport));
-        importTab.classList.toggle('active', isImport);
-        importTab.setAttribute('aria-selected', String(isImport));
-        reuseBody.hidden = isImport;
-        importBody.hidden = !isImport;
-        confirmImportBtn.hidden = !isImport;
-        confirmImportBtn.disabled = !isImport || !canImport || !pendingFile;
-        setStatusMsg('');
-      };
-
-      reuseTab.addEventListener('click', () => setTab('reuse'));
-      importTab.addEventListener('click', () => setTab('import'));
-      closeBtn.addEventListener('click', closeDialog);
-      cancelBtn.addEventListener('click', closeDialog);
-      dialog.addEventListener('cancel', (event) => {
-        event.preventDefault();
-        closeDialog();
-      });
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) closeDialog();
-      });
-
-      const acceptImportFile = (file) => {
-        if (!canImport) {
-          setStatusMsg('Connect a writable local data folder to import new images.', true);
-          return;
-        }
-        if (!file || !String(file.type || '').toLowerCase().startsWith('image/')) {
-          setStatusMsg('Please choose a valid image file.', true);
-          return;
-        }
-        pendingFile = file;
-        if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
-        pendingPreviewUrl = URL.createObjectURL(file);
-        previewImg.src = pendingPreviewUrl;
-        const origName = String(file.name || 'portrait.png').split(/[\\/]/).pop();
-        const dot = origName.lastIndexOf('.');
-        const ext = dot > 0 ? origName.slice(dot).toLowerCase() : '.png';
-        const base = slugifyFilenameBase(suggestedBaseName || (dot > 0 ? origName.slice(0, dot) : origName));
-        nameInput.value = `${base}-portrait${ext}`;
-        infoText.textContent = `${origName} · ${formatBytes(file.size)}`;
-        previewImg.onload = () => {
-          infoText.textContent = `${origName} · ${previewImg.naturalWidth}×${previewImg.naturalHeight} · ${formatBytes(file.size)}`;
-        };
-        previewBox.hidden = false;
-        confirmImportBtn.disabled = false;
-        setStatusMsg('');
-      };
-
-      if (canImport) {
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('keydown', (event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            fileInput.click();
-          }
-        });
-        dropzone.addEventListener('dragover', (event) => {
-          event.preventDefault();
-          dropzone.classList.add('is-dragover');
-        });
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
-        dropzone.addEventListener('drop', (event) => {
-          event.preventDefault();
-          dropzone.classList.remove('is-dragover');
-          const file = event.dataTransfer?.files?.[0];
-          if (file) acceptImportFile(file);
-        });
-        fileInput.addEventListener('change', () => {
-          const file = fileInput.files?.[0];
-          if (file) acceptImportFile(file);
-          fileInput.value = '';
-        });
-      } else {
-        dropzone.setAttribute('aria-disabled', 'true');
-        dropzone.style.cursor = 'not-allowed';
-        dropzone.style.opacity = '0.7';
-      }
-
-      confirmImportBtn.addEventListener('click', async () => {
-        if (!canImport || !pendingFile) return;
-        confirmImportBtn.disabled = true;
-        setStatusMsg('Importing image…');
-        try {
-          let finalName = String(nameInput.value || '').trim().replace(/[\\/]/g, '-');
-          if (!finalName) finalName = pendingFile.name || 'portrait.png';
-          const origDot = String(pendingFile.name || '').lastIndexOf('.');
-          const origExt = origDot > 0 ? pendingFile.name.slice(origDot).toLowerCase() : '.png';
-          if (!/\.[a-z0-9]{2,5}$/i.test(finalName)) finalName += origExt;
-          const fileToImport = finalName === pendingFile.name
-            ? pendingFile
-            : new File([pendingFile], finalName, { type: pendingFile.type || 'image/png' });
-          const importedPath = await window.GM.data.importImageFile(fileToImport);
-          onSelect?.(importedPath);
-          window.GM.ui?.showToast?.(`Portrait set to ${importedPath}`);
-          closeDialog();
-        } catch (error) {
-          setStatusMsg(`Import failed: ${error?.message || error}`, true);
-          confirmImportBtn.disabled = false;
-        }
-      });
-
-      dialog.showModal();
-
-      // Load and render existing images in the data folder.
-      let allImages = [];
-      const renderGrid = () => {
-        const q = String(searchInput.value || '').trim().toLowerCase();
-        const filtered = q ? allImages.filter((p) => p.toLowerCase().includes(q)) : allImages;
-        grid.replaceChildren();
-        if (!filtered.length) {
-          emptyMsg.textContent = allImages.length
-            ? 'No images match that filter.'
-            : 'No existing images found in the data folder. Switch to "Import new" to add one.';
-          emptyMsg.hidden = false;
-          return;
-        }
-        emptyMsg.hidden = true;
-        const normalizedCurrent = String(currentPath || '').trim().toLowerCase();
-        filtered.forEach((imgPath) => {
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = 'portrait-picker-card';
-          if (imgPath.toLowerCase() === normalizedCurrent) card.classList.add('is-selected');
-          card.title = imgPath;
-
-          const img = document.createElement('img');
-          img.alt = '';
-          img.loading = 'lazy';
-          window.GM.data?.resolveAssetUrl?.(imgPath)?.then((url) => {
-            if (url) img.src = url;
-          })?.catch?.(() => {});
-
-          const label = document.createElement('span');
-          label.className = 'portrait-picker-card-name';
-          label.textContent = imgPath.split('/').pop() || imgPath;
-
-          card.append(img, label);
-          card.addEventListener('click', () => {
-            onSelect?.(imgPath);
-            window.GM.ui?.showToast?.(`Portrait set to ${imgPath}`);
-            closeDialog();
-          });
-          grid.appendChild(card);
-        });
-      };
-      searchInput.addEventListener('input', renderGrid);
-
-      try {
-        const files = (await window.GM.data?.listFiles?.()) || [];
-        allImages = files
-          .filter((p) => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(String(p || '')))
-          .sort((a, b) => {
-            const aInImages = /^images\//i.test(a) ? 0 : 1;
-            const bInImages = /^images\//i.test(b) ? 0 : 1;
-            if (aInImages !== bInImages) return aInImages - bInImages;
-            return a.localeCompare(b);
-          });
-        searchInput.hidden = allImages.length <= 4;
-        renderGrid();
-      } catch (error) {
-        emptyMsg.textContent = `Could not load images: ${error?.message || error}`;
-        emptyMsg.hidden = false;
-      }
-    }
 
     window.GM.popup?.show?.({
       title: connectedAtOpen
@@ -5172,7 +4843,7 @@
       if (insertEditorText(`[[map:${path}|${mapName}]]`)) mapPicker.hidden = true;
     });
     importImageBtn.addEventListener('click', () => {
-      openPortraitPickerDialog({
+      openDataImageGalleryDialog({
         dialogTitle: 'Insert image',
         confirmLabel: 'Import & insert',
         suggestedBaseName: String(activeDoc?.name || activeDoc?.path?.split('/').pop()?.replace(/\.md$/i, '') || 'image'),
@@ -5516,7 +5187,7 @@
         rename.disabled = readonly;
         rename.addEventListener('click', async () => {
           const currentName = entry.name.replace(/\.md$/i, '');
-          const nextName = window.prompt(`Rename ${currentName}`, currentName);
+          const nextName = await showAppPrompt({ title: `Rename ${currentName}`, label: 'New name', value: currentName, confirmLabel: 'Rename' });
           if (!nextName?.trim() || nextName.trim() === currentName) return;
           try {
             await window.GM.sidebarData.openDocument(entry.path);
@@ -5539,7 +5210,7 @@
           duplicate.addEventListener('click', async () => {
             const currentName = entry.name.replace(/\.md$/i, '');
             const suggestedName = `${currentName} copy`;
-            const requestedName = window.prompt(`Duplicate ${duplicateLabel} ${currentName} as`, suggestedName);
+            const requestedName = await showAppPrompt({ title: `Duplicate ${duplicateLabel}`, label: `Name for copy of ${currentName}`, value: suggestedName, confirmLabel: 'Duplicate' });
             if (!requestedName?.trim()) return;
             const safeName = requestedName.trim().replace(/\.md$/i, '').replace(/[\\/<>:"|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '').slice(0, 120);
             if (!safeName) { window.alert(`Enter a valid ${duplicateLabel} name.`); return; }
@@ -5661,7 +5332,7 @@
     async function deleteFile(path) {
       const isOpen = (window.GM.sidebarData?.getWorkspaceDocuments?.() || []).includes(path);
       const warning = isOpen ? ' Any open tab will close and unsaved edits will be lost.' : '';
-      if (!window.confirm(`Delete ${path}? This cannot be undone.${warning}`)) return;
+      if (!await showAppConfirm({ title: 'Delete file', message: `Delete ${path}? This cannot be undone.${warning}`, confirmLabel: 'Delete', danger: true })) return;
       try {
         await window.GM.data.removeFile(path);
         await closeOpenDocumentsUnder(path);
@@ -5678,7 +5349,7 @@
       const openPaths = window.GM.sidebarData?.getWorkspaceDocuments?.() || [];
       const openCount = openPaths.filter((documentPath) => documentPath.startsWith(`${path}/`)).length;
       const warning = openCount ? ` ${openCount} open document tab${openCount === 1 ? '' : 's'} will close; unsaved edits will be lost.` : '';
-      if (!window.confirm(`Delete folder ${path} and everything inside it? This removes ${descendants.length} file${descendants.length === 1 ? '' : 's'} and cannot be undone.${warning}`)) return;
+      if (!await showAppConfirm({ title: 'Delete folder', message: `Delete folder ${path} and everything inside it? This removes ${descendants.length} file${descendants.length === 1 ? '' : 's'} and cannot be undone.${warning}`, confirmLabel: 'Delete folder', danger: true })) return;
       try {
         await window.GM.data.removeDirectory(path);
         await closeOpenDocumentsUnder(path);
@@ -5730,7 +5401,7 @@
       const targetFolder = `${root}${subfolder ? `/${subfolder}` : ''}`;
       const isPlayerLanNote = type === 'note' && window.GM.data?.getStatus?.().mode === 'lan' && window.GM.lan?.me?.role !== 'gm';
       const promptSuffix = isPlayerLanNote ? ' — starts private, toggle visibility in editor' : '';
-      const name = window.prompt(`${label} name (saved in ${targetFolder}/${promptSuffix})`);
+      const name = await showAppPrompt({ title: `New ${label}`, label: `Name (saved in ${targetFolder}/${promptSuffix})`, confirmLabel: 'Create' });
       if (!name?.trim()) return;
       try {
         const path = type === 'note'
@@ -5747,7 +5418,7 @@
     }
 
     async function createSubfolderIn(parentPath) {
-      const name = window.prompt(`New subfolder inside ${parentPath}`);
+      const name = await showAppPrompt({ title: 'New subfolder', label: `Folder name inside ${parentPath}`, confirmLabel: 'Create' });
       if (!name?.trim()) return;
       if (/[\\/]/.test(name.trim())) {
         window.alert('Enter one folder name at a time.');
@@ -6102,9 +5773,9 @@
       if (target) reorderFolderBlock(selectedFolder, target, direction > 0);
     };
 
-    const addFolder = (parentPath = '') => {
+    const addFolder = async (parentPath = '') => {
       const parent = normalizeBookFolderPath(parentPath);
-      const name = window.prompt(parent ? `New subfolder inside ${parent}:` : 'Name of the new folder:');
+      const name = await showAppPrompt({ title: 'New folder', label: parent ? `New subfolder inside ${parent}` : 'Name of the new folder', confirmLabel: 'Create' });
       if (name === null) return;
       const cleanName = name.trim().replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ');
       if (!cleanName) return;
@@ -6332,11 +6003,11 @@
 
     newFolderButton.addEventListener('click', () => addFolder(''));
     newSubfolderButton.addEventListener('click', () => addFolder(selectedFolder));
-    renameFolderButton.addEventListener('click', () => {
+    renameFolderButton.addEventListener('click', async () => {
       if (!selectedFolder) return;
       const oldPath = selectedFolder;
       const oldName = oldPath.split('/').pop();
-      const nextName = window.prompt(`Rename folder ${oldPath} to:`, oldName);
+      const nextName = await showAppPrompt({ title: 'Rename folder', label: `Rename ${oldPath} to`, value: oldName, confirmLabel: 'Rename' });
       if (nextName === null) return;
       const cleanName = nextName.trim().replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ');
       if (!cleanName) return;
@@ -6481,7 +6152,7 @@
     serverBtn.addEventListener('click', async () => {
       const current = window.GM.data?.getStatus?.().serverBaseUrl || '';
       const defaultUrl = current || new URL('./data/', window.location.href).href;
-      const url = window.prompt('Server data folder URL (must contain manifest.json):', defaultUrl);
+      const url = await showAppPrompt({ title: 'Connect Server Data', label: 'Server data folder URL (must contain manifest.json)', value: defaultUrl, confirmLabel: 'Connect' });
       if (url === null) return;
       try {
         await window.GM.data?.connectServerFolder?.(url);
@@ -6721,10 +6392,18 @@
     });
   }
 
-  async function openDataImageGalleryDialog() {
+  async function openDataImageGalleryDialog({
+    currentPath = '',
+    suggestedBaseName = '',
+    dialogTitle = 'Image Gallery',
+    confirmLabel = 'Import image',
+    onSelect = null,
+    useButtonLabel = 'Use image',
+  } = {}) {
     const existing = document.getElementById('dataImageGalleryDialog');
     if (existing) existing.remove();
 
+    const isPickerMode = typeof onSelect === 'function';
     const dataStatus = window.GM.data?.getStatus?.() || {};
     const canImport = Boolean(dataStatus.connected) && !dataStatus.readOnly && typeof window.GM.data?.importImageFile === 'function';
 
@@ -6754,7 +6433,7 @@
     header.className = 'portrait-picker-header';
     const title = document.createElement('h2');
     title.id = 'dataImageGalleryTitle';
-    title.textContent = 'Image Gallery';
+    title.textContent = dialogTitle;
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'icon-button';
@@ -6825,6 +6504,18 @@
     deleteImgBtn.className = 'danger';
     deleteImgBtn.disabled = !canImport;
     if (!canImport) deleteImgBtn.title = 'Connect a writable local data folder to delete images.';
+    if (isPickerMode) {
+      const useImgBtn = document.createElement('button');
+      useImgBtn.type = 'button';
+      useImgBtn.className = 'primary';
+      useImgBtn.textContent = useButtonLabel;
+      useImgBtn.addEventListener('click', () => {
+        if (!selectedPath) return;
+        onSelect(selectedPath);
+        closeDialog();
+      });
+      detailActions.append(useImgBtn);
+    }
     detailActions.append(copyPathBtn, copyMdBtn, renameImgBtn, deleteImgBtn);
     detailMeta.append(detailPath, detailUsage, detailActions);
     detailBar.append(detailImg, detailMeta);
@@ -6883,7 +6574,7 @@
     const confirmImportBtn = document.createElement('button');
     confirmImportBtn.type = 'button';
     confirmImportBtn.className = 'primary';
-    confirmImportBtn.textContent = 'Import image';
+    confirmImportBtn.textContent = confirmLabel;
     confirmImportBtn.hidden = true;
     confirmImportBtn.disabled = true;
     footer.append(statusText, doneBtn, confirmImportBtn);
@@ -6893,7 +6584,7 @@
     document.body.appendChild(dialog);
 
     let allImages = [];
-    let selectedPath = '';
+    let selectedPath = String(currentPath || '').trim();
     let pendingFile = null;
     let pendingPreviewUrl = '';
 
@@ -7093,6 +6784,12 @@
 
         card.append(img, label);
         card.addEventListener('click', () => selectImage(imgPath));
+        if (isPickerMode) {
+          card.addEventListener('dblclick', () => {
+            onSelect(imgPath);
+            closeDialog();
+          });
+        }
         grid.appendChild(card);
       });
     };
@@ -7140,7 +6837,7 @@
       const origName = String(file.name || 'image.png').split(/[\\/]/).pop();
       const dot = origName.lastIndexOf('.');
       const ext = dot > 0 ? origName.slice(dot).toLowerCase() : '.png';
-      const base = slugifyName(dot > 0 ? origName.slice(0, dot) : origName);
+      const base = slugifyName(suggestedBaseName || (dot > 0 ? origName.slice(0, dot) : origName));
       nameInput.value = `${base}${ext}`;
       infoText.textContent = `${origName} · ${formatBytes(file.size)}`;
       previewImg.onload = () => {
@@ -7202,6 +6899,12 @@
         }
         previewBox.hidden = true;
         previewImg.removeAttribute('src');
+        if (isPickerMode) {
+          onSelect(importedPath);
+          window.GM.ui?.showToast?.(`Imported ${importedPath}`);
+          closeDialog();
+          return;
+        }
         await loadImages();
         setTab('browse');
         selectImage(importedPath);
@@ -7215,6 +6918,7 @@
 
     dialog.showModal();
     await loadImages();
+    if (selectedPath && allImages.includes(selectedPath)) selectImage(selectedPath);
   }
 
   function openStatusIndexManager() {
@@ -7454,8 +7158,8 @@
       });
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button'; deleteBtn.className = 'status-mgr-btn is-danger'; deleteBtn.textContent = 'Delete';
-      deleteBtn.addEventListener('click', () => {
-        if (!window.confirm(`Delete status "${item.label || item.id}"?`)) return;
+      deleteBtn.addEventListener('click', async () => {
+        if (!await showAppConfirm({ title: 'Delete status', message: `Delete status "${item.label || item.id}"?`, confirmLabel: 'Delete', danger: true })) return;
         items.splice(selectedIndex, 1);
         selectedIndex = Math.max(0, Math.min(selectedIndex, items.length - 1));
         dirty = true;
@@ -8132,6 +7836,8 @@
     sendMessage: sendToolsMessage,
     getWindow: getToolsTarget,
     showToast,
+    promptDialog: showAppPrompt,
+    confirmDialog: showAppConfirm,
     isPopoutOpen: isToolsPopoutOpen,
     openPopout: openToolsPopout,
   };
