@@ -147,7 +147,9 @@ html[data-theme=light] .tool-button.danger-action{color:#b91c1c;border-color:#fe
 html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-color:#dc2626;background:#fef2f2;color:#991b1b}
 @media(max-width:760px){
   .map-quick-bar{width:100%;margin-left:0;gap:4px}
-  .map-quick-bar .tool-button{min-height:34px;padding:5px 8px;font-size:11px}
+  .map-quick-bar .tool-button{min-height:34px;padding:5px 7px;font-size:11px}
+  .map-quick-divider{display:none}
+  .map-quick-bar .map-clear-all-btn{margin-left:0}
 }
 
 /* Touch accessibility: comfortable target sizes on coarse pointers */
@@ -155,6 +157,10 @@ html[data-theme=light] .tool-button.danger-action:hover:not(:disabled){border-co
   .map-quick-bar .tool-button,.map-control-panel .tool-button,.map-subtab{min-height:40px;padding:7px 11px}
   .marker-button{min-width:40px;min-height:40px;font-size:17px}
   .map-color input[type="color"]{width:38px;height:34px}
+}
+@media(max-width:760px){
+  .map-quick-bar{gap:3px}
+  .map-quick-bar .tool-button{padding:5px 6px;font-size:11px;gap:3px}
 }
 
 /* Atmosphere mood tint and particle overlay */
