@@ -542,13 +542,20 @@
         extraDeck: Array.isArray(saved.extraDeck) ? saved.extraDeck : shuffledDeck(),
         extraDiscard: Array.isArray(saved.extraDiscard) ? saved.extraDiscard : [],
         cardDraws: Array.isArray(saved.cardDraws) ? saved.cardDraws : [],
-        activeToolPanel: ['initiative','dice','deck','chase','dramatic','clues','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
+        activeToolPanel: ['initiative','dice','deck','adventure-deck','chase','dramatic','clues','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
         chase: normalizeChase(saved.chase),
-        dramaticTask: normalizeDramaticTask(saved.dramaticTask)
+        dramaticTask: normalizeDramaticTask(saved.dramaticTask),
+        adventureDeck: normalizeAdventureDeck(saved.adventureDeck)
         };
       }
     } catch (_) { /* start a fresh table if saved data is invalid */ }
-    return {round:0,combatants:[],activeId:null,initiativeDeck:null,extraDeck:shuffledDeck(),extraDiscard:[],cardDraws:[],activeToolPanel:'initiative',chase:normalizeChase(null),dramaticTask:normalizeDramaticTask(null)};
+    return {round:0,combatants:[],activeId:null,initiativeDeck:null,extraDeck:shuffledDeck(),extraDiscard:[],cardDraws:[],activeToolPanel:'initiative',chase:normalizeChase(null),dramaticTask:normalizeDramaticTask(null),adventureDeck:normalizeAdventureDeck(null)};
+  }
+  function normalizeAdventureDeck(raw) {
+    if (window.AdventureDeckCatalog?.normalizeState) {
+      return window.AdventureDeckCatalog.normalizeState(raw);
+    }
+    return { selectedSets: ['SWADE Core'], cardsPerPlayer: 1, deck: [], players: [], discard: [] };
   }
   function normalizeDramaticTask(task) {
     const source = task && typeof task === 'object' ? task : {};
@@ -685,7 +692,7 @@
   }
   function setLanPlayerControls() {
     document.body.classList.add('lan-player');
-    const readOnlyPanels = ['initiativePanel', 'dramaticPanel'];
+    const readOnlyPanels = ['initiativePanel', 'dramaticPanel', 'adventureDeckPanel'];
     const disablePanelControls = panel => panel.querySelectorAll('button, input, select, textarea').forEach(control => {
       control.disabled = true;
       control.tabIndex = -1;
@@ -833,7 +840,7 @@
     if (parentGM()?.lan?.me?.role !== 'player') return;
     if (event.target?.closest?.('#deckPanel') && !event.target?.closest?.('#reshuffleDrawDeck, #deckDisplayToggle')) return;
     if (event.target?.closest?.('#chaseTrack')) return;
-    if (!event.target?.closest?.('#initiativePanel, #deckPanel, #chasePanel, #dramaticPanel')) return;
+    if (!event.target?.closest?.('#initiativePanel, #deckPanel, #adventureDeckPanel, #chasePanel, #dramaticPanel')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -1587,9 +1594,9 @@
   function setToolPanel(panel, persist = true) {
     const lanActive = Boolean(parentGM()?.lan?.me);
     const activePanel = panel === 'chat' && lanActive ? 'chat'
-      : ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'clues', 'external-links'].includes(panel) ? panel : 'initiative';
+      : ['initiative', 'dice', 'deck', 'adventure-deck', 'chase', 'dramatic', 'clues', 'external-links'].includes(panel) ? panel : 'initiative';
     document.body.dataset.activeToolPanel = activePanel;
-    ['initiative', 'dice', 'deck', 'chase', 'dramatic', 'clues', 'external-links', 'chat'].forEach(name => {
+    ['initiative', 'dice', 'deck', 'adventure-deck', 'chase', 'dramatic', 'clues', 'external-links', 'chat'].forEach(name => {
       document.body.classList.toggle(`tool-tab-${name}`, activePanel === name);
     });
     if (activePanel !== 'chat') state.activeToolPanel = activePanel;
@@ -2073,6 +2080,7 @@
     renderDraws();
     renderChase();
     renderDramaticTask();
+    renderAdventureDeck();
   }
   function formatDrawerInitials(name) {
     const clean = String(name || '').trim();
@@ -2260,6 +2268,328 @@
     $('#chaseEmpty').hidden = chase.participants.length > 0;
     $('#chaseDeckStatus').textContent = `${chase.deck?.draw?.length ?? 54} cards left`;
     $('#dealChaseCards').disabled = chase.participants.length === 0;
+  }
+  function ensureAdventureDeckState() {
+    if (!state.adventureDeck || typeof state.adventureDeck !== 'object') {
+      state.adventureDeck = normalizeAdventureDeck(null);
+    }
+    return state.adventureDeck;
+  }
+  function notifyAdventureDeckChanged() {
+    try {
+      const targetWin = hostWindow();
+      targetWin?.dispatchEvent?.(new CustomEvent('gm-adventure-deck-updated'));
+    } catch (_) {}
+  }
+  function saveAdventureDeck() {
+    save();
+    notifyAdventureDeckChanged();
+    renderAdventureDeck();
+  }
+  function getAvailableAdventurePool(adv) {
+    const catalog = window.AdventureDeckCatalog;
+    if (!catalog) return [];
+    const selectedIds = catalog.getIdsForSets(adv.selectedSets);
+    const held = new Set();
+    adv.players.forEach(p => (p.cards || []).forEach(id => held.add(id)));
+    const discarded = new Set((adv.discard || []).map(d => d.cardId));
+    return selectedIds.filter(id => !held.has(id) && !discarded.has(id));
+  }
+  function drawOneAdventureCardId(adv) {
+    const catalog = window.AdventureDeckCatalog;
+    if (!catalog) return null;
+    const allowedSet = new Set(catalog.getIdsForSets(adv.selectedSets));
+    adv.deck = (adv.deck || []).filter(id => allowedSet.has(id));
+    if (!adv.deck.length) {
+      const refill = getAvailableAdventurePool(adv);
+      if (!refill.length) return null;
+      adv.deck = catalog.shuffleIds(refill);
+    }
+    return adv.deck.shift() || null;
+  }
+  function renderAdventureDeck() {
+    const panel = $('#adventureDeckPanel');
+    const catalog = window.AdventureDeckCatalog;
+    if (!panel || !catalog) return;
+    const adv = ensureAdventureDeckState();
+    const isPlayer = parentGM()?.lan?.me?.role === 'player';
+
+    // Keep draw pile count accurate against the currently selected sets.
+    const allowedSet = new Set(catalog.getIdsForSets(adv.selectedSets));
+    const remainingCount = (adv.deck || []).filter(id => allowedSet.has(id)).length;
+    const remainingEl = $('#adventureDeckRemaining');
+    if (remainingEl) remainingEl.textContent = `${remainingCount} ${remainingCount === 1 ? 'card' : 'cards'} in deck`;
+
+    const perPlayerInput = $('#adventureCardsPerPlayer');
+    if (perPlayerInput && document.activeElement !== perPlayerInput) {
+      perPlayerInput.value = String(adv.cardsPerPlayer || 1);
+    }
+
+    const setsList = $('#adventureSetsList');
+    if (setsList) {
+      setsList.replaceChildren();
+      catalog.getSets().forEach(setName => {
+        const count = catalog.cards.filter(c => c.set === setName).length;
+        const label = document.createElement('label');
+        label.className = 'adventure-set-option';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = adv.selectedSets.includes(setName);
+        cb.disabled = isPlayer;
+        cb.addEventListener('change', () => {
+          const next = new Set(adv.selectedSets);
+          if (cb.checked) next.add(setName);
+          else if (next.size > 1) next.delete(setName);
+          else { cb.checked = true; return; }
+          adv.selectedSets = Array.from(next);
+          adv.deck = catalog.shuffleIds(getAvailableAdventurePool(adv));
+          saveAdventureDeck();
+        });
+        const span = document.createElement('span');
+        span.textContent = setName;
+        const small = document.createElement('small');
+        small.textContent = `(${count})`;
+        label.append(cb, span, small);
+        setsList.appendChild(label);
+      });
+    }
+
+    const playersList = $('#adventurePlayersList');
+    if (playersList) {
+      playersList.replaceChildren();
+      if (!adv.players.length) {
+        const empty = document.createElement('div');
+        empty.className = 'adventure-empty';
+        empty.textContent = isPlayer
+          ? 'No Adventure Deck cards have been dealt yet.'
+          : 'Add players manually or click Import open to pull in open character notes.';
+        playersList.appendChild(empty);
+      } else {
+        adv.players.forEach(player => {
+          const group = document.createElement('section');
+          group.className = 'adventure-player-group';
+
+          const head = document.createElement('div');
+          head.className = 'adventure-player-head';
+          const ident = document.createElement('div');
+          ident.className = 'adventure-player-identity';
+          const nameEl = document.createElement('h3');
+          nameEl.className = 'adventure-player-name';
+          nameEl.textContent = player.name;
+          const countEl = document.createElement('span');
+          countEl.className = 'adventure-player-count';
+          countEl.textContent = `${(player.cards || []).length} / ${adv.cardsPerPlayer} cards`;
+          ident.append(nameEl, countEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'adventure-player-actions';
+          if (!isPlayer) {
+            const drawBtn = document.createElement('button');
+            drawBtn.type = 'button';
+            drawBtn.className = 'button button-secondary';
+            drawBtn.textContent = '＋ Draw';
+            drawBtn.title = `Draw a card for ${player.name}`;
+            drawBtn.addEventListener('click', () => {
+              const cardId = drawOneAdventureCardId(adv);
+              if (!cardId) return;
+              playSound('card-flick');
+              player.cards.push(cardId);
+              saveAdventureDeck();
+            });
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'text-button';
+            removeBtn.textContent = '×';
+            removeBtn.title = `Remove ${player.name}`;
+            removeBtn.setAttribute('aria-label', `Remove ${player.name}`);
+            removeBtn.addEventListener('click', () => {
+              // Return any held cards to the deck when removing a player.
+              (player.cards || []).forEach(id => adv.deck.push(id));
+              adv.deck = catalog.shuffleIds(adv.deck);
+              adv.players = adv.players.filter(p => p.id !== player.id);
+              saveAdventureDeck();
+            });
+            actions.append(drawBtn, removeBtn);
+          }
+          head.append(ident, actions);
+          group.appendChild(head);
+
+          const grid = document.createElement('div');
+          grid.className = 'adventure-cards-grid';
+          if (!player.cards || !player.cards.length) {
+            const emptyHand = document.createElement('div');
+            emptyHand.className = 'adventure-empty';
+            emptyHand.textContent = 'No cards assigned yet.';
+            grid.appendChild(emptyHand);
+          } else {
+            player.cards.forEach((cardId, cardIndex) => {
+              const card = catalog.getCardById(cardId);
+              if (!card) return;
+              const el = document.createElement('article');
+              el.className = 'adv-card';
+
+              const cardHead = document.createElement('div');
+              cardHead.className = 'adv-card-header';
+              const titleEl = document.createElement('div');
+              titleEl.className = 'adv-card-title';
+              titleEl.textContent = card.name;
+              const setEl = document.createElement('span');
+              setEl.className = 'adv-card-set';
+              setEl.textContent = card.set;
+              cardHead.append(titleEl, setEl);
+
+              const flavorEl = document.createElement('p');
+              flavorEl.className = 'adv-card-flavor';
+              flavorEl.textContent = card.flavor;
+
+              const powerEl = document.createElement('p');
+              powerEl.className = 'adv-card-power';
+              powerEl.textContent = card.power;
+
+              el.append(cardHead, flavorEl, powerEl);
+
+              if (!isPlayer) {
+                const cardActions = document.createElement('div');
+                cardActions.className = 'adv-card-actions';
+
+                const redrawBtn = document.createElement('button');
+                redrawBtn.type = 'button';
+                redrawBtn.className = 'button button-secondary';
+                redrawBtn.textContent = 'Re-draw';
+                redrawBtn.title = 'Return this card to the deck and draw a replacement';
+                redrawBtn.addEventListener('click', () => {
+                  const replacementId = drawOneAdventureCardId(adv);
+                  if (!replacementId) return;
+                  playSound('card-flick');
+                  // Put the replaced card back into the draw pile and reshuffle.
+                  adv.deck.push(cardId);
+                  adv.deck = catalog.shuffleIds(adv.deck);
+                  player.cards.splice(cardIndex, 1, replacementId);
+                  saveAdventureDeck();
+                });
+
+                const discardBtn = document.createElement('button');
+                discardBtn.type = 'button';
+                discardBtn.className = 'button button-secondary';
+                discardBtn.textContent = 'Discard';
+                discardBtn.title = 'Mark this card as used and add it to discard history';
+                discardBtn.addEventListener('click', () => {
+                  playSound('card-flick');
+                  player.cards.splice(cardIndex, 1);
+                  adv.discard.unshift({
+                    cardId: card.id,
+                    set: card.set,
+                    name: card.name,
+                    flavor: card.flavor,
+                    power: card.power,
+                    playerName: player.name,
+                    discardedAt: Date.now(),
+                  });
+                  saveAdventureDeck();
+                });
+
+                cardActions.append(redrawBtn, discardBtn);
+                el.appendChild(cardActions);
+              }
+              grid.appendChild(el);
+            });
+          }
+          group.appendChild(grid);
+          playersList.appendChild(group);
+        });
+      }
+    }
+
+    const discardList = $('#adventureDiscardList');
+    if (discardList) {
+      discardList.replaceChildren();
+      if (!adv.discard.length) {
+        const empty = document.createElement('div');
+        empty.className = 'adventure-empty';
+        empty.textContent = 'No cards discarded yet.';
+        discardList.appendChild(empty);
+      } else {
+        adv.discard.forEach(entry => {
+          const row = document.createElement('div');
+          row.className = 'adventure-discard-row';
+          const main = document.createElement('div');
+          main.className = 'adventure-discard-main';
+          const title = document.createElement('div');
+          title.className = 'adventure-discard-title';
+          title.textContent = entry.name;
+          const power = document.createElement('div');
+          power.className = 'adventure-discard-power';
+          power.textContent = entry.power || entry.flavor || '';
+          main.append(title, power);
+
+          const meta = document.createElement('div');
+          meta.className = 'adventure-discard-meta';
+          const timeText = catalog.formatDiscardTime(entry.discardedAt);
+          meta.textContent = `${entry.playerName}${timeText ? ` · ${timeText}` : ''}`;
+          row.append(main, meta);
+          discardList.appendChild(row);
+        });
+      }
+    }
+  }
+  async function importOpenAdventurePlayers() {
+    const button = $('#importOpenAdventurePlayers');
+    const status = $('#adventureImportOpenStatus');
+    if (!button || !status) return;
+    button.disabled = true;
+    const gm = parentGM();
+    const sidebar = gm?.sidebarData;
+    const readFile = gm?.data?.readFile;
+    if (!sidebar || typeof readFile !== 'function') {
+      status.hidden = false;
+      status.textContent = 'The GM document workspace is not ready. Try again in a moment.';
+      button.disabled = false;
+      return;
+    }
+    try {
+      await sidebar.readyPromise;
+      const paths = sidebar.getWorkspaceDocuments?.() || [];
+      const activeDocument = sidebar.getActiveDocument?.() || {};
+      const entries = [];
+      for (const path of paths) {
+        const markdown = path === activeDocument.path && typeof activeDocument.markdown === 'string'
+          ? activeDocument.markdown : await readFile.call(gm.data, path);
+        const entry = markdown == null ? null : nameFromOpenDocument(path, markdown, path === activeDocument.path ? activeDocument : null);
+        // Characters only — exclude monsters and NPCs.
+        if (entry?.type === 'character') entries.push({ ...entry, documentPath: String(path || '') });
+      }
+      const adv = ensureAdventureDeckState();
+      const seen = new Set(adv.players.map(item => normalizedCombatantIdentity(item.name)).filter(Boolean));
+      let added = 0;
+      entries.forEach(entry => {
+        const identity = normalizedCombatantIdentity(entry.name);
+        if (!identity) return;
+        const existing = adv.players.find(p => normalizedCombatantIdentity(p.name) === identity);
+        if (existing) {
+          if (!existing.documentPath && entry.documentPath) existing.documentPath = entry.documentPath;
+          return;
+        }
+        if (seen.has(identity)) return;
+        seen.add(identity);
+        adv.players.push({
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+          name: entry.name,
+          documentPath: entry.documentPath,
+          cards: [],
+        });
+        added += 1;
+      });
+      status.hidden = false;
+      status.textContent = added
+        ? `Added ${added} open ${added === 1 ? 'character' : 'characters'}.`
+        : entries.length ? 'All open character documents are already listed.' : 'No open character documents found.';
+      saveAdventureDeck();
+    } catch (error) {
+      status.hidden = false;
+      status.textContent = `Could not load open character names: ${error?.message || error}`;
+    } finally {
+      button.disabled = false;
+    }
   }
   function renderDramaticTask() {
     const task = state.dramaticTask;
@@ -3003,11 +3333,102 @@
     const dramaticImportButton = $('#importOpenDramaticParticipants');
     dramaticImportButton.hidden = false;
     dramaticImportButton.addEventListener('click', importOpenDramaticParticipants);
+    const advImportButton = $('#importOpenAdventurePlayers');
+    if (advImportButton) {
+      advImportButton.hidden = false;
+      advImportButton.addEventListener('click', importOpenAdventurePlayers);
+    }
+  }
+  $('#adventureCardsPerPlayer')?.addEventListener('change', (event) => {
+    const adv = ensureAdventureDeckState();
+    adv.cardsPerPlayer = Math.max(1, Math.min(10, Math.trunc(Number(event.target.value) || 1)));
+    event.target.value = String(adv.cardsPerPlayer);
+    saveAdventureDeck();
+  });
+  $('#adventureAddPlayerForm')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = $('#adventurePlayerName');
+    const name = String(input?.value || '').trim().slice(0, 64);
+    if (!name) return;
+    const adv = ensureAdventureDeckState();
+    const identity = normalizedCombatantIdentity(name);
+    if (adv.players.some(p => normalizedCombatantIdentity(p.name) === identity)) {
+      const status = $('#adventureImportOpenStatus');
+      if (status) { status.hidden = false; status.textContent = `${name} is already listed.`; }
+      return;
+    }
+    adv.players.push({
+      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+      name,
+      documentPath: '',
+      cards: [],
+    });
+    if (input) input.value = '';
+    const status = $('#adventureImportOpenStatus');
+    if (status) status.hidden = true;
+    saveAdventureDeck();
+  });
+  $('#adventureDealCards')?.addEventListener('click', () => {
+    const adv = ensureAdventureDeckState();
+    if (!adv.players.length) {
+      const status = $('#adventureImportOpenStatus');
+      if (status) { status.hidden = false; status.textContent = 'Add at least one player before dealing cards.'; }
+      return;
+    }
+    let dealt = 0;
+    adv.players.forEach(player => {
+      if (!Array.isArray(player.cards)) player.cards = [];
+      while (player.cards.length < adv.cardsPerPlayer) {
+        const cardId = drawOneAdventureCardId(adv);
+        if (!cardId) break;
+        player.cards.push(cardId);
+        dealt += 1;
+      }
+    });
+    if (dealt) playSound('card-fan');
+    saveAdventureDeck();
+  });
+  $('#adventureReshuffleAll')?.addEventListener('click', () => {
+    const adv = ensureAdventureDeckState();
+    const catalog = window.AdventureDeckCatalog;
+    if (!catalog) return;
+    const hasCards = adv.players.some(p => (p.cards || []).length > 0) || (adv.discard || []).length > 0;
+    if (hasCards && !confirm('Reshuffle all cards from the selected sets back into the deck? Assigned cards will be cleared from players (discard history stays unless cleared).')) return;
+    adv.players.forEach(p => { p.cards = []; });
+    adv.deck = catalog.shuffleIds(catalog.getIdsForSets(adv.selectedSets));
+    playSound('card-fan');
+    saveAdventureDeck();
+  });
+  $('#adventureClearDiscard')?.addEventListener('click', () => {
+    const adv = ensureAdventureDeckState();
+    if (!adv.discard.length) return;
+    if (!confirm('Clear the Adventure Deck discard history?')) return;
+    adv.discard = [];
+    saveAdventureDeck();
+  });
+  $('#adventureManageCards')?.addEventListener('click', () => {
+    window.AdventureDeckCatalog?.openManager?.({
+      gmData: parentGM()?.data || null,
+      onSave: () => {
+        // Re-normalize against the updated catalog so removed card IDs drop cleanly.
+        state.adventureDeck = normalizeAdventureDeck(state.adventureDeck);
+        saveAdventureDeck();
+      },
+    });
+  });
+  if (window.AdventureDeckCatalog?.loadCatalog) {
+    window.AdventureDeckCatalog.loadCatalog(parentGM()?.data || null)
+      .then(() => {
+        state.adventureDeck = normalizeAdventureDeck(state.adventureDeck);
+        renderAdventureDeck();
+        notifyAdventureDeckChanged();
+      })
+      .catch(() => {});
   }
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
-    if(event.data?.type==='gm-open-tool-panel' && event.data.panel==='chat'){
-      setToolPanel('chat', false);
+    if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck'].includes(event.data.panel)){
+      setToolPanel(event.data.panel, false);
       return;
     }
     if(event.data?.type==='gm-session-restore-tools' && event.data.state){
@@ -3033,6 +3454,18 @@
   });
   window.WildCardTools = window.WildCardTools || {};
   window.WildCardTools.captureSessionState = () => JSON.parse(JSON.stringify(state));
+  window.WildCardTools.getAdventureDeckSummary = () => {
+    const adv = ensureAdventureDeckState();
+    const catalog = window.AdventureDeckCatalog;
+    return {
+      players: (adv.players || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        documentPath: String(p.documentPath || ''),
+        cards: (p.cards || []).map(id => catalog?.getCardById?.(id)).filter(Boolean),
+      })),
+    };
+  };
   window.WildCardTools.restoreSessionState = (saved) => {
     if (!saved || !Array.isArray(saved.combatants)) return false;
     try { state = JSON.parse(JSON.stringify(saved)); } catch { return false; }
@@ -3194,7 +3627,7 @@
     if(!confirm('Clear all combatants and reset the round?'))return;
     activeJokerRevealIds=[];
     resetDicePool();
-    state={round:0,combatants:[],activeId:null,initiativeDeck:null,extraDeck:shuffledDeck(),extraDiscard:[],cardDraws:[],activeToolPanel:state.activeToolPanel,chase:normalizeChase(null),dramaticTask:normalizeDramaticTask(null)};
+    state={round:0,combatants:[],activeId:null,initiativeDeck:null,extraDeck:shuffledDeck(),extraDiscard:[],cardDraws:[],activeToolPanel:state.activeToolPanel,chase:normalizeChase(null),dramaticTask:normalizeDramaticTask(null),adventureDeck:normalizeAdventureDeck(null)};
     save();render();
   });
   window.addEventListener('message',event=>{

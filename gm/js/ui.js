@@ -3242,6 +3242,105 @@
     return strip;
   }
 
+  function renderCurrentDocumentAdventureCards(activeDocument) {
+    const docPath = String(activeDocument?.path || '').trim();
+    const docType = String(activeDocument?.type || '').toLowerCase();
+    if (docType !== 'character' && !/^characters\//i.test(docPath)) return null;
+
+    const strip = document.createElement('section');
+    strip.className = 'doc-adventure-cards-strip';
+    strip.dataset.documentPath = docPath;
+
+    const normalizeName = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const docNameKey = normalizeName(activeDocument?.name || docPath.split('/').pop()?.replace(/\.md$/i, ''));
+
+    const getAssignedCards = () => {
+      try {
+        const toolsWin = getToolsTarget();
+        const summary = toolsWin?.WildCardTools?.getAdventureDeckSummary?.();
+        if (summary && Array.isArray(summary.players)) {
+          const match = summary.players.find((p) =>
+            (p.documentPath && p.documentPath === docPath) ||
+            (docNameKey && normalizeName(p.name) === docNameKey)
+          );
+          return Array.isArray(match?.cards) ? match.cards : [];
+        }
+      } catch {}
+      try {
+        const savedTools = JSON.parse(localStorage.getItem('wildcard-table-v1') || 'null');
+        const players = savedTools?.adventureDeck?.players;
+        if (!Array.isArray(players)) return [];
+        const match = players.find((p) =>
+          (p.documentPath && p.documentPath === docPath) ||
+          (docNameKey && normalizeName(p.name) === docNameKey)
+        );
+        if (!match || !Array.isArray(match.cards)) return [];
+        let catalogList = [];
+        try {
+          const rawCustom = JSON.parse(localStorage.getItem('gm-adventure-cards-v1') || 'null');
+          if (Array.isArray(rawCustom?.cards)) catalogList = rawCustom.cards;
+        } catch {}
+        const byId = new Map(catalogList.map((c) => [c.id, c]));
+        return match.cards.map((id) => byId.get(id) || { id, name: String(id).replace(/^swade-core-/i, '').replace(/-/g, ' '), flavor: '', power: '' });
+      } catch {
+        return [];
+      }
+    };
+
+    const openAdventureDeckTool = () => {
+      setWorkspaceMode('tools');
+      sendToolsMessage({ type: 'gm-open-tool-panel', panel: 'adventure-deck' });
+      if (isMobileSidebarViewport()) setMobileSidebarOpen(false);
+    };
+
+    const renderContents = () => {
+      const cards = getAssignedCards();
+      strip.replaceChildren();
+      strip.hidden = !cards.length;
+      if (!cards.length) return;
+
+      const head = document.createElement('div');
+      head.className = 'doc-adventure-cards-head';
+      const title = document.createElement('span');
+      title.className = 'doc-adventure-cards-title';
+      title.textContent = `Adventure Cards (${cards.length})`;
+      const openLink = document.createElement('button');
+      openLink.type = 'button';
+      openLink.className = 'doc-adventure-cards-link';
+      openLink.textContent = 'View in Adventure Deck →';
+      openLink.addEventListener('click', openAdventureDeckTool);
+      head.append(title, openLink);
+
+      const list = document.createElement('div');
+      list.className = 'doc-adventure-cards-list';
+      cards.forEach((card) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'doc-adventure-card-chip';
+        chip.textContent = card.name || 'Adventure Card';
+        const tipParts = [card.name];
+        if (card.flavor) tipParts.push(`"${card.flavor}"`);
+        if (card.power) tipParts.push(card.power);
+        chip.title = tipParts.filter(Boolean).join(' — ');
+        chip.addEventListener('click', openAdventureDeckTool);
+        list.appendChild(chip);
+      });
+
+      strip.append(head, list);
+    };
+
+    renderContents();
+    const onUpdated = () => {
+      if (!strip.isConnected) {
+        window.removeEventListener('gm-adventure-deck-updated', onUpdated);
+        return;
+      }
+      renderContents();
+    };
+    window.addEventListener('gm-adventure-deck-updated', onUpdated);
+    return strip;
+  }
+
   function renderCurrentPanel() {
     const panelBody = dom.sidebarCurrentPanelBodyEl;
     if (!panelBody || panelBody.dataset.rendered === 'true') return;
@@ -3365,6 +3464,8 @@
     const statusStrip = renderCurrentDocumentStatusStrip(activeDocument);
     if (statusStrip) panelBody.appendChild(statusStrip);
     panelBody.appendChild(panels);
+    const advCardsStrip = renderCurrentDocumentAdventureCards(activeDocument);
+    if (advCardsStrip) panelBody.appendChild(advCardsStrip);
     syncDisplayDocButtons();
     panelBody.dataset.rendered = 'true';
 

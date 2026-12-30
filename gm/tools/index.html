@@ -59,9 +59,9 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v127-20261229">
-  <link rel="stylesheet" href="styles.css?v=gm-v127-20261229">
-  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v127-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v128-20261229">
+  <link rel="stylesheet" href="styles.css?v=gm-v128-20261229">
+  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v128-20261229">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
   <header class="topbar">
@@ -74,6 +74,7 @@
     <button type="button" class="tool-tab active" id="initiativeTab" role="tab" aria-selected="true" aria-controls="initiativePanel" data-tool-panel="initiative">Initiative</button>
     <button type="button" class="tool-tab" id="diceTab" role="tab" aria-selected="false" aria-controls="dicePanel" data-tool-panel="dice">Dice</button>
     <button type="button" class="tool-tab" id="deckTab" role="tab" aria-selected="false" aria-controls="deckPanel" data-tool-panel="deck">Deck</button>
+    <button type="button" class="tool-tab" id="adventureDeckTab" role="tab" aria-selected="false" aria-controls="adventureDeckPanel" data-tool-panel="adventure-deck">Adventure Deck</button>
     <button type="button" class="tool-tab" id="chaseTab" role="tab" aria-selected="false" aria-controls="chasePanel" data-tool-panel="chase">Chase</button>
     <button type="button" class="tool-tab" id="dramaticTab" role="tab" aria-selected="false" aria-controls="dramaticPanel" data-tool-panel="dramatic">Dramatic Task</button>
     <button type="button" class="tool-tab" id="cluesTab" role="tab" aria-selected="false" aria-controls="cluesPanel" data-tool-panel="clues">Clues &amp; NPCs</button>
@@ -152,6 +153,47 @@
         <button class="text-button reshuffle-button" id="reshuffleDrawDeck">Reshuffle this deck</button>
       </section>
     </aside>
+    <section class="panel adventure-deck-panel" id="adventureDeckPanel" role="tabpanel" aria-labelledby="adventureDeckTab adventureDeckTitle">
+      <div class="panel-heading">
+        <div><div class="eyebrow">ACTION &amp; STORY CARDS</div><h1 id="adventureDeckTitle">Adventure Deck</h1></div>
+        <div class="panel-heading-actions adventure-deck-head-actions">
+          <span class="adventure-deck-count" id="adventureDeckRemaining">45 cards in deck</span>
+          <button type="button" class="button button-secondary" id="adventureManageCards">Manage cards</button>
+          <button type="button" class="button button-secondary" id="adventureReshuffleAll">Reshuffle all</button>
+        </div>
+      </div>
+      <div class="adventure-rank-reminder" role="note">
+        <strong>Cards per Rank:</strong> Novice: 1 · Seasoned: 2 · Veteran: 3 · Heroic: 4 · Legendary: 5
+      </div>
+      <div class="adventure-setup-grid">
+        <fieldset class="adventure-sets-field">
+          <legend>DECK SETS</legend>
+          <div class="adventure-sets-list" id="adventureSetsList"></div>
+        </fieldset>
+        <div class="adventure-deal-controls">
+          <label class="adventure-per-player-label" for="adventureCardsPerPlayer">
+            <span>CARDS PER PLAYER</span>
+            <input id="adventureCardsPerPlayer" type="number" min="1" max="10" value="1">
+          </label>
+          <button type="button" class="button button-primary" id="adventureDealCards">Deal cards</button>
+        </div>
+      </div>
+      <form class="add-form adventure-add-form" id="adventureAddPlayerForm">
+        <label class="sr-only" for="adventurePlayerName">Player name</label>
+        <input id="adventurePlayerName" maxlength="64" placeholder="Add player or character name…" autocomplete="off">
+        <button class="button button-primary" type="submit">＋ Add player</button>
+        <button class="button button-secondary import-open-button" id="importOpenAdventurePlayers" type="button" hidden>Import open</button>
+      </form>
+      <div class="import-open-status" id="adventureImportOpenStatus" role="status" aria-live="polite" hidden></div>
+      <div class="adventure-players-list" id="adventurePlayersList" aria-live="polite"></div>
+      <section class="adventure-discard-section" aria-labelledby="adventureDiscardHeading">
+        <div class="adventure-discard-head">
+          <h2 id="adventureDiscardHeading">Discard history</h2>
+          <button type="button" class="text-button" id="adventureClearDiscard">Clear history</button>
+        </div>
+        <div class="adventure-discard-list" id="adventureDiscardList"></div>
+      </section>
+    </section>
     <section class="panel chase-panel" id="chasePanel" role="tabpanel" aria-labelledby="chaseTab chaseTitle">
       <div class="panel-heading">
         <div><div class="eyebrow">THE PURSUIT</div><h1 id="chaseTitle">Chase</h1></div>
@@ -437,7 +479,8 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="app.js?v=gm-v127-20261229"></script>
-  <script src="clues.js?v=gm-v127-20261229"></script>
+  <script src="adventure-deck.js?v=gm-v128-20261229"></script>
+  <script src="app.js?v=gm-v128-20261229"></script>
+  <script src="clues.js?v=gm-v128-20261229"></script>
 </body>
 </html>

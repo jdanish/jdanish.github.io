@@ -6726,3 +6726,13 @@ html[data-theme="light"] .gm-folder-tree-head{border-bottom-color:#e2e8f0;color:
 html[data-theme="light"] .gm-folder-tree-item{color:#1e293b}
 html[data-theme="light"] .gm-folder-tree-item.is-active{background:#dbeafe;border-color:#60a5fa;color:#1e3a8a}
 @media (max-width:640px){.gm-folder-split{grid-template-columns:1fr;max-height:none}}
+
+/* Character note Adventure Cards summary strip */
+.doc-adventure-cards-strip{margin-top:16px;padding:10px 12px;border:1px solid var(--line);border-top:2px solid var(--accent-strong,#4f8cff);border-radius:9px;background:var(--panel-2)}
+.doc-adventure-cards-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.doc-adventure-cards-title{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.doc-adventure-cards-link{background:none;border:0;padding:0;color:var(--accent-strong,#69a2ff);font-size:12px;font-weight:600;cursor:pointer}
+.doc-adventure-cards-link:hover{text-decoration:underline}
+.doc-adventure-cards-list{display:flex;flex-wrap:wrap;gap:6px}
+.doc-adventure-card-chip{padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
+.doc-adventure-card-chip:hover{border-color:var(--accent-strong,#69a2ff)}
