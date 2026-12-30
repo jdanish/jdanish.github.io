@@ -1900,6 +1900,14 @@
         resetEntryForm();
       } else {
         editingId = '';
+        if (kindSelect) {
+          const defaultKind = activeKindFilter && activeKindFilter !== 'all'
+            && Array.from(kindSelect.options).some((opt) => opt.value === activeKindFilter)
+            ? activeKindFilter
+            : 'pc';
+          kindSelect.value = defaultKind;
+          syncStatusDropdown(kindSelect, statusSelect);
+        }
         $('#clueEntrySubmit').textContent = 'Save entry';
         setEntryFormOpen(true);
         $('#clueEntryName')?.focus();

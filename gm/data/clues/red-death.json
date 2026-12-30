@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798650778031,
+  "updatedAt": 1798673205640,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -98,6 +98,15 @@
       "kind": "pc",
       "name": "Mar Tha’stewrt",
       "status": "Active",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_myarkg7l_zwpxv",
+      "kind": "location",
+      "name": "The Ship",
+      "status": "Unvisited",
       "summary": "",
       "notePath": "",
       "playerSafe": true
@@ -199,6 +208,14 @@
       "label": "AKA",
       "summary": "",
       "playerSafe": true
+    },
+    {
+      "id": "l_myarkt14_541of",
+      "fromId": "__the_party__",
+      "toId": "e_myarkg7l_zwpxv",
+      "label": "Lives on",
+      "summary": "",
+      "playerSafe": true
     }
   ],
   "networkLayout": {
@@ -212,8 +229,8 @@
         "y": 56.5
       },
       "e_my7i4wwn_xmtld": {
-        "x": 443.3,
-        "y": 213.3
+        "x": 290.6,
+        "y": 191.1
       },
       "e_my7i43k1_7kl4y": {
         "x": 33.6,
@@ -250,11 +267,15 @@
       "e_my9nkkhh_4zu0g": {
         "x": -254.6,
         "y": 474.1
+      },
+      "e_myarkg7l_zwpxv": {
+        "x": -247.1,
+        "y": 43.4
       }
     },
     "viewBox": {
-      "x": -260.7,
-      "y": 24.6,
+      "x": -250.1,
+      "y": -12.4,
       "w": 891.3,
       "h": 495.2
     }
