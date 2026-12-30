@@ -275,10 +275,16 @@
         dom.textEl.style.display = 'none';
         dom.editor.codemirror?.getWrapperElement?.()?.classList.add('sidebar-notes-codemirror');
         dom.editor.codemirror?.on?.('change', handleInput);
-        dom.editor.codemirror?.setOption?.('extraKeys', {
-          'Ctrl-S': () => window.GM.storage?.saveState?.(),
-          'Cmd-S': () => window.GM.storage?.saveState?.(),
-        });
+        if (dom.editor.codemirror?.setOption) {
+          const existingKeys = dom.editor.codemirror.getOption('extraKeys') || {};
+          const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
+          dom.editor.codemirror.setOption('extraKeys', {
+            ...existingKeys,
+            ...(hasContinueCmd ? { Enter: 'newlineAndIndentContinueMarkdownList' } : {}),
+            'Ctrl-S': () => window.GM.storage?.saveState?.(),
+            'Cmd-S': () => window.GM.storage?.saveState?.(),
+          });
+        }
         window.setTimeout(refreshEditor, 0);
       } else if (window.CodeMirror) {
         dom.editorMode = 'codemirror';
@@ -294,7 +300,11 @@
         dom.textEl.style.display = 'none';
         dom.editor.getWrapperElement?.()?.classList.add('sidebar-notes-codemirror');
         dom.editor.on('change', handleInput);
+        const existingKeys = dom.editor.getOption('extraKeys') || {};
+        const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
         dom.editor.setOption?.('extraKeys', {
+          ...existingKeys,
+          ...(hasContinueCmd ? { Enter: 'newlineAndIndentContinueMarkdownList' } : {}),
           'Ctrl-S': () => window.GM.storage?.saveState?.(),
           'Cmd-S': () => window.GM.storage?.saveState?.(),
         });

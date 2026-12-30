@@ -4626,11 +4626,17 @@
           const cm = sidebarMarkdownEditorState.editor.codemirror;
           cm?.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm?.on('change', () => setDirty(true));
-          cm?.setOption?.('extraKeys', {
-            'Ctrl-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
-            'Cmd-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
-            Esc: () => window.GM.popup?.hide?.(),
-          });
+          if (cm?.setOption) {
+            const existingKeys = cm.getOption('extraKeys') || {};
+            const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
+            cm.setOption('extraKeys', {
+              ...existingKeys,
+              ...(hasContinueCmd ? { Enter: 'newlineAndIndentContinueMarkdownList' } : {}),
+              'Ctrl-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
+              'Cmd-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
+              Esc: () => window.GM.popup?.hide?.(),
+            });
+          }
           sidebarMarkdownEditorState.editor.codemirror?.focus?.();
           window.setTimeout(() => {
             try {
@@ -4655,7 +4661,11 @@
           const cm = sidebarMarkdownEditorState.editor;
           cm.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm.on('change', () => setDirty(true));
+          const existingKeys = cm.getOption('extraKeys') || {};
+          const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
           cm.setOption('extraKeys', {
+            ...existingKeys,
+            ...(hasContinueCmd ? { Enter: 'newlineAndIndentContinueMarkdownList' } : {}),
             'Ctrl-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
             'Cmd-S': () => saveMarkdown().catch((err) => showAppAlert(`Could not save document: ${err?.message || err}`)),
             Esc: () => window.GM.popup?.hide?.(),
