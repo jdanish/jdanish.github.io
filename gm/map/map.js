@@ -1270,6 +1270,7 @@
       $('sceneName')?.value?.trim()
     );
   }
+  // Hide the dirty status badge when the map is closed or has no meaningful content.
   function updateSceneFileDirtyStatus() {
     const badge = $('sceneFileStatus');
     const saveBtn = $('saveScene');
@@ -2094,6 +2095,7 @@
     status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Hold and move on the map to show everyone your pointer.' : next === 'shift-bg' ? 'Use arrow keys to shift the background image (hold Shift for 10 px steps). Press Esc when done.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
+  // Shift-bg mode nudges the background image for grid alignment (1 px steps, 10 px with Shift, Esc exits).
   document.addEventListener('keydown', (event) => {
     if (mode !== 'shift-bg') return;
     const target = event.target;
@@ -3383,6 +3385,7 @@
       dlg.showModal();
     });
   }
+  // Caches resolved thumbnail URLs/colors per saved map path; cleared whenever maps refresh or move.
   const scenePreviewCache = new Map();
   async function resolveScenePreview(path) {
     if (scenePreviewCache.has(path)) return scenePreviewCache.get(path);

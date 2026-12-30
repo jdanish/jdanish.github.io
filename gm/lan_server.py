@@ -794,6 +794,8 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save dice history: {error}"}); return
             self.send_json(200, {"history": history}); return
+        # Atomic server-side draw from the shared extra deck so concurrent GM/player draws
+        # do not overwrite each other; stamps deckUpdatedAt so the GM poll merges newer draws.
         if path == "/api/deck-draw":
             reason = str(body.get("reason", "")).strip()[:120]
             target = data_path("system/tools/lan-active.json")
@@ -855,6 +857,8 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not draw a card: {error}"}); return
             self.send_json(200, {"ok": True, "state": state, "draw": draw, "revision": rev}); return
+        # Allows LAN players to reposition chase tokens along slots 0-8 without mutating
+        # the full tools state (dealing cards and editing participants remain GM-only).
         if path == "/api/chase-move":
             participant_id = str(body.get("id", "")).strip()
             try:
@@ -921,6 +925,8 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as error:
                 self.send_json(500, {"error": f"Could not save chat message: {error}"}); return
             self.send_json(200, {"message": message}); return
+        # Accepts an optional subfolder path (clamped inside images/) so imports land in the
+        # currently selected gallery folder while deduplicating identical image content.
         if path == "/api/asset":
             content_type = str(body.get("contentType", "")).strip().lower()
             raw_name = str(body.get("name", "image")).replace("\\", "/").split("/")[-1]
@@ -1059,6 +1065,8 @@ class Handler(SimpleHTTPRequestHandler):
             target.mkdir(parents=True, exist_ok=True)
             write_manifest()
             self.send_json(200, {"ok": True, "path": name}); return
+        # Moves a subfolder within its own top-level root (e.g. images/ or maps/) so folders
+        # can never be dragged across unrelated roots or above their base folder.
         if path == "/api/directory/move":
             try:
                 old_rel = clean_path(body.get("oldPath", ""))
@@ -1197,6 +1205,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not user: return
         try: body = self.body_json()
         except (ValueError, json.JSONDecodeError) as error: self.send_json(400, {"error": str(error)}); return
+        # GM-only state push for the read-only Player Display popout and remote LAN displays.
         if path == "/api/display-state":
             if user.get("role") != "gm":
                 self.send_json(403, {"error": "Only the GM can update the display window."}); return

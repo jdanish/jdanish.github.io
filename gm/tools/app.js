@@ -779,6 +779,8 @@
         if (!remote || !Array.isArray(remote.combatants)) return;
         const remoteSig = stableJson(remote);
         if (lan.me.role === 'gm') {
+          // Merge server-stamped deck draws before the GM poll publishes local state, so player
+          // draws made via /api/deck-draw are never clobbered by a stale GM snapshot.
           const remoteDeckUpdated = Number(remote.deckUpdatedAt) || 0;
           const localDeckUpdated = Number(state.deckUpdatedAt) || 0;
           if (remoteDeckUpdated > localDeckUpdated) {
@@ -791,6 +793,7 @@
             lastPublishedToolsSignature = stableJson(state);
             return;
           }
+          // Same timestamp guard for player chase token moves made via /api/chase-move.
           const remoteChaseUpdated = Number(remote.chaseUpdatedAt) || 0;
           const localChaseUpdated = Number(state.chaseUpdatedAt) || 0;
           if (remoteChaseUpdated > localChaseUpdated && remote.chase && typeof remote.chase === 'object') {
@@ -1672,6 +1675,7 @@
     const targetWin = hostWindow() || window;
     return Boolean(targetWin.matchMedia && targetWin.matchMedia(PHONE_DISPLAY_MEDIA).matches);
   }
+  // Shared helper syncing Display toggle buttons across Initiative, Deck, and Dramatic Task.
   function syncDisplayToggleButton(selector, visible, showTitle, hideTitle) {
     const btn = $(selector);
     if (!btn) return;
@@ -1714,6 +1718,7 @@
     syncDeckDisplayToggle();
     syncDramaticDisplayToggle();
   }
+  // Normalizes a card object into the flat payload shape expected by js/display.js.
   function serializeDisplayCard(card) {
     if (!card) {
       return { hasCard: false, cardText: '···', suitSymbol: '', isRed: false, isJoker: false, label: '' };
@@ -2913,6 +2918,7 @@
     const nextIndex=(currentIndex+direction+inRound.length)%inRound.length;
     state.activeId=inRound[nextIndex].id;save();render();
   }
+  // In LAN mode, routes draws through atomic /api/deck-draw so concurrent player and GM draws merge cleanly.
   async function drawExtraCard() {
     const reason=$('#drawReason').value.trim();
     const lan = parentGM()?.lan;

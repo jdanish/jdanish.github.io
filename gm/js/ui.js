@@ -347,6 +347,8 @@
     }
   }
 
+  // Opens the Player Display popout; when no map is loaded, prompts for a fallback background image
+  // (onSelect is async and awaits resolveAssetUrl so no Promise leaks into BroadcastChannel/postMessage).
   async function openDisplayPopout() {
     if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
     if (isDisplayPopoutOpen()) { try { displayPopoutWindow.focus(); } catch {} return; }
@@ -4627,6 +4629,8 @@
           cm?.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm?.on('change', () => setDirty(true));
           if (cm?.setOption) {
+            // Merge with existing extraKeys so EasyMDE's default Enter binding
+            // (newlineAndIndentContinueMarkdownList) is preserved instead of overwritten.
             const existingKeys = cm.getOption('extraKeys') || {};
             const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
             cm.setOption('extraKeys', {
@@ -4661,6 +4665,7 @@
           const cm = sidebarMarkdownEditorState.editor;
           cm.getWrapperElement()?.classList.add('sidebar-md-codemirror');
           cm.on('change', () => setDirty(true));
+          // Preserve existing CodeMirror extraKeys and enable Markdown list continuation on Enter.
           const existingKeys = cm.getOption('extraKeys') || {};
           const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
           cm.setOption('extraKeys', {
@@ -6541,6 +6546,7 @@
     return formatImageMarkup(imagePath, rawLabel, resolvedDims, format);
   }
 
+  // True when an image is rendered smaller than its natural dimensions so the lightbox is helpful.
   function isImageScaledDown(img) {
     if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) return false;
     const rect = img.getBoundingClientRect();
@@ -6548,6 +6554,7 @@
     return img.naturalWidth > rect.width + 2 || img.naturalHeight > rect.height + 2;
   }
 
+  // Opens a modal full-size preview for gallery thumbnails and scaled-down sidebar images.
   function openImageLightbox(src, { title = '', alt = '' } = {}) {
     const cleanSrc = String(src || '').trim();
     if (!cleanSrc) return;

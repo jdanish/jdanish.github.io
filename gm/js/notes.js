@@ -276,6 +276,8 @@
         dom.editor.codemirror?.getWrapperElement?.()?.classList.add('sidebar-notes-codemirror');
         dom.editor.codemirror?.on?.('change', handleInput);
         if (dom.editor.codemirror?.setOption) {
+          // Merge with existing extraKeys so EasyMDE's default Enter binding
+          // (newlineAndIndentContinueMarkdownList) is preserved instead of overwritten.
           const existingKeys = dom.editor.codemirror.getOption('extraKeys') || {};
           const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
           dom.editor.codemirror.setOption('extraKeys', {
@@ -300,6 +302,7 @@
         dom.textEl.style.display = 'none';
         dom.editor.getWrapperElement?.()?.classList.add('sidebar-notes-codemirror');
         dom.editor.on('change', handleInput);
+        // Preserve existing CodeMirror extraKeys and enable Markdown list continuation on Enter.
         const existingKeys = dom.editor.getOption('extraKeys') || {};
         const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
         dom.editor.setOption?.('extraKeys', {

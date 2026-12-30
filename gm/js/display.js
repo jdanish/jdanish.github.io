@@ -32,6 +32,7 @@
   let lastLanUpdatedAt = 0;
   let lanPollTimer = 0;
   let lanPollFailures = 0;
+  // Tracks which mutually exclusive right-hand panel mode is active ('doc', 'deck', 'dramatic', or '').
   let activeRightPanelMode = '';
 
   function applyTheme(theme) {
@@ -203,6 +204,7 @@
     return parsed.innerHTML;
   }
 
+  // Sets or clears the fallback display background image (rejecting unsafe javascript: URLs).
   function setBgImage(bg) {
     if (!bgImageEl) return;
     const url = String(bg?.url || '').trim();
@@ -215,6 +217,7 @@
     bgImageEl.hidden = false;
   }
 
+  // Returns true once the synced map has any visible content, used to auto-clear the bg prompt.
   function sceneHasVisibleContent(scene) {
     if (!scene || typeof scene !== 'object') return false;
     return Boolean(
@@ -417,6 +420,8 @@
     } catch {}
   }
 
+  // Makes overlay panels draggable by their header, clamped to the viewport, and persisted in localStorage;
+  // double-clicking the header resets the panel to its default corner position.
   function makePanelDraggable(panel, handle, storageKey) {
     if (!panel || !handle) return;
     let dragging = null;

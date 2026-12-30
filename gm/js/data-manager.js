@@ -280,6 +280,7 @@
     }
   }
 
+  // Imports an image into images/ or an explicit subfolder inside images/ (local FS or LAN server).
   async function importImageFile(file, options = {}) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!file || !String(file.type || '').toLowerCase().startsWith('image/')) {
@@ -724,6 +725,7 @@
     return normalized;
   }
 
+  // Recursively copies a directory tree for local File System Access moves (no native rename API).
   async function copyDirectoryRecursive(srcHandle, dstHandle) {
     for await (const [name, entry] of srcHandle.entries()) {
       if (entry.kind === 'directory') {
@@ -739,6 +741,7 @@
     }
   }
 
+  // Moves a subfolder within its own top-level root (e.g. images/ or maps/) and refuses cross-root moves.
   async function moveDirectory(oldPath, targetParent) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     const oldNormalized = normalizePath(oldPath);
