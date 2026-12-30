@@ -26,7 +26,7 @@ CACHE_NAME_RE = re.compile(
     r"(const\s+CACHE_NAME\s*=\s*['\"]gm-reference-shell-)[^'\"]+(['\"];)"
 )
 ATTR_URL_RE = re.compile(
-    r"""((?:src|href)\s*=\s*["'])([^"'?#]+)\?v=[^"'&#]*([^"']*)(["'])""",
+    r"""((?:src|href)\s*=\s*["'])([^"'#]+)([?&]|&amp;)v=[^"'&#]*([^"']*)(["'])""",
     re.IGNORECASE,
 )
 
@@ -63,11 +63,11 @@ def bump_html(path: Path, version: str) -> int:
 
     def repl(match: re.Match[str]) -> str:
         nonlocal replaced
-        prefix, url, rest, quote = match.groups()
+        prefix, url, sep, rest, quote = match.groups()
         if not is_local_app_url(url):
             return match.group(0)
         replaced += 1
-        return f"{prefix}{url}?v={version}{rest}{quote}"
+        return f"{prefix}{url}{sep}v={version}{rest}{quote}"
 
     new_text = ATTR_URL_RE.sub(repl, text)
     if new_text != text:

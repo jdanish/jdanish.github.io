@@ -755,26 +755,37 @@
       ? (CHAT_ONLY ? 'chat' : (playerViewingPanel || document.body.dataset.activeToolPanel || 'initiative'))
       : (remote.activeToolPanel || 'initiative');
     try { state = JSON.parse(JSON.stringify(remote)); } catch { return false; }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
     setToolPanel(isPlayer ? localPanel : (CHAT_ONLY ? 'chat' : (state.activeToolPanel || 'initiative')), false);
     render();
     updateDiceControls();
+    notifyAdventureDeckChanged();
     return true;
   }
   function setLanPlayerControls() {
     document.body.classList.add('lan-player');
-    const readOnlyPanels = ['initiativePanel', 'dramaticPanel', 'adventureDeckPanel'];
+    const readOnlyPanels = ['initiativePanel', 'dramaticPanel'];
     const disablePanelControls = panel => panel.querySelectorAll('button, input, select, textarea').forEach(control => {
       control.disabled = true;
       control.tabIndex = -1;
     });
+    const observeReadOnlyControls = panel => {
+      disablePanelControls(panel);
+      new MutationObserver(() => disablePanelControls(panel)).observe(panel, { childList: true, subtree: true });
+    };
     readOnlyPanels.forEach(id => {
       const panel = document.getElementById(id);
       if (!panel) return;
       panel.inert = true;
       panel.setAttribute('aria-disabled', 'true');
-      disablePanelControls(panel);
-      new MutationObserver(() => disablePanelControls(panel)).observe(panel, { childList: true, subtree: true });
+      observeReadOnlyControls(panel);
     });
+    const adventureDeckPanel = document.getElementById('adventureDeckPanel');
+    if (adventureDeckPanel) {
+      // Keep interactive controls disabled without making the panel inert so
+      // players can still expand the Rules disclosure.
+      observeReadOnlyControls(adventureDeckPanel);
+    }
     const chasePanel = document.getElementById('chasePanel');
     if (chasePanel) {
       const disableChaseEditControls = () => {
@@ -834,10 +845,8 @@
           await pushLanToolsState(lan, true);
         } else {
           applyRemoteToolsState(result.state, lan.me.role === 'player');
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
           lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
           lastPublishedToolsSignature = stableJson(result.state);
-          notifyAdventureDeckChanged();
         }
       } else if (lan.me.role === 'gm') {
         await pushLanToolsState(lan, true);
@@ -912,6 +921,7 @@
   }
   const playerToolActionGuard = event => {
     if (parentGM()?.lan?.me?.role !== 'player') return;
+    if (event.type === 'click' && event.target?.closest?.('#adventureDeckPanel .adventure-rules-details summary')) return;
     if (event.target?.closest?.('#deckPanel') && !event.target?.closest?.('#reshuffleDrawDeck, #deckDisplayToggle')) return;
     if (event.target?.closest?.('#chaseTrack')) return;
     if (!event.target?.closest?.('#initiativePanel, #deckPanel, #adventureDeckPanel, #chasePanel, #dramaticPanel')) return;
@@ -3365,10 +3375,15 @@
   }
   window.addEventListener('storage',event=>{
     if(event.key===STORAGE_KEY&&event.newValue){
+      const isPlayer = parentGM()?.lan?.me?.role === 'player';
+      const localPanel = isPlayer
+        ? (CHAT_ONLY ? 'chat' : (playerViewingPanel || document.body.dataset.activeToolPanel || 'initiative'))
+        : null;
       state=loadState();
-      setToolPanel(state.activeToolPanel, false);
+      setToolPanel(isPlayer ? localPanel : state.activeToolPanel, false);
       render();
       updateDiceControls();
+      notifyAdventureDeckChanged();
       return;
     }
     if(!event.key?.startsWith('gm_tracker_'))return;
@@ -3718,6 +3733,7 @@
     save();
     setToolPanel(state.activeToolPanel || 'initiative', false);
     render();
+    notifyAdventureDeckChanged();
     return true;
   };
   window.WildCardTools.applyInitiativeStatuses = (path,statuses)=>applyNoteStatuses(path,statuses);

@@ -112,6 +112,7 @@
       setSaveBadge('saved', activeFile ? 'Shared by GM' : 'No active set');
       setStatus('');
       render();
+      notifyCluesUpdated();
     } catch {
       setSaveBadge('error', 'Sync unavailable');
     }
