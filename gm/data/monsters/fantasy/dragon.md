@@ -1,13 +1,13 @@
 ---
 type: monster
 name: Dragon
-portrait: images/dragon.png
+portrait: images/character-images/dragon.png
 statuses: []
 ---
 
 # Dragon
 
-![dragon](images/dragon.png){width=200}
+![dragon](images/character-images/dragon.png){width=200}
 
 Dragons are fire-breathing monsters that bring doom and despair to the villages they ravage. Such creatures should not be fought lightly as they are more than a match for even a party of experienced adventurers. These beasts are quite intelligent as well, and use all of their advantages when confronted by would-be dragon-slayers.
 

@@ -280,11 +280,13 @@
     }
   }
 
-  async function importImageFile(file) {
+  async function importImageFile(file, options = {}) {
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!file || !String(file.type || '').toLowerCase().startsWith('image/')) {
       throw new Error('Choose an image file to import.');
     }
+    const rawFolder = normalizePath(String(options?.folder || 'images'));
+    const targetFolder = (rawFolder === 'images' || rawFolder.startsWith('images/')) ? rawFolder : 'images';
     if (state.lanMode) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const chunks = [];
@@ -297,6 +299,7 @@
         body: JSON.stringify({
           name: file.name || 'image',
           contentType: file.type || 'image/png',
+          folder: targetFolder,
           data,
         }),
       });
@@ -304,7 +307,7 @@
     }
     if (!state.directoryHandle) throw new Error('Connect a writable data folder before importing images.');
     await verifyPermission(state.directoryHandle, true);
-    const imagesDir = await getDirectoryHandle('images', { create: true });
+    const imagesDir = await getDirectoryHandle(targetFolder, { create: true });
     const originalName = String(file.name || 'image').split(/[\\/]/).pop();
     const safeName = originalName
       .normalize('NFKD')
@@ -325,7 +328,7 @@
       for (let offset = 0; offset < bytes.length; offset += 1) {
         if (existingBytes[offset] !== bytes[offset]) { identical = false; break; }
       }
-      if (identical) return `images/${existingName}`;
+      if (identical) return `${targetFolder}/${existingName}`;
     }
 
     for (let index = 1; index <= 999; index += 1) {
@@ -339,7 +342,7 @@
           for (let offset = 0; offset < bytes.length; offset += 1) {
             if (existingBytes[offset] !== bytes[offset]) { identical = false; break; }
           }
-          if (identical) return `images/${name}`;
+          if (identical) return `${targetFolder}/${name}`;
         }
       } catch (error) {
         if (error?.name !== 'NotFoundError') throw error;
@@ -348,7 +351,7 @@
         await writable.write(file);
         await writable.close();
         await refreshManifest();
-        return `images/${name}`;
+        return `${targetFolder}/${name}`;
       }
     }
     throw new Error('Could not find an available image filename.');
@@ -719,6 +722,84 @@
     await verifyPermission(state.directoryHandle, true);
     await getDirectoryHandle(normalized, { create: true });
     return normalized;
+  }
+
+  async function copyDirectoryRecursive(srcHandle, dstHandle) {
+    for await (const [name, entry] of srcHandle.entries()) {
+      if (entry.kind === 'directory') {
+        const subDst = await dstHandle.getDirectoryHandle(name, { create: true });
+        await copyDirectoryRecursive(entry, subDst);
+      } else if (entry.kind === 'file') {
+        const file = await entry.getFile();
+        const dstFile = await dstHandle.getFileHandle(name, { create: true });
+        const writable = await dstFile.createWritable();
+        await writable.write(file);
+        await writable.close();
+      }
+    }
+  }
+
+  async function moveDirectory(oldPath, targetParent) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    const oldNormalized = normalizePath(oldPath);
+    const parentNormalized = normalizePath(targetParent);
+    if (!oldNormalized || !oldNormalized.includes('/')) {
+      throw new Error('The top-level folder cannot be moved.');
+    }
+    const parts = oldNormalized.split('/').filter(Boolean);
+    const rootSeg = parts[0];
+    const folderName = parts[parts.length - 1];
+    if (parentNormalized !== rootSeg && !parentNormalized.startsWith(`${rootSeg}/`)) {
+      throw new Error(`Folders must stay inside ${rootSeg}/.`);
+    }
+    if (parentNormalized === oldNormalized || parentNormalized.startsWith(`${oldNormalized}/`)) {
+      throw new Error('A folder cannot be moved inside itself.');
+    }
+    const newNormalized = `${parentNormalized}/${folderName}`;
+    if (newNormalized === oldNormalized) return { path: oldNormalized, updatedFiles: 0 };
+    if (state.lanMode) {
+      const result = await window.GM.lan.api('/api/directory/move', {
+        method: 'POST',
+        body: JSON.stringify({ oldPath: oldNormalized, targetParent: parentNormalized }),
+      });
+      return { path: result.path || newNormalized, updatedFiles: Number(result.updatedFiles || 0) };
+    }
+    if (!state.directoryHandle) throw new Error('No data folder is connected.');
+    await verifyPermission(state.directoryHandle, true);
+    const srcHandle = await getDirectoryHandle(oldNormalized);
+    const oldParentPath = parts.slice(0, -1).join('/');
+    const oldParentHandle = await getDirectoryHandle(oldParentPath);
+    const dstParentHandle = await getDirectoryHandle(parentNormalized, { create: true });
+    let exists = false;
+    try {
+      await dstParentHandle.getDirectoryHandle(folderName);
+      exists = true;
+    } catch (err) {
+      if (err?.name !== 'NotFoundError') throw err;
+    }
+    if (exists) throw new Error(`A folder already exists at ${newNormalized}.`);
+    const dstHandle = await dstParentHandle.getDirectoryHandle(folderName, { create: true });
+    await copyDirectoryRecursive(srcHandle, dstHandle);
+    await oldParentHandle.removeEntry(folderName, { recursive: true });
+    let updatedFiles = 0;
+    if (rootSeg === 'images') {
+      try {
+        const files = (await listFiles()).filter((p) => /\.(md|json)$/i.test(p) && !/^system\//i.test(p) && p !== 'manifest.json');
+        const oldPref = `${oldNormalized}/`;
+        const newPref = `${newNormalized}/`;
+        for (const f of files) {
+          const text = await readFile(f);
+          if (typeof text === 'string' && text.includes(oldPref)) {
+            await writeFile(f, text.split(oldPref).join(newPref));
+            updatedFiles += 1;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not update all image references after moving folder:', err);
+      }
+    }
+    await refreshManifest();
+    return { path: newNormalized, updatedFiles };
   }
 
   async function readAllFiles() {
@@ -1149,6 +1230,7 @@
     listFiles,
     listDirectoryEntries,
     createDirectory,
+    moveDirectory,
     readAllFiles,
     readTextFiles,
     loadFolderContents,

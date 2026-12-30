@@ -1,7 +1,7 @@
 ---
 type: character
 name: Darq Night
-portrait: images/darqnight_portrait.png
+portrait: images/character-images/darqnight_portrait.png
 statuses: []
 ---
 
@@ -11,7 +11,7 @@ statuses: []
 
 # Darq Night
 
-![darqnight](images/darqnight.png){width=240}
+![darqnight](images/character-images/darqnight.png){width=240}
 
 **Profession**: [[starbreaker_star_marines/25?highlight=COMBAT+ENGINEER|COMBAT ENGINEER]] \
 **Ancestry:** [[starbreaker_core/44?highlight=Nahkyra|Nahkyra]] \

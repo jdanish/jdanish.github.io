@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v115-20261229">
-  <link rel="stylesheet" href="map.css?v=gm-v115-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v120-20261229">
+  <link rel="stylesheet" href="map.css?v=gm-v120-20261229">
 </head>
 <body>
   <main class="map-app">
@@ -38,6 +38,7 @@
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
           <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
+          <button class="tool-button" id="shiftBackground" data-mode="shift-bg" type="button" aria-pressed="false" title="Use arrow keys to shift the background image to align with the grid (hold Shift for 10 px steps)">✥ <span>Shift bg</span></button>
           <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
           <label class="map-color" title="Map background color"><span>Bg</span><input id="backgroundColor" type="color" value="#ffffff" aria-label="Map background color"></label>
           <span class="control-divider" aria-hidden="true"></span>
@@ -378,13 +379,30 @@
         <div><span class="map-kicker">SAVED MAPS</span><h2>Open map</h2></div>
         <button class="dialog-close" id="closeOpenSceneDialog" type="button" aria-label="Close">×</button>
       </header>
-      <p>Choose a saved map to load, rename, or delete.</p>
-      <div class="open-scene-picker-row">
-        <label class="sr-only" for="savedSceneSelect">Saved maps</label>
-        <select id="savedSceneSelect" disabled><option value="">No saved scenes</option></select>
-        <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
+      <p>Click a folder to browse, drag a map onto a folder to move it, or use the actions below.</p>
+      <div class="open-scene-split">
+        <aside class="open-scene-tree-pane" aria-label="Map folders">
+          <div class="open-scene-pane-head">
+            <span>Folders</span>
+            <div class="open-scene-pane-actions">
+              <button class="tool-button" id="moveMapFolderButton" type="button" disabled title="Move selected folder to another folder" aria-label="Move selected folder">⇄</button>
+              <button class="tool-button" id="newMapFolderButton" type="button" disabled title="Create a new subfolder inside maps/">+ Folder</button>
+            </div>
+          </div>
+          <div class="open-scene-tree-list" id="savedSceneFolderTree" role="tree"></div>
+        </aside>
+        <section class="open-scene-list-pane" aria-label="Saved maps">
+          <div class="open-scene-pane-head">
+            <span id="savedSceneListHeading">All maps</span>
+            <button class="tool-button" id="refreshScenes" type="button" disabled title="Refresh saved scenes">↻</button>
+          </div>
+          <div class="open-scene-items" id="savedSceneList" role="listbox"></div>
+        </section>
       </div>
+      <select id="savedSceneFolderSelect" hidden disabled><option value="__all__">All folders</option><option value="maps">maps/</option></select>
+      <select id="savedSceneSelect" hidden disabled><option value="">No saved scenes</option></select>
       <div class="open-scene-manage-row">
+        <button class="tool-button" id="moveSceneButton" type="button" disabled title="Move the selected saved map to another folder">Move to…</button>
         <button class="tool-button" id="renameSceneButton" type="button" disabled title="Rename the selected saved map">Rename map</button>
         <button class="tool-button danger-action" id="deleteSceneButton" type="button" disabled title="Delete the selected saved map">Delete map</button>
       </div>
@@ -394,6 +412,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v115-20261229"></script>
+  <script src="map.js?v=gm-v120-20261229"></script>
 </body>
 </html>

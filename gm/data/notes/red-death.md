@@ -11,7 +11,7 @@ My character: [[note:characters/darq-night.md|Darq Night]]
 
 ### Spatula
 
-![spatula](images/spatula.png){width=240}
+![spatula](images/character-images/spatula.png){width=240}
 
 Chef killer with the knives, grifter so be careful ;)
 

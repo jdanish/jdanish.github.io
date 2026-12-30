@@ -917,8 +917,15 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_json(400, {"error": "Image file is empty."}); return
             if len(payload) > MAX_IMAGE_BYTES:
                 self.send_json(413, {"error": "Image is too large (max 20 MB)."} ); return
+            raw_folder = str(body.get("folder", "") or "").strip()
             try:
-                images_dir = data_path("images")
+                folder_rel = clean_path(raw_folder) if raw_folder else "images"
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)}); return
+            if folder_rel != "images" and not folder_rel.startswith("images/"):
+                self.send_json(400, {"error": "Images must be saved inside images/."}); return
+            try:
+                images_dir = data_path(folder_rel)
                 with STATE_LOCK:
                     images_dir.mkdir(parents=True, exist_ok=True)
                     for existing in sorted(images_dir.iterdir()):
@@ -926,13 +933,13 @@ class Handler(SimpleHTTPRequestHandler):
                             continue
                         try:
                             if existing.stat().st_size == len(payload) and existing.read_bytes() == payload:
-                                self.send_json(200, {"path": f"images/{existing.name}", "revision": REVISION}); return
+                                self.send_json(200, {"path": f"{folder_rel}/{existing.name}", "revision": REVISION}); return
                         except OSError:
                             continue
                     chosen = ""
                     for index in range(1, 1000):
                         candidate_name = f"{base}{ext}" if index == 1 else f"{base}-{index}{ext}"
-                        candidate_path = data_path(f"images/{candidate_name}")
+                        candidate_path = data_path(f"{folder_rel}/{candidate_name}")
                         if not candidate_path.exists():
                             atomic_write_bytes(candidate_path, payload)
                             chosen = candidate_name
@@ -944,7 +951,7 @@ class Handler(SimpleHTTPRequestHandler):
                     rev = REVISION
             except (OSError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not save image: {error}"}); return
-            self.send_json(200, {"path": f"images/{chosen}", "revision": rev}); return
+            self.send_json(200, {"path": f"{folder_rel}/{chosen}", "revision": rev}); return
         if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
         if path == "/api/asset/rename":
             try:
@@ -1019,6 +1026,67 @@ class Handler(SimpleHTTPRequestHandler):
             target.mkdir(parents=True, exist_ok=True)
             write_manifest()
             self.send_json(200, {"ok": True, "path": name}); return
+        if path == "/api/directory/move":
+            try:
+                old_rel = clean_path(body.get("oldPath", ""))
+                target_parent = clean_path(body.get("targetParent", ""))
+            except ValueError as error:
+                self.send_json(400, {"error": str(error)}); return
+            if not old_rel or "/" not in old_rel:
+                self.send_json(400, {"error": "The top-level folder cannot be moved."}); return
+            root_seg, folder_name = old_rel.split("/", 1)[0], old_rel.rsplit("/", 1)[-1]
+            if target_parent != root_seg and not target_parent.startswith(f"{root_seg}/"):
+                self.send_json(400, {"error": f"Folders must stay inside {root_seg}/."}); return
+            if target_parent == old_rel or target_parent.startswith(f"{old_rel}/"):
+                self.send_json(400, {"error": "A folder cannot be moved inside itself."}); return
+            new_rel = f"{target_parent}/{folder_name}"
+            if new_rel == old_rel:
+                self.send_json(200, {"ok": True, "path": old_rel, "updatedFiles": 0, "revision": REVISION}); return
+            old_dir = data_path(old_rel)
+            new_dir = data_path(new_rel)
+            if not old_dir.is_dir():
+                self.send_json(404, {"error": f"Folder not found: {old_rel}"}); return
+            if new_dir.exists():
+                self.send_json(409, {"error": f"A folder already exists at {new_rel}."}); return
+            updated_files = 0
+            try:
+                with STATE_LOCK:
+                    new_dir.parent.mkdir(parents=True, exist_ok=True)
+                    old_dir.rename(new_dir)
+                    if root_seg == "images":
+                        encoded_old = "/".join(urllib.parse.quote(p) for p in old_rel.split("/")) + "/"
+                        encoded_new = "/".join(urllib.parse.quote(p) for p in new_rel.split("/")) + "/"
+                        plain_old = old_rel + "/"
+                        plain_new = new_rel + "/"
+                        variants = [(plain_old, plain_new)]
+                        if encoded_old != plain_old:
+                            variants.append((encoded_old, encoded_new))
+                        for candidate in DATA_ROOT.rglob("*"):
+                            if not candidate.is_file() or candidate.suffix.lower() not in (".md", ".json"):
+                                continue
+                            try:
+                                rel_cand = candidate.relative_to(DATA_ROOT).as_posix()
+                            except ValueError:
+                                continue
+                            if rel_cand == "manifest.json" or rel_cand.startswith("system/"):
+                                continue
+                            try:
+                                text = candidate.read_text(encoding="utf-8")
+                            except (OSError, UnicodeDecodeError):
+                                continue
+                            updated = text
+                            for src_pref, dst_pref in variants:
+                                if src_pref in updated:
+                                    updated = updated.replace(src_pref, dst_pref)
+                            if updated != text:
+                                atomic_write_text(candidate, updated)
+                                updated_files += 1
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except OSError as error:
+                self.send_json(500, {"error": f"Could not move folder: {error}"}); return
+            self.send_json(200, {"ok": True, "path": new_rel, "updatedFiles": updated_files, "revision": rev}); return
         if path == "/api/admin/player":
             name = str(body.get("name", "")).strip(); password = str(body.get("password", ""))
             if not name or name.casefold() == "gm" or len(name) > 50: self.send_json(400, {"error": "Enter a player name (not GM)."}); return

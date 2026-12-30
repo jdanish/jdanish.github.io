@@ -33,7 +33,7 @@
       volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
     };
   }
-  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', backgroundOffsetX: 0, backgroundOffsetY: 0, sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
   function normalizeSceneState(raw, overrides = {}) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const grid = { ...initial.grid, ...(src.grid || {}), angle: 0 };
@@ -44,6 +44,8 @@
       ...src,
       ...overrides,
       backgroundColor: normalizeTokenColor(overrides.backgroundColor ?? src.backgroundColor, '#ffffff'),
+      backgroundOffsetX: Number(overrides.backgroundOffsetX ?? src.backgroundOffsetX) || 0,
+      backgroundOffsetY: Number(overrides.backgroundOffsetY ?? src.backgroundOffsetY) || 0,
       sceneName: String(overrides.sceneName ?? src.sceneName ?? '').trim(),
       scenePath: String(overrides.scenePath ?? src.scenePath ?? '').trim(),
       savedFileHash: String(overrides.savedFileHash ?? src.savedFileHash ?? '').trim(),
@@ -1581,7 +1583,9 @@
     if (!image?.complete || !image.naturalWidth) return;
     const ratio = Math.min(W / image.naturalWidth, H / image.naturalHeight);
     const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
-    ctx.drawImage(image, (W - width) / 2, (H - height) / 2, width, height);
+    const offsetX = Number(scene.backgroundOffsetX) || 0;
+    const offsetY = Number(scene.backgroundOffsetY) || 0;
+    ctx.drawImage(image, (W - width) / 2 + offsetX, (H - height) / 2 + offsetY, width, height);
   }
   function drawGrid() {
     if (!scene.gridVisible) return;
@@ -2086,9 +2090,39 @@
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
     $('addPinButton').classList.toggle('active', next === 'place-pin');
     updateEmptyHint(); render();
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Hold and move on the map to show everyone your pointer.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Hold and move on the map to show everyone your pointer.' : next === 'shift-bg' ? 'Use arrow keys to shift the background image (hold Shift for 10 px steps). Press Esc when done.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
+  document.addEventListener('keydown', (event) => {
+    if (mode !== 'shift-bg') return;
+    const target = event.target;
+    if (target && (target.matches?.('input, textarea, select') || target.isContentEditable)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setMode('select');
+      return;
+    }
+    const deltaByKey = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const delta = deltaByKey[event.key];
+    if (!delta) return;
+    if (hostGM()?.lan?.me?.role === 'player') return;
+    event.preventDefault();
+    if (!scene.background) {
+      status('Load a background image first to shift it.');
+      return;
+    }
+    const step = event.shiftKey ? 10 : 1;
+    scene.backgroundOffsetX = (Number(scene.backgroundOffsetX) || 0) + delta[0] * step;
+    scene.backgroundOffsetY = (Number(scene.backgroundOffsetY) || 0) + delta[1] * step;
+    render();
+    saveSoon();
+    status(`Background offset: ${scene.backgroundOffsetX}, ${scene.backgroundOffsetY} px (hold Shift for 10 px steps; Esc when done).`);
+  });
   function setZoom(value, center = true, anchor = null) {
     const next = Math.max(.25, Math.min(2, Number(value) || .7));
     const old = scene.zoom || .7;
@@ -2147,7 +2181,7 @@
     });
   }
 
-  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
+  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
   $('backgroundColor')?.addEventListener('input', (event) => { scene.backgroundColor = normalizeTokenColor(event.target.value, '#ffffff'); render(); saveSoon(); });
   $('undoButton').addEventListener('click', undoScene);
   $('redoButton').addEventListener('click', redoScene);
@@ -2156,7 +2190,7 @@
   $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
   $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
   function resetToBlankMap(message = 'Map cleared. The white one-inch grid is ready.') {
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     stopAmbientBed(); ambientPlaying = false;
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; syncSceneUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status(message);
   }
@@ -3151,6 +3185,7 @@
     $('savedSceneSelect').disabled = !connected;
     $('refreshScenes').disabled = !connected;
     $('loadSceneButton').disabled = !connected || !$('savedSceneSelect').value;
+    if ($('moveSceneButton')) $('moveSceneButton').disabled = !connected || Boolean(connection.readOnly) || !$('savedSceneSelect').value;
     $('renameSceneButton').disabled = !connected || Boolean(connection.readOnly) || !$('savedSceneSelect').value;
     $('deleteSceneButton').disabled = !connected || Boolean(connection.readOnly) || !$('savedSceneSelect').value;
     if (message) $('sceneDataStatus').textContent = message;
@@ -3246,38 +3281,341 @@
     }
     return sceneCopy;
   }
+  let allSavedScenePaths = [];
+  let savedSceneFolders = ['maps'];
+  let activeMapFolderFilter = '__all__';
+  async function moveSavedSceneToFolder(oldPath, targetFolder) {
+    const { data, connection, connected } = syncSceneDataControls();
+    if (!connected || connection.readOnly || typeof data?.renameFile !== 'function') return;
+    const cleanOld = String(oldPath || '').replace(/^data\//i, '');
+    const fileName = cleanOld.split('/').pop();
+    const oldParent = cleanOld.split('/').slice(0, -1).join('/');
+    if (!fileName || oldParent === targetFolder) return;
+    const destPath = `${targetFolder}/${fileName}`;
+    try {
+      await data.createDirectory?.(targetFolder);
+      if (await data.readFile?.(destPath) !== null) {
+        const replace = await confirmMapAction({
+          title: 'Replace saved map',
+          message: `A map file already exists at ${destPath}. Replace it?`,
+          confirmLabel: 'Replace',
+          danger: true,
+        });
+        if (!replace) return;
+      }
+      await data.renameFile(cleanOld, destPath);
+      if (loadedScenePath === cleanOld) {
+        scene.scenePath = destPath;
+        syncLoadedSceneMeta();
+        saveSoon();
+      }
+      activeMapFolderFilter = targetFolder;
+      await refreshSavedScenes();
+      $('savedSceneSelect').value = destPath;
+      populateSavedSceneSelect(destPath);
+      syncSceneDataControls(`Moved map to ${targetFolder}/`);
+    } catch (error) {
+      syncSceneDataControls(`Could not move map: ${error?.message || error}`);
+    }
+  }
+  function openMapFolderMoveDialog(scenePath) {
+    const currentFolder = String(scenePath || '').replace(/^data\//i, '').split('/').slice(0, -1).join('/') || 'maps';
+    return new Promise((resolve) => {
+      document.getElementById('mapFolderMoveDialog')?.remove();
+      const dlg = document.createElement('dialog');
+      dlg.id = 'mapFolderMoveDialog';
+      dlg.className = 'token-dialog';
+      dlg.style.width = 'min(380px, 92vw)';
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      const header = document.createElement('header');
+      header.innerHTML = '<div><span class="map-kicker">MOVE MAP</span><h2>Choose destination folder</h2></div>';
+      const closeX = document.createElement('button');
+      closeX.type = 'button';
+      closeX.className = 'dialog-close';
+      closeX.textContent = '×';
+      closeX.addEventListener('click', () => dlg.close('cancel'));
+      header.appendChild(closeX);
+      const list = document.createElement('div');
+      list.className = 'open-scene-tree-list';
+      list.style.maxHeight = '40vh';
+      let picked = currentFolder;
+      const renderChoices = () => {
+        list.replaceChildren();
+        savedSceneFolders.forEach((folder) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'open-scene-folder-item';
+          btn.style.setProperty('--depth', String(Math.max(0, folder.split('/').length - 1)));
+          if (folder === picked) btn.classList.add('is-active');
+          const name = folder.split('/').pop() || folder;
+          btn.textContent = `📁 ${name}${folder === currentFolder ? ' (current)' : ''}`;
+          btn.addEventListener('click', () => { picked = folder; renderChoices(); });
+          btn.addEventListener('dblclick', () => dlg.close('ok'));
+          list.appendChild(btn);
+        });
+      };
+      renderChoices();
+      const footer = document.createElement('footer');
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'tool-button';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => dlg.close('cancel'));
+      const moveBtn = document.createElement('button');
+      moveBtn.type = 'submit';
+      moveBtn.className = 'tool-button primary';
+      moveBtn.textContent = 'Move here';
+      footer.append(cancelBtn, moveBtn);
+      form.append(header, list, footer);
+      dlg.appendChild(form);
+      form.addEventListener('submit', (e) => { e.preventDefault(); dlg.close('ok'); });
+      dlg.addEventListener('close', () => {
+        const res = dlg.returnValue === 'ok' ? picked : '';
+        dlg.remove();
+        resolve(res);
+      });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+    });
+  }
+  function populateSavedSceneSelect(preferredValue = '') {
+    const select = $('savedSceneSelect');
+    const listEl = $('savedSceneList');
+    const headingEl = $('savedSceneListHeading');
+    if (!select) return;
+    const data = sceneDataApi(), connection = data?.getStatus?.() || {};
+    const canWrite = Boolean(connection.connected) && !connection.readOnly;
+    const previous = preferredValue || select.value;
+    let filtered = allSavedScenePaths;
+    if (activeMapFolderFilter !== '__all__') {
+      const prefix = `${activeMapFolderFilter}/`;
+      filtered = filtered.filter((p) => p.startsWith(prefix));
+    }
+    if (headingEl) {
+      headingEl.textContent = activeMapFolderFilter === '__all__' ? 'All maps' : `${activeMapFolderFilter}/`;
+    }
+    select.replaceChildren();
+    if (!filtered.length) select.appendChild(new Option('No saved scenes in this folder', ''));
+    if (listEl) listEl.replaceChildren();
+    filtered.forEach((path) => {
+      const rel = path.replace(/^maps\//i, '').replace(/\.json$/i, '');
+      const label = activeMapFolderFilter === '__all__'
+        ? rel.split('/').map((part) => part.replace(/[-_]+/g, ' ')).join(' / ')
+        : (path.split('/').pop() || rel).replace(/\.json$/i, '').replace(/[-_]+/g, ' ');
+      select.appendChild(new Option(label, path));
+      if (listEl) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'open-scene-map-item';
+        btn.dataset.path = path;
+        btn.setAttribute('role', 'option');
+        btn.textContent = `🗺 ${label}`;
+        btn.title = path;
+        if (canWrite) {
+          btn.draggable = true;
+          btn.addEventListener('dragstart', (event) => {
+            event.dataTransfer?.setData('text/gm-map-path', path);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          });
+        }
+        btn.addEventListener('click', () => {
+          select.value = path;
+          listEl.querySelectorAll('.open-scene-map-item').forEach((el) => el.classList.toggle('is-selected', el.dataset.path === path));
+          syncSceneDataControls();
+        });
+        btn.addEventListener('dblclick', () => {
+          select.value = path;
+          $('loadSceneButton')?.click();
+        });
+        listEl.appendChild(btn);
+      }
+    });
+    if (filtered.includes(previous)) select.value = previous;
+    if (listEl) {
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'open-scene-empty';
+        empty.textContent = 'No saved maps in this folder.';
+        listEl.appendChild(empty);
+      } else {
+        listEl.querySelectorAll('.open-scene-map-item').forEach((el) => el.classList.toggle('is-selected', el.dataset.path === select.value));
+      }
+    }
+    syncSceneDataControls();
+  }
+  function syncSavedSceneFolderSelect() {
+    const folderSelect = $('savedSceneFolderSelect');
+    const treeEl = $('savedSceneFolderTree');
+    const data = sceneDataApi(), connection = data?.getStatus?.() || {};
+    const canWrite = Boolean(connection.connected) && !connection.readOnly;
+    const sorted = [...new Set(['maps', ...savedSceneFolders])].sort((a, b) => a.localeCompare(b));
+    savedSceneFolders = sorted;
+    if (folderSelect) {
+      folderSelect.replaceChildren(new Option('All folders', '__all__'));
+      sorted.forEach((folder) => {
+        folderSelect.appendChild(new Option(`${folder}/`, folder));
+      });
+      folderSelect.value = (activeMapFolderFilter === '__all__' || sorted.includes(activeMapFolderFilter)) ? activeMapFolderFilter : '__all__';
+      activeMapFolderFilter = folderSelect.value;
+    }
+    const moveFolderBtn = $('moveMapFolderButton');
+    if (moveFolderBtn) {
+      moveFolderBtn.disabled = !canWrite || activeMapFolderFilter === '__all__' || activeMapFolderFilter === 'maps' || !activeMapFolderFilter.startsWith('maps/');
+    }
+    if (treeEl) {
+      treeEl.replaceChildren();
+      const addTreeBtn = (label, value, depth, allowDrop) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'open-scene-folder-item';
+        btn.style.setProperty('--depth', String(depth));
+        btn.setAttribute('role', 'treeitem');
+        if (value === activeMapFolderFilter) btn.classList.add('is-active');
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          activeMapFolderFilter = value;
+          if (folderSelect) folderSelect.value = value;
+          syncSavedSceneFolderSelect();
+          populateSavedSceneSelect();
+        });
+        const isMovableFolder = allowDrop && canWrite && value !== 'maps' && value.startsWith('maps/');
+        if (isMovableFolder) {
+          btn.draggable = true;
+          btn.title = 'Drag to move this folder inside another folder';
+          btn.addEventListener('dragstart', (event) => {
+            event.dataTransfer?.setData('text/gm-folder-path', value);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          });
+        }
+        if (allowDrop && canWrite) {
+          btn.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            btn.classList.add('is-drop-target');
+          });
+          btn.addEventListener('dragleave', () => btn.classList.remove('is-drop-target'));
+          btn.addEventListener('drop', async (event) => {
+            event.preventDefault();
+            btn.classList.remove('is-drop-target');
+            const draggedFolder = event.dataTransfer?.getData('text/gm-folder-path') || '';
+            if (draggedFolder) {
+              await moveMapFolderToParent(draggedFolder, value);
+              return;
+            }
+            const draggedPath = event.dataTransfer?.getData('text/gm-map-path') || '';
+            if (draggedPath) await moveSavedSceneToFolder(draggedPath, value);
+          });
+        }
+        treeEl.appendChild(btn);
+      };
+      addTreeBtn('🗂 All folders', '__all__', 0, false);
+      sorted.forEach((folder) => {
+        const depth = Math.max(0, folder.split('/').length - 1);
+        const name = folder.split('/').pop() || folder;
+        addTreeBtn(`📁 ${name}`, folder, depth, true);
+      });
+    }
+  }
+  async function moveMapFolderToParent(oldFolder, targetParent) {
+    const { data, connection, connected } = syncSceneDataControls();
+    if (!connected || connection.readOnly || typeof data?.moveDirectory !== 'function') return;
+    if (oldFolder === 'maps' || !oldFolder.startsWith('maps/')) return;
+    if (targetParent !== 'maps' && !targetParent.startsWith('maps/')) return;
+    if (targetParent === oldFolder || targetParent.startsWith(`${oldFolder}/`)) return;
+    const folderName = oldFolder.split('/').pop();
+    const oldParent = oldFolder.split('/').slice(0, -1).join('/');
+    if (oldParent === targetParent) return;
+    try {
+      const res = await data.moveDirectory(oldFolder, targetParent);
+      const newPath = res?.path || `${targetParent}/${folderName}`;
+      if (loadedScenePath.startsWith(`${oldFolder}/`)) {
+        scene.scenePath = `${newPath}${loadedScenePath.slice(oldFolder.length)}`;
+        syncLoadedSceneMeta();
+        saveSoon();
+      }
+      if (activeMapFolderFilter === oldFolder) activeMapFolderFilter = newPath;
+      else if (activeMapFolderFilter.startsWith(`${oldFolder}/`)) activeMapFolderFilter = `${newPath}${activeMapFolderFilter.slice(oldFolder.length)}`;
+      await refreshSavedScenes();
+      syncSceneDataControls(`Moved folder to ${targetParent}/`);
+    } catch (error) {
+      syncSceneDataControls(`Could not move folder: ${error?.message || error}`);
+    }
+  }
+  $('moveMapFolderButton')?.addEventListener('click', async () => {
+    const oldFolder = activeMapFolderFilter;
+    if (!oldFolder || oldFolder === '__all__' || oldFolder === 'maps' || !oldFolder.startsWith('maps/')) return;
+    const oldParent = oldFolder.split('/').slice(0, -1).join('/');
+    const validTargets = savedSceneFolders.filter((f) => f !== oldFolder && !f.startsWith(`${oldFolder}/`));
+    const savedCopy = savedSceneFolders;
+    savedSceneFolders = validTargets;
+    const dest = await openMapFolderMoveDialog(`${oldFolder}/dummy`);
+    savedSceneFolders = savedCopy;
+    if (dest && dest !== oldParent) await moveMapFolderToParent(oldFolder, dest);
+  });
+  $('moveSceneButton')?.addEventListener('click', async () => {
+    const selected = $('savedSceneSelect')?.value;
+    if (!selected) return;
+    const currentFolder = selected.replace(/^data\//i, '').split('/').slice(0, -1).join('/') || 'maps';
+    const dest = await openMapFolderMoveDialog(selected);
+    if (dest && dest !== currentFolder) await moveSavedSceneToFolder(selected, dest);
+  });
   async function refreshSavedScenes() {
     const { data, connection, connected } = syncSceneDataControls();
     const select = $('savedSceneSelect'), previous = select.value;
+    const folderSelect = $('savedSceneFolderSelect');
+    const newFolderBtn = $('newMapFolderButton');
+    if (folderSelect) folderSelect.disabled = !connected;
+    if (newFolderBtn) newFolderBtn.disabled = !connected || Boolean(connection.readOnly);
     if (!connected || (typeof data?.listDirectoryEntries !== 'function' && typeof data?.listFiles !== 'function')) {
+      allSavedScenePaths = [];
       select.replaceChildren(new Option('No saved scenes', '')); syncSceneDataControls(); return;
     }
     try {
-      let paths = [];
+      const discoveredPaths = new Set();
+      const discoveredFolders = new Set(['maps']);
       if (typeof data.listDirectoryEntries === 'function') {
-        for (const directory of ['maps', 'data/maps']) {
-          const entries = await data.listDirectoryEntries(directory);
-          paths.push(...entries.filter((entry) => entry.kind === 'file' && /\.json$/i.test(entry.name)).map((entry) => String(entry.path)));
-          if (paths.length) break;
+        const walk = async (directory) => {
+          let entries = [];
+          try { entries = (await data.listDirectoryEntries(directory)) || []; } catch { return; }
+          for (const entry of entries) {
+            const normPath = String(entry.path || '').replace(/^data\//i, '').replace(/\/+$/, '');
+            if (!normPath) continue;
+            if (entry.kind === 'directory') {
+              if (!discoveredFolders.has(normPath)) {
+                discoveredFolders.add(normPath);
+                await walk(normPath);
+              }
+            } else if (entry.kind === 'file' && /\.json$/i.test(entry.name || '')) {
+              discoveredPaths.add(normPath);
+            }
+          }
+        };
+        await walk('maps');
+        if (!discoveredPaths.size) await walk('data/maps');
+      }
+      if (!discoveredPaths.size && typeof data.listFiles === 'function') {
+        const listed = (await data.listFiles()).map(String).filter((path) => /^(?:data\/)?maps\/.+\.json$/i.test(path));
+        listed.forEach((p) => {
+          const norm = p.replace(/^data\//i, '');
+          discoveredPaths.add(norm);
+        });
+      }
+      discoveredPaths.forEach((norm) => {
+        const parts = norm.split('/');
+        parts.pop();
+        for (let i = 1; i <= parts.length; i += 1) {
+          discoveredFolders.add(parts.slice(0, i).join('/'));
         }
-      }
-      if (!paths.length && typeof data.listFiles === 'function') {
-        paths = (await data.listFiles()).map(String).filter((path) => /^(?:data\/)?maps\/.+\.json$/i.test(path));
-      }
-      paths = [...new Set(paths)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-      select.replaceChildren();
-      if (!paths.length) select.appendChild(new Option('No saved scenes yet', ''));
-      paths.forEach((path) => {
-        const base = path.split('/').pop().replace(/\.json$/i, '').replace(/[-_]+/g, ' ');
-        const option = new Option(base, path.replace(/^data\//i, ''));
-        select.appendChild(option);
       });
-      if (paths.some((path) => path.replace(/^data\//i, '') === previous)) select.value = previous;
-      $('loadSceneButton').disabled = !select.value;
-      if (!paths.length && connection.readOnly) syncSceneDataControls('No scenes are published to this server yet. Add the maps/ scenes and images/ files to its data folder, then refresh.');
-      else if (!paths.length) syncSceneDataControls('No scenes saved in the data folder yet.');
+      allSavedScenePaths = [...discoveredPaths].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      savedSceneFolders = [...discoveredFolders];
+      syncSavedSceneFolderSelect();
+      populateSavedSceneSelect(previous);
+      if (!allSavedScenePaths.length && connection.readOnly) syncSceneDataControls('No scenes are published to this server yet. Add the maps/ scenes and images/ files to its data folder, then refresh.');
+      else if (!allSavedScenePaths.length) syncSceneDataControls('No scenes saved in the data folder yet.');
       else syncSceneDataControls();
     } catch (error) {
+      allSavedScenePaths = [];
       select.replaceChildren(new Option('Could not read saved scenes', ''));
       $('loadSceneButton').disabled = true;
       syncSceneDataControls(`Could not list scenes: ${error?.message || error}`);
@@ -3288,6 +3626,39 @@
     if (typeof customConfirm === 'function') return customConfirm({ title, message, confirmLabel, danger });
     return Promise.resolve(window.confirm(message));
   }
+  async function promptMapText({ title = 'Input', label = '', placeholder = '', confirmLabel = 'OK' } = {}) {
+    const customPrompt = hostGM()?.ui?.promptDialog;
+    if (typeof customPrompt === 'function') return customPrompt({ title, label, placeholder, confirmLabel });
+    return window.prompt(label || title) || '';
+  }
+  $('savedSceneFolderSelect')?.addEventListener('change', (event) => {
+    activeMapFolderFilter = event.target.value || '__all__';
+    populateSavedSceneSelect();
+  });
+  $('newMapFolderButton')?.addEventListener('click', async () => {
+    const { data, connection, connected } = syncSceneDataControls();
+    if (!connected || connection.readOnly || typeof data?.createDirectory !== 'function') return;
+    const base = activeMapFolderFilter !== '__all__' ? activeMapFolderFilter : 'maps';
+    const rawName = await promptMapText({
+      title: 'New map folder',
+      label: `New subfolder inside ${base}/`,
+      placeholder: 'e.g. dungeon or town',
+      confirmLabel: 'Create folder',
+    });
+    const slug = safeSceneSlug(rawName);
+    if (!rawName || !String(rawName).trim() || !slug) return;
+    const newFolder = `${base}/${slug}`;
+    try {
+      await data.createDirectory(newFolder);
+      if (!savedSceneFolders.includes(newFolder)) savedSceneFolders.push(newFolder);
+      activeMapFolderFilter = newFolder;
+      syncSavedSceneFolderSelect();
+      populateSavedSceneSelect();
+      syncSceneDataControls(`Created folder ${newFolder}/`);
+    } catch (error) {
+      syncSceneDataControls(`Could not create folder: ${error?.message || error}`);
+    }
+  });
   async function saveSceneToDataFolder() {
     const { data, connection, connected } = syncSceneDataControls();
     if (!connected || connection.readOnly || typeof data?.writeFile !== 'function') return false;
@@ -3295,9 +3666,10 @@
     const slug = safeSceneSlug(name);
     if (!slug) { $('sceneDataStatus').textContent = 'Enter a name for this scene first.'; $('sceneName').focus(); return false; }
     const reuseLoadedPath = loadedScenePath && name === loadedSceneName;
-    const path = reuseLoadedPath ? loadedScenePath : `maps/${slug}.json`;
+    const targetFolder = activeMapFolderFilter !== '__all__' ? activeMapFolderFilter : 'maps';
+    const path = reuseLoadedPath ? loadedScenePath : `${targetFolder}/${slug}.json`;
     try {
-      if (!reuseLoadedPath) await data.createDirectory?.('maps');
+      if (!reuseLoadedPath) await data.createDirectory?.(targetFolder);
       if (await data.readFile(path) !== null) {
         const replace = await confirmMapAction({
           title: 'Replace saved map',

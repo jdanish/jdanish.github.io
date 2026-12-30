@@ -872,7 +872,93 @@ body.lan-player label:has(#backgroundColor) {
   flex-wrap: wrap;
 }
 .open-scene-dialog {
-  width: min(460px, 94vw);
+  width: min(760px, 94vw);
+}
+.open-scene-split {
+  display: grid;
+  grid-template-columns: minmax(175px, 215px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 250px;
+  max-height: 46vh;
+  margin-bottom: 10px;
+}
+.open-scene-tree-pane,
+.open-scene-list-pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border, #334155);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+  min-height: 0;
+}
+.open-scene-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border, #334155);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted, #94a3b8);
+}
+.open-scene-pane-actions {
+  display: flex;
+  gap: 4px;
+}
+.open-scene-tree-list,
+.open-scene-items {
+  flex: 1;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.open-scene-folder-item,
+.open-scene-map-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.open-scene-folder-item {
+  padding-left: calc(8px + var(--depth, 0) * 14px);
+}
+.open-scene-folder-item:hover,
+.open-scene-map-item:hover {
+  background: rgba(148, 163, 184, 0.14);
+}
+.open-scene-folder-item.is-active,
+.open-scene-map-item.is-selected {
+  background: rgba(99, 144, 230, 0.22);
+  border-color: rgba(110, 168, 254, 0.55);
+  font-weight: 600;
+}
+.open-scene-folder-item.is-drop-target {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: #4ade80;
+  outline: 1px dashed #4ade80;
+}
+.open-scene-empty {
+  padding: 16px 10px;
+  font-size: 0.84rem;
+  color: var(--muted, #94a3b8);
 }
 .open-scene-picker-row {
   display: flex;
@@ -887,5 +973,12 @@ body.lan-player label:has(#backgroundColor) {
 .open-scene-manage-row {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
   margin: 0 0 12px;
+}
+@media (max-width: 640px) {
+  .open-scene-split {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
 }

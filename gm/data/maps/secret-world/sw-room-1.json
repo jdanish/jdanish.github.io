@@ -4,8 +4,8 @@
   "name": "SW Room 1",
   "savedAt": "2026-12-29T20:35:36.274Z",
   "scene": {
-    "background": "images/sw_room1_l.png",
-    "backgroundAssetPath": "images/sw_room1_l.png",
+    "background": "images/map-backgrounds/sw_room1_l.png",
+    "backgroundAssetPath": "images/map-backgrounds/sw_room1_l.png",
     "backgroundColor": "#21212d",
     "sceneName": "SW Room 1",
     "scenePath": "maps/sw-room-1.json",
@@ -20,8 +20,8 @@
         "tokenKind": "person",
         "name": "Darq Night",
         "color": "#497fb9",
-        "image": "images/darqnight_portrait.png",
-        "imageAssetPath": "images/darqnight_portrait.png",
+        "image": "images/character-images/darqnight_portrait.png",
+        "imageAssetPath": "images/character-images/darqnight_portrait.png",
         "sourcePath": "characters/darq-night.md",
         "userSized": true
       }

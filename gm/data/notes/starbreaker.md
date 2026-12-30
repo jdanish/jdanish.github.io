@@ -5,7 +5,7 @@ name: Starbreaker
 
 # Starbreaker setting
 
-![sb_logo](images/sb_logo.png)
+![sb_logo](images/other/sb_logo.png)
 
 SWADE: 
 *  [[swade/135?highlight=Born+A+Hero|Born A Hero]]: Ignore rank requirements during character creation.

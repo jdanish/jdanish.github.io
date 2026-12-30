@@ -1,7 +1,7 @@
 ---
 type: character
 name: Jean Grayson
-portrait: images/psycommando.jpeg
+portrait: images/character-images/psycommando.jpeg
 ---
 
 # Jean Grayson (Phoenix)

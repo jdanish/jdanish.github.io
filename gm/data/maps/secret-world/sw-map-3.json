@@ -4,8 +4,8 @@
   "name": "SW Map 3",
   "savedAt": "2026-12-29T20:36:09.446Z",
   "scene": {
-    "background": "images/sw_room3_l.png",
-    "backgroundAssetPath": "images/sw_room3_l.png",
+    "background": "images/map-backgrounds/sw_room3_l.png",
+    "backgroundAssetPath": "images/map-backgrounds/sw_room3_l.png",
     "backgroundColor": "#18171a",
     "sceneName": "SW Map 3",
     "scenePath": "maps/sw-map-3.json",

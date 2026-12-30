@@ -6531,6 +6531,112 @@
     return formatImageMarkup(imagePath, rawLabel, resolvedDims, format);
   }
 
+  function isImageScaledDown(img) {
+    if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) return false;
+    const rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    return img.naturalWidth > rect.width + 2 || img.naturalHeight > rect.height + 2;
+  }
+
+  function openImageLightbox(src, { title = '', alt = '' } = {}) {
+    const cleanSrc = String(src || '').trim();
+    if (!cleanSrc) return;
+    document.getElementById('imageLightboxDialog')?.remove();
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'imageLightboxDialog';
+    dialog.className = 'image-lightbox-dialog';
+    dialog.setAttribute('aria-label', title || alt || 'Full-size image preview');
+
+    const shell = document.createElement('div');
+    shell.className = 'image-lightbox-shell';
+
+    const header = document.createElement('div');
+    header.className = 'image-lightbox-header';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'image-lightbox-title';
+    titleEl.textContent = String(title || alt || 'Image preview');
+    const dimsEl = document.createElement('span');
+    dimsEl.className = 'image-lightbox-dims';
+    const zoomBtn = document.createElement('button');
+    zoomBtn.type = 'button';
+    zoomBtn.className = 'image-lightbox-zoom';
+    zoomBtn.textContent = '100%';
+    zoomBtn.hidden = true;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'icon-button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'Close image preview');
+    header.append(titleEl, dimsEl, zoomBtn, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'image-lightbox-body';
+    const img = document.createElement('img');
+    img.className = 'image-lightbox-img';
+    img.src = cleanSrc;
+    img.alt = String(alt || title || '');
+    body.appendChild(img);
+
+    const syncZoomState = () => {
+      const zoomed = img.classList.contains('is-natural-size');
+      body.classList.toggle('is-scrollable', zoomed);
+      zoomBtn.textContent = zoomed ? 'Fit' : '100%';
+      zoomBtn.title = zoomed ? 'Fit image to window' : 'View at actual pixel size';
+    };
+    const toggleZoom = () => {
+      if (zoomBtn.hidden) return;
+      img.classList.toggle('is-natural-size');
+      syncZoomState();
+    };
+    img.addEventListener('load', () => {
+      if (img.naturalWidth && img.naturalHeight) {
+        dimsEl.textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
+      }
+      zoomBtn.hidden = !isImageScaledDown(img);
+      syncZoomState();
+    });
+    img.addEventListener('click', toggleZoom);
+    zoomBtn.addEventListener('click', toggleZoom);
+
+    const closeDialog = () => {
+      try { if (dialog.open) dialog.close(); } catch {}
+      dialog.remove();
+    };
+    closeBtn.addEventListener('click', closeDialog);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeDialog();
+    });
+    dialog.addEventListener('close', () => dialog.remove());
+
+    shell.append(header, body);
+    dialog.appendChild(shell);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
+  document.addEventListener('mouseover', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLImageElement)) return;
+    if (!target.closest('#sidebarContent') || target.closest('a, button, .portrait-picker-card')) return;
+    const scaled = isImageScaledDown(target);
+    target.classList.toggle('is-zoomable', scaled);
+    if (scaled && !target.dataset.gmZoomTitleSet) {
+      target.title = target.title || 'Click to view full size';
+      target.dataset.gmZoomTitleSet = '1';
+    }
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLImageElement)) return;
+    if (!target.closest('#sidebarContent') || target.closest('a, button, .portrait-picker-card')) return;
+    if (!isImageScaledDown(target)) return;
+    event.preventDefault();
+    const src = target.currentSrc || target.src;
+    const fallbackName = String(target.dataset.gmImageSource || '').split('/').pop() || 'Image';
+    openImageLightbox(src, { title: target.alt || fallbackName, alt: target.alt || '' });
+  });
+
   async function openDataImageGalleryDialog({
     currentPath = '',
     suggestedBaseName = '',
@@ -6620,6 +6726,17 @@
     detailBar.hidden = true;
     const detailImg = document.createElement('img');
     detailImg.alt = '';
+    detailImg.addEventListener('load', () => {
+      const scaled = isImageScaledDown(detailImg);
+      detailImg.classList.toggle('is-zoomable', scaled);
+      detailImg.title = scaled ? 'Click to view full size' : '';
+    });
+    detailImg.addEventListener('click', () => {
+      if (!detailImg.src || !isImageScaledDown(detailImg)) return;
+      openImageLightbox(detailImg.currentSrc || detailImg.src, {
+        title: selectedPath.split('/').pop() || selectedPath || 'Image preview',
+      });
+    });
     const detailMeta = document.createElement('div');
     detailMeta.className = 'data-gallery-detail-meta';
     const detailPath = document.createElement('code');
@@ -6637,6 +6754,11 @@
     const copyMdBtn = document.createElement('button');
     copyMdBtn.type = 'button';
     copyMdBtn.textContent = 'Copy Markdown';
+    const moveImgBtn = document.createElement('button');
+    moveImgBtn.type = 'button';
+    moveImgBtn.textContent = 'Move to…';
+    moveImgBtn.disabled = !canImport;
+    if (!canImport) moveImgBtn.title = 'Connect a writable local data folder to move images.';
     const renameImgBtn = document.createElement('button');
     renameImgBtn.type = 'button';
     renameImgBtn.textContent = 'Rename';
@@ -6666,7 +6788,7 @@
         onSelectFormat(selectedPath, 'markdown');
         closeDialog();
       });
-      detailActions.append(insertHtmlBtn, insertMdBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(insertHtmlBtn, insertMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
     } else if (isSinglePickerMode) {
       const useImgBtn = document.createElement('button');
       useImgBtn.type = 'button';
@@ -6677,19 +6799,71 @@
         onSelect(selectedPath);
         closeDialog();
       });
-      detailActions.append(useImgBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(useImgBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
     } else {
-      detailActions.append(copyHtmlBtn, copyMdBtn, copyPathBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(copyHtmlBtn, copyMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
     }
     detailMeta.append(detailPath, detailUsage, detailActions);
     detailBar.append(detailImg, detailMeta);
 
-    browseBody.append(searchInput, grid, emptyMsg, detailBar);
+    const folderRow = document.createElement('div');
+    folderRow.className = 'data-gallery-folder-row';
+    const folderSelect = document.createElement('select');
+    folderSelect.className = 'data-gallery-folder-select';
+    folderSelect.hidden = true;
+    folderSelect.setAttribute('aria-label', 'Filter by folder');
+    const newFolderBtn = document.createElement('button');
+    newFolderBtn.type = 'button';
+    newFolderBtn.className = 'data-gallery-folder-btn';
+    newFolderBtn.textContent = '+ Folder';
+    newFolderBtn.disabled = !canImport;
+    if (!canImport) newFolderBtn.title = 'Connect a writable local data folder to create folders.';
+
+    const browseSplit = document.createElement('div');
+    browseSplit.className = 'gm-folder-split';
+    const folderTreePane = document.createElement('aside');
+    folderTreePane.className = 'gm-folder-tree-pane';
+    folderTreePane.setAttribute('aria-label', 'Image folders');
+    const folderTreeHead = document.createElement('div');
+    folderTreeHead.className = 'gm-folder-tree-head';
+    const folderTreeTitle = document.createElement('span');
+    folderTreeTitle.textContent = 'Folders';
+    const moveFolderBtn = document.createElement('button');
+    moveFolderBtn.type = 'button';
+    moveFolderBtn.className = 'data-gallery-folder-btn';
+    moveFolderBtn.textContent = '⇄';
+    moveFolderBtn.title = 'Move selected folder to another folder';
+    moveFolderBtn.setAttribute('aria-label', 'Move selected folder');
+    moveFolderBtn.disabled = true;
+    folderTreeHead.append(folderTreeTitle, moveFolderBtn, newFolderBtn);
+    const folderTreeList = document.createElement('div');
+    folderTreeList.className = 'gm-folder-tree-list';
+    folderTreeList.setAttribute('role', 'tree');
+    folderTreePane.append(folderTreeHead, folderTreeList);
+
+    const folderMainPane = document.createElement('div');
+    folderMainPane.className = 'gm-folder-main-pane';
+    folderMainPane.append(searchInput, grid, emptyMsg);
+    browseSplit.append(folderTreePane, folderMainPane);
+
+    browseBody.append(folderSelect, browseSplit, detailBar);
 
     const importBody = document.createElement('div');
     importBody.className = 'portrait-picker-body';
     importBody.setAttribute('role', 'tabpanel');
     importBody.hidden = true;
+
+    const importFolderRow = document.createElement('div');
+    importFolderRow.className = 'data-gallery-folder-row';
+    const importFolderSelect = document.createElement('select');
+    importFolderSelect.className = 'data-gallery-folder-select';
+    importFolderSelect.setAttribute('aria-label', 'Destination folder for imported image');
+    const importNewFolderBtn = document.createElement('button');
+    importNewFolderBtn.type = 'button';
+    importNewFolderBtn.className = 'data-gallery-folder-btn';
+    importNewFolderBtn.textContent = 'New folder';
+    importNewFolderBtn.disabled = !canImport;
+    importFolderRow.append(importFolderSelect, importNewFolderBtn);
 
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
@@ -6708,6 +6882,7 @@
       ? 'Copies the image into images/ in your connected data folder.'
       : 'Connect a writable local data folder to import new images.';
     dropzone.append(dzTitle, dzSub);
+    importBody.prepend(importFolderRow);
 
     const previewBox = document.createElement('div');
     previewBox.className = 'portrait-import-preview';
@@ -6941,9 +7116,277 @@
       if (event.target === dialog) closeDialog();
     });
 
+    let imageFolders = ['images'];
+    let activeFolderFilter = '__all__';
+    let selectedImportFolder = 'images';
+
+    const openFolderMoveDialog = ({ title = 'Move to folder', folders = [], currentFolder = '' } = {}) => new Promise((resolve) => {
+      document.getElementById('gmFolderMoveDialog')?.remove();
+      const dlg = document.createElement('dialog');
+      dlg.id = 'gmFolderMoveDialog';
+      dlg.className = 'gm-modal-dialog';
+      const form = document.createElement('form');
+      form.className = 'gm-modal-form';
+      form.method = 'dialog';
+      const heading = document.createElement('h3');
+      heading.className = 'gm-modal-title';
+      heading.textContent = title;
+      const list = document.createElement('div');
+      list.className = 'gm-folder-tree-list';
+      list.style.maxHeight = '42vh';
+      let picked = currentFolder || folders[0] || '';
+      const renderChoices = () => {
+        list.replaceChildren();
+        folders.forEach((folder) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'gm-folder-tree-item';
+          const depth = Math.max(0, folder.split('/').length - 1);
+          btn.style.setProperty('--depth', String(depth));
+          if (folder === picked) btn.classList.add('is-active');
+          const name = folder.split('/').pop() || folder;
+          btn.textContent = `📁 ${name}${folder === currentFolder ? ' (current)' : ''}`;
+          btn.addEventListener('click', () => { picked = folder; renderChoices(); });
+          btn.addEventListener('dblclick', () => { dlg.close('ok'); });
+          list.appendChild(btn);
+        });
+      };
+      renderChoices();
+      const actions = document.createElement('div');
+      actions.className = 'gm-modal-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => dlg.close('cancel'));
+      const moveBtn = document.createElement('button');
+      moveBtn.type = 'submit';
+      moveBtn.className = 'primary';
+      moveBtn.textContent = 'Move here';
+      actions.append(cancelBtn, moveBtn);
+      form.append(heading, list, actions);
+      dlg.appendChild(form);
+      dlg.addEventListener('close', () => {
+        const result = dlg.returnValue === 'ok' ? picked : '';
+        dlg.remove();
+        resolve(result);
+      });
+      form.addEventListener('submit', (e) => { e.preventDefault(); dlg.close('ok'); });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+    });
+
+    const moveImageToFolder = async (imgPath, targetFolder) => {
+      if (!canImport || !imgPath || !targetFolder || typeof window.GM.data?.renameImageFile !== 'function') return;
+      const cleanOld = String(imgPath).replace(/^data\//i, '');
+      const fileName = cleanOld.split('/').pop();
+      const oldParent = cleanOld.split('/').slice(0, -1).join('/');
+      if (!fileName || oldParent === targetFolder) return;
+      const destPath = `${targetFolder}/${fileName}`;
+      try {
+        const res = await window.GM.data.renameImageFile(cleanOld, destPath);
+        const movedPath = res?.path || destPath;
+        window.GM.ui?.showToast?.(`Moved to ${targetFolder}/${res?.updatedFiles ? ` (updated ${res.updatedFiles} file${res.updatedFiles === 1 ? '' : 's'})` : ''}`);
+        selectedPath = movedPath;
+        await loadImages();
+        selectImage(movedPath);
+      } catch (error) {
+        window.GM.ui?.showToast?.(`Could not move image: ${error?.message || error}`);
+      }
+    };
+
+    moveImgBtn.addEventListener('click', async () => {
+      if (!selectedPath) return;
+      const currentFolder = selectedPath.replace(/^data\//i, '').split('/').slice(0, -1).join('/') || 'images';
+      const dest = await openFolderMoveDialog({
+        title: `Move ${selectedPath.split('/').pop()}`,
+        folders: imageFolders,
+        currentFolder,
+      });
+      if (dest && dest !== currentFolder) await moveImageToFolder(selectedPath, dest);
+    });
+
+    const moveFolderToParent = async (oldFolder, targetParent) => {
+      if (!canImport || !oldFolder || !targetParent || typeof window.GM.data?.moveDirectory !== 'function') return;
+      if (oldFolder === 'images' || !oldFolder.startsWith('images/')) return;
+      if (targetParent !== 'images' && !targetParent.startsWith('images/')) return;
+      if (targetParent === oldFolder || targetParent.startsWith(`${oldFolder}/`)) return;
+      const folderName = oldFolder.split('/').pop();
+      const oldParent = oldFolder.split('/').slice(0, -1).join('/');
+      if (oldParent === targetParent) return;
+      try {
+        const res = await window.GM.data.moveDirectory(oldFolder, targetParent);
+        const newPath = res?.path || `${targetParent}/${folderName}`;
+        if (activeFolderFilter === oldFolder) activeFolderFilter = newPath;
+        else if (activeFolderFilter.startsWith(`${oldFolder}/`)) activeFolderFilter = `${newPath}${activeFolderFilter.slice(oldFolder.length)}`;
+        if (selectedImportFolder === oldFolder) selectedImportFolder = newPath;
+        else if (selectedImportFolder.startsWith(`${oldFolder}/`)) selectedImportFolder = `${newPath}${selectedImportFolder.slice(oldFolder.length)}`;
+        if (selectedPath === oldFolder || selectedPath.startsWith(`${oldFolder}/`)) {
+          selectedPath = `${newPath}${selectedPath.slice(oldFolder.length)}`;
+        }
+        window.GM.ui?.showToast?.(`Moved folder to ${targetParent}/${res?.updatedFiles ? ` (updated ${res.updatedFiles} file${res.updatedFiles === 1 ? '' : 's'})` : ''}`);
+        await loadImages();
+        if (selectedPath) selectImage(selectedPath);
+      } catch (error) {
+        window.GM.ui?.showToast?.(`Could not move folder: ${error?.message || error}`);
+      }
+    };
+
+    moveFolderBtn.addEventListener('click', async () => {
+      if (!canImport || activeFolderFilter === '__all__' || activeFolderFilter === 'images' || !activeFolderFilter.startsWith('images/')) return;
+      const oldFolder = activeFolderFilter;
+      const oldParent = oldFolder.split('/').slice(0, -1).join('/');
+      const validTargets = imageFolders.filter((f) => f !== oldFolder && !f.startsWith(`${oldFolder}/`));
+      const dest = await openFolderMoveDialog({
+        title: `Move folder “${oldFolder.split('/').pop()}”`,
+        folders: validTargets,
+        currentFolder: oldParent,
+      });
+      if (dest && dest !== oldParent) await moveFolderToParent(oldFolder, dest);
+    });
+
+    const renderFolderTree = (sorted) => {
+      moveFolderBtn.disabled = !canImport || activeFolderFilter === '__all__' || activeFolderFilter === 'images' || !activeFolderFilter.startsWith('images/');
+      folderTreeList.replaceChildren();
+      const addTreeItem = (label, value, depth, allowDrop) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'gm-folder-tree-item';
+        item.style.setProperty('--depth', String(depth));
+        item.dataset.folder = value;
+        if (value === activeFolderFilter) item.classList.add('is-active');
+        item.textContent = label;
+        item.addEventListener('click', () => {
+          activeFolderFilter = value;
+          folderSelect.value = value;
+          if (value !== '__all__') {
+            selectedImportFolder = value;
+            importFolderSelect.value = value;
+          }
+          renderFolderTree(imageFolders);
+          renderGrid();
+        });
+        const isMovableFolder = allowDrop && canImport && value !== 'images' && value.startsWith('images/');
+        if (isMovableFolder) {
+          item.draggable = true;
+          item.title = 'Drag to move this folder inside another folder';
+          item.addEventListener('dragstart', (event) => {
+            event.dataTransfer?.setData('text/gm-folder-path', value);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          });
+        }
+        if (allowDrop && canImport) {
+          item.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            item.classList.add('is-drop-target');
+          });
+          item.addEventListener('dragleave', () => item.classList.remove('is-drop-target'));
+          item.addEventListener('drop', async (event) => {
+            event.preventDefault();
+            item.classList.remove('is-drop-target');
+            const draggedFolder = event.dataTransfer?.getData('text/gm-folder-path') || '';
+            if (draggedFolder) {
+              await moveFolderToParent(draggedFolder, value);
+              return;
+            }
+            const draggedPath = event.dataTransfer?.getData('text/gm-image-path') || '';
+            if (draggedPath) await moveImageToFolder(draggedPath, value);
+          });
+        }
+        folderTreeList.appendChild(item);
+      };
+      addTreeItem('🗂 All images', '__all__', 0, false);
+      sorted.forEach((folder) => {
+        const depth = Math.max(0, folder.split('/').length - 1);
+        const name = folder.split('/').pop() || folder;
+        addTreeItem(`📁 ${name}`, folder, depth, true);
+      });
+    };
+
+    const syncImageFolderSelects = () => {
+      const sorted = [...new Set(['images', ...imageFolders])].sort((a, b) => a.localeCompare(b));
+      imageFolders = sorted;
+      folderSelect.replaceChildren(new Option('All image folders', '__all__'));
+      sorted.forEach((folder) => {
+        folderSelect.appendChild(new Option(`${folder}/`, folder));
+      });
+      folderSelect.value = (activeFolderFilter === '__all__' || sorted.includes(activeFolderFilter)) ? activeFolderFilter : '__all__';
+      activeFolderFilter = folderSelect.value;
+
+      importFolderSelect.replaceChildren();
+      sorted.forEach((folder) => {
+        importFolderSelect.appendChild(new Option(`${folder}/`, folder));
+      });
+      importFolderSelect.value = sorted.includes(selectedImportFolder) ? selectedImportFolder : 'images';
+      selectedImportFolder = importFolderSelect.value;
+      renderFolderTree(sorted);
+    };
+
+    const collectSubfolders = async (rootDir) => {
+      const found = new Set([rootDir]);
+      if (typeof window.GM.data?.listDirectoryEntries !== 'function') return [...found];
+      const walk = async (dir) => {
+        let entries = [];
+        try { entries = (await window.GM.data.listDirectoryEntries(dir)) || []; } catch { return; }
+        for (const entry of entries) {
+          if (entry?.kind === 'directory' && entry.path) {
+            const norm = String(entry.path).replace(/^data\//i, '').replace(/\/+$/, '');
+            if (norm && !found.has(norm)) {
+              found.add(norm);
+              await walk(norm);
+            }
+          }
+        }
+      };
+      await walk(rootDir);
+      return [...found];
+    };
+
+    const createImageSubfolder = async () => {
+      if (!canImport || typeof window.GM.data?.createDirectory !== 'function') return;
+      const base = (activeFolderFilter !== '__all__' ? activeFolderFilter : selectedImportFolder) || 'images';
+      const rawName = await showAppPrompt({
+        title: 'New image folder',
+        label: `New subfolder inside ${base}/`,
+        placeholder: 'e.g. dungeons or portraits',
+        confirmLabel: 'Create folder',
+      });
+      const cleaned = slugifyName(rawName);
+      if (!rawName || !String(rawName).trim() || !cleaned) return;
+      const newFolder = `${base}/${cleaned}`;
+      try {
+        await window.GM.data.createDirectory(newFolder);
+        if (!imageFolders.includes(newFolder)) imageFolders.push(newFolder);
+        activeFolderFilter = newFolder;
+        selectedImportFolder = newFolder;
+        syncImageFolderSelects();
+        renderGrid();
+      } catch (error) {
+        window.GM.ui?.showToast?.(`Could not create folder: ${error?.message || error}`);
+      }
+    };
+
+    folderSelect.addEventListener('change', () => {
+      activeFolderFilter = folderSelect.value || '__all__';
+      if (activeFolderFilter !== '__all__') {
+        selectedImportFolder = activeFolderFilter;
+        importFolderSelect.value = activeFolderFilter;
+      }
+      renderGrid();
+    });
+    importFolderSelect.addEventListener('change', () => {
+      selectedImportFolder = importFolderSelect.value || 'images';
+    });
+    newFolderBtn.addEventListener('click', createImageSubfolder);
+    importNewFolderBtn.addEventListener('click', createImageSubfolder);
+
     const renderGrid = () => {
       const q = String(searchInput.value || '').trim().toLowerCase();
-      const filtered = q ? allImages.filter((p) => p.toLowerCase().includes(q)) : allImages;
+      let filtered = allImages;
+      if (activeFolderFilter !== '__all__') {
+        const prefix = `${activeFolderFilter}/`;
+        filtered = filtered.filter((p) => p.startsWith(prefix));
+      }
+      if (q) filtered = filtered.filter((p) => p.toLowerCase().includes(q));
       grid.replaceChildren();
       if (!filtered.length) {
         emptyMsg.textContent = !dataStatus.connected
@@ -6975,6 +7418,13 @@
         label.textContent = imgPath.split('/').pop() || imgPath;
 
         card.append(img, label);
+        if (canImport) {
+          card.draggable = true;
+          card.addEventListener('dragstart', (event) => {
+            event.dataTransfer?.setData('text/gm-image-path', imgPath);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+          });
+        }
         card.addEventListener('click', () => selectImage(imgPath));
         if (isSinglePickerMode) {
           card.addEventListener('dblclick', () => {
@@ -6990,6 +7440,7 @@
       if (!dataStatus.connected) {
         allImages = [];
         searchInput.hidden = true;
+        syncImageFolderSelects();
         renderGrid();
         return;
       }
@@ -7003,6 +7454,18 @@
             if (aInImages !== bInImages) return aInImages - bInImages;
             return a.localeCompare(b);
           });
+        const discovered = new Set(['images', ...(await collectSubfolders('images'))]);
+        allImages.forEach((imgPath) => {
+          const clean = String(imgPath).replace(/^data\//i, '');
+          if (!/^images\//i.test(clean)) return;
+          const parts = clean.split('/');
+          parts.pop();
+          for (let i = 1; i <= parts.length; i += 1) {
+            discovered.add(parts.slice(0, i).join('/'));
+          }
+        });
+        imageFolders = [...discovered];
+        syncImageFolderSelects();
         searchInput.hidden = allImages.length <= 4;
         renderGrid();
       } catch (error) {
@@ -7083,7 +7546,7 @@
         const fileToImport = finalName === pendingFile.name
           ? pendingFile
           : new File([pendingFile], finalName, { type: pendingFile.type || 'image/png' });
-        const importedPath = await window.GM.data.importImageFile(fileToImport);
+        const importedPath = await window.GM.data.importImageFile(fileToImport, { folder: selectedImportFolder || 'images' });
         pendingFile = null;
         if (pendingPreviewUrl) {
           URL.revokeObjectURL(pendingPreviewUrl);
@@ -8104,6 +8567,7 @@
     loadSharedBookConfig,
     registerSidebarSearchEntry,
     clearSidebarSearchIndex,
+    openImageLightbox,
     getSidebarSearchIndex,
   };
 })();

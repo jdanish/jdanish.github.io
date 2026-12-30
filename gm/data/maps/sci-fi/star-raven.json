@@ -2,24 +2,27 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Star Raven",
-  "savedAt": "2026-12-29T16:43:14.661Z",
+  "savedAt": "2026-12-29T23:19:33.495Z",
   "scene": {
-    "background": "images/starraven.png",
-    "backgroundAssetPath": "images/starraven.png",
+    "background": "images/map-backgrounds/starraven.png",
+    "backgroundAssetPath": "images/map-backgrounds/starraven.png",
     "backgroundColor": "#050505",
+    "backgroundOffsetX": 3,
+    "backgroundOffsetY": -9,
     "sceneName": "Star Raven",
     "scenePath": "maps/star-raven.json",
+    "savedFileHash": "a8480a85",
     "markers": [],
     "strokes": [],
     "fogStrokes": [],
     "scale": {
-      "pixelsPerInch": 23.897879464285666,
+      "pixelsPerInch": 22.44140625,
       "yardsPerSquare": 2
     },
     "grid": {
-      "spacing": 23.897879464285666,
-      "originX": 979.765625,
-      "originY": 269.8911830357143,
+      "spacing": 22.44140625,
+      "originX": 961.1551339285714,
+      "originY": 172.02566964285714,
       "angle": 0
     },
     "gridVisible": false,
@@ -55,6 +58,6 @@
       "audio": "none",
       "volume": 0.35
     },
-    "zoom": 0.9282390010452667
+    "zoom": 2
   }
 }
