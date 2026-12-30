@@ -3310,10 +3310,13 @@
         syncLoadedSceneMeta();
         saveSoon();
       }
-      activeMapFolderFilter = targetFolder;
       await refreshSavedScenes();
-      $('savedSceneSelect').value = destPath;
-      populateSavedSceneSelect(destPath);
+      if (activeMapFolderFilter === '__all__' || destPath.startsWith(`${activeMapFolderFilter}/`)) {
+        $('savedSceneSelect').value = destPath;
+        populateSavedSceneSelect(destPath);
+      } else {
+        populateSavedSceneSelect();
+      }
       syncSceneDataControls(`Moved map to ${targetFolder}/`);
     } catch (error) {
       syncSceneDataControls(`Could not move map: ${error?.message || error}`);
@@ -3380,6 +3383,43 @@
       dlg.showModal();
     });
   }
+  const scenePreviewCache = new Map();
+  async function resolveScenePreview(path) {
+    if (scenePreviewCache.has(path)) return scenePreviewCache.get(path);
+    const data = sceneDataApi();
+    if (!data || typeof data.readFile !== 'function') return { url: '', color: '' };
+    try {
+      const raw = await data.readFile(path);
+      if (typeof raw !== 'string' || !raw.trim()) {
+        const empty = { url: '', color: '' };
+        scenePreviewCache.set(path, empty);
+        return empty;
+      }
+      const parsed = JSON.parse(raw);
+      const sceneObj = parsed?.scene && typeof parsed.scene === 'object' ? parsed.scene : parsed;
+      const color = sceneObj?.backgroundColor ? normalizeTokenColor(sceneObj.backgroundColor, '') : '';
+      const assetPath = String(sceneObj?.backgroundAssetPath || '').trim();
+      const rawBg = String(sceneObj?.background || '').trim();
+      let url = '';
+      if (assetPath && typeof data.resolveAssetUrl === 'function') {
+        try { url = String(await data.resolveAssetUrl(assetPath) || ''); } catch {}
+      }
+      if (!url && rawBg) {
+        if (/^(?:data:|blob:|https?:)/i.test(rawBg)) {
+          url = rawBg;
+        } else if (typeof data.resolveAssetUrl === 'function') {
+          try { url = String(await data.resolveAssetUrl(rawBg) || ''); } catch {}
+        }
+      }
+      const result = { url, color };
+      scenePreviewCache.set(path, result);
+      return result;
+    } catch {
+      const fallback = { url: '', color: '' };
+      scenePreviewCache.set(path, fallback);
+      return fallback;
+    }
+  }
   function populateSavedSceneSelect(preferredValue = '') {
     const select = $('savedSceneSelect');
     const listEl = $('savedSceneList');
@@ -3411,8 +3451,35 @@
         btn.className = 'open-scene-map-item';
         btn.dataset.path = path;
         btn.setAttribute('role', 'option');
-        btn.textContent = `🗺 ${label}`;
         btn.title = path;
+
+        const thumb = document.createElement('div');
+        thumb.className = 'open-scene-thumb';
+        const placeholder = document.createElement('span');
+        placeholder.className = 'open-scene-thumb-placeholder';
+        placeholder.setAttribute('aria-hidden', 'true');
+        placeholder.textContent = '🗺';
+        thumb.appendChild(placeholder);
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'open-scene-card-name';
+        nameEl.textContent = label;
+
+        btn.append(thumb, nameEl);
+
+        resolveScenePreview(path).then((preview) => {
+          if (!btn.isConnected || !preview) return;
+          if (preview.color) thumb.style.background = preview.color;
+          if (!preview.url) return;
+          const img = document.createElement('img');
+          img.alt = '';
+          img.loading = 'lazy';
+          img.addEventListener('load', () => { placeholder.hidden = true; });
+          img.addEventListener('error', () => { img.remove(); placeholder.hidden = false; });
+          img.src = preview.url;
+          thumb.appendChild(img);
+        }).catch(() => {});
+
         if (canWrite) {
           btn.draggable = true;
           btn.addEventListener('dragstart', (event) => {
@@ -3561,6 +3628,7 @@
     if (dest && dest !== currentFolder) await moveSavedSceneToFolder(selected, dest);
   });
   async function refreshSavedScenes() {
+    scenePreviewCache.clear();
     const { data, connection, connected } = syncSceneDataControls();
     const select = $('savedSceneSelect'), previous = select.value;
     const folderSelect = $('savedSceneFolderSelect');
