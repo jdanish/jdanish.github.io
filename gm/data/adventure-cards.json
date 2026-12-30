@@ -2,9 +2,114 @@
   "version": 1,
   "cards": [
     {
+      "id": "custom-1798642439625-1gfe",
+      "set": "SWADE Core",
+      "name": "I really hate these guys!",
+      "flavor": "Wormlings? Seriously? More of these slithery twits? Gah!",
+      "power": "At the beginning of combat, choose one specific and identical type of Extra (e.g., wormlings, toxic zombies, cultists). For the duration of the fight, all of your attacks gain +1d6 damage against them."
+    },
+    {
+      "id": "custom-1798642395572-2y8n",
+      "set": "SWADE Core",
+      "name": "Get Savage!",
+      "flavor": "I have no idea how I did that!",
+      "power": "Your character gains the benefit of any one Edge, regardless of requirements, for the rest of this encounter."
+    },
+    {
+      "id": "custom-1798642365259-mier",
+      "set": "SWADE Core",
+      "name": "Unexpected Insight",
+      "flavor": "Wait! I read something about this!",
+      "power": "Your hero may aff ect a creature with any of her attacks, regardless of Invulnerabilities."
+    },
+    {
+      "id": "custom-1798642321218-82wd",
+      "set": "SWADE Core",
+      "name": "Dark Bargain",
+      "flavor": "You pay your money and you take your chances.",
+      "power": "Play after contact with an arcane force or strange incident. Draw an Adventure Card immediately and increase the number you may draw and play by one forever. Gain the Bad Luck Hindrance (or GM’s call if you already have it). Discard and redraw if you ever get this card again."
+    },
+    {
+      "id": "custom-1798642278937-igeo",
+      "set": "SWADE Core",
+      "name": "Betrayed!",
+      "flavor": "Her double-cross burned hot in my guts. Or maybe that was the lead.",
+      "power": "A trusted friend turns against you, allying with your foes and spilling your secrets. You get a point of Conviction, or refresh your starting Bennies if Conviction isn’t in play."
+    },
+    {
+      "id": "custom-1798642200715-irre",
+      "set": "SWADE Core",
+      "name": "Perfect Timing",
+      "flavor": "By then, it was too late.",
+      "power": "Pay a Benny to search through the remaining Adventure Deck and take any one card of your choice. You may play an additional card this session."
+    },
+    {
+      "id": "custom-1798642137908-yxmm",
+      "set": "SWADE Core",
+      "name": "Out of the frying pan",
+      "flavor": "Quick! Down this garbage chute!",
+      "power": "Play to get the party out of some troublesome or deadly incident. This leads to some other trouble, however, such as capture, escape to a new location with its own harrowing adventure, or the sacrifice of a noble ally"
+    },
+    {
+      "id": "custom-1798642092259-oidh",
+      "set": "SWADE Core",
+      "name": "Parley",
+      "flavor": "I call on the ancient rite of parley!",
+      "power": "All characters cease fi ghting and listen to the hero speak for at least 30 seconds. Others may only take defensive actions during this time. This has no eff ect on beasts and other creatures that cannot understand the speaker."
+    },
+    {
+      "id": "custom-1798642054322-tgbs",
+      "set": "SWADE Core",
+      "name": "Arcane Spike",
+      "flavor": "I think I've got this figured out!",
+      "power": "A character with an Arcane Background may cast any power available in their setting, regardless of Rank, one-time only."
+    },
+    {
+      "id": "custom-1798642023251-rzh4",
+      "set": "SWADE Core",
+      "name": "Angry Mob",
+      "flavor": "Burn the witch!",
+      "power": "A mob of angry locals (about two per hero) join the fi ght. Whether they are friend or foe depends on the situation!"
+    },
+    {
+      "id": "custom-1798641951291-9sr4",
+      "set": "SWADE Core",
+      "name": "Saints and Martyrs",
+      "flavor": "Their long-still voices and pale shades were there for us, to help us through the fight.",
+      "power": "All player characters and allies with Arcane Backgrounds regain 2d6 Power Points."
+    },
+    {
+      "id": "custom-1798641869624-v51u",
+      "set": "SWADE Core",
+      "name": "Shakin' in their boots",
+      "flavor": "I'm gonna rip your head off and...",
+      "power": "Play in a combat situation. Your character does or says something so shocking that it brings the area to a standstill. All other characters, friends or foe, are Shaken."
+    },
+    {
+      "id": "custom-1798641779002-dihr",
+      "set": "SWADE Core",
+      "name": "Hot Iron and Whiskey",
+      "flavor": "I'm not gonna kid ya. This is gonna hurt.",
+      "power": "Play on a Wounded character out of combat. All Wounds are recovered, but the victim gains a permanent scar that subtracts 2 from their Persuasion for the next month."
+    },
+    {
+      "id": "custom-1798641649020-6zes",
+      "set": "SWADE Core",
+      "name": "Desperate Times",
+      "flavor": "Only one chance...",
+      "power": "Play to take any one Adventure Card from the discard pile."
+    },
+    {
+      "id": "custom-1798641597358-xcq1",
+      "set": "SWADE Core",
+      "name": "Uh-oh!",
+      "flavor": "Did you hear that?",
+      "power": "Each player draws a card from the Adventure Deck and may play an additional card this session. Sometime soon, the party is subject to a strong and dangerous attack from enemies or creatures out for blood."
+    },
+    {
       "id": "custom-1798608459708-y9j5",
       "set": "SWADE Core",
-      "name": "New CardThe Spirits Told Me!",
+      "name": "The Spirits Told Me!",
       "flavor": "They know if you've been bad or good. And we both know you ain't been good!",
       "power": "Your character may use her arcane skill in place of any Smarts-based skill rolls for the rest of this scene."
     },
@@ -93,32 +198,18 @@
       "power": "Play this card to completely negate the damage from one successful attack to one character."
     },
     {
-      "id": "swade-core-sudden-death",
-      "set": "SWADE Core",
-      "name": "Sudden Death",
-      "flavor": "Nobody move or I push the button!",
-      "power": "Your hero must do or say something that gives his foes pause. All foes within 12\" lose their next action."
-    },
-    {
       "id": "swade-core-turncoat",
       "set": "SWADE Core",
       "name": "Turncoat",
       "flavor": "How much are they paying you?",
-      "power": "Your hero somehow convinces or bribes a minor foe to perform a small favor—such as helping the hero escape, revealing the location of the \"boss,\" etc."
-    },
-    {
-      "id": "swade-core-tale-teller",
-      "set": "SWADE Core",
-      "name": "Tale Teller",
-      "flavor": "It was a dark and stormy night...",
-      "power": "Your hero must tell a story of his group's deeds to an audience of some sort (roleplay this) and make a Persuasion roll. If successful, the listeners become friendly and helpful to the entire party."
+      "power": "Your hero somehow convinces or bribes a foe to perform a small favor — such as helping the hero escape, revealing the location of the “boss,” etc."
     },
     {
       "id": "swade-core-teamwork",
       "set": "SWADE Core",
       "name": "Teamwork",
       "flavor": "On my mark...",
-      "power": "Your hero and any adjacent allies add +4 to their next trait rolls. The allies must be adjacent when the card is played to receive the bonus."
+      "power": "The bonus from all Support rolls is doubled this round. This applies to all allied characters."
     },
     {
       "id": "swade-core-last-stand",
@@ -132,7 +223,7 @@
       "set": "SWADE Core",
       "name": "Second Wind",
       "flavor": "I'm feeling much better now.",
-      "power": "Play on your hero to automatically remove all wounds sustained in this combat (but not crippling injuries). If Shaken, he is unshaken now as well."
+      "power": "Your hero instantly recovers up to two Wounds and all Fatigue sustained in this combat. If Shaken, he is un-Shaken now as well."
     },
     {
       "id": "swade-core-better-you-than-me",
@@ -177,13 +268,6 @@
       "power": "Play after damage is rolled to double the total of a successful ranged attack."
     },
     {
-      "id": "swade-core-revelation",
-      "set": "SWADE Core",
-      "name": "Revelation",
-      "flavor": "I read about this once...",
-      "power": "Your hero finds all the information available when doing research, or realizes critical information when confronting some obstacle such as a monster's weakness, the answer to a riddle or cipher, etc."
-    },
-    {
       "id": "swade-core-flesh-wound",
       "set": "SWADE Core",
       "name": "Flesh Wound",
@@ -202,7 +286,7 @@
       "set": "SWADE Core",
       "name": "Seize the Day!",
       "flavor": "Out of my way!",
-      "power": "The character acts as if he had drawn a Joker this combat round."
+      "power": "The character acts as if her Action Card is a Joker this round."
     },
     {
       "id": "swade-core-villainous-verbosity",
@@ -286,21 +370,7 @@
       "set": "SWADE Core",
       "name": "Riled Up",
       "flavor": "That hurt. Now it's my turn.",
-      "power": "Play after your hero sustains at least one wound. His attacks cause +2 damage for the remainder of the scene."
-    },
-    {
-      "id": "swade-core-unruly-bystanders",
-      "set": "SWADE Core",
-      "name": "Unruly Bystanders",
-      "flavor": "The peasants have gotten angry.",
-      "power": "Play automatically after combat breaks out in an area with bystanders. The bystanders are all armed and fight in the combat, but against all sides."
-    },
-    {
-      "id": "swade-core-villainous-escape",
-      "set": "SWADE Core",
-      "name": "Villainous Escape",
-      "flavor": "No he is getting away.",
-      "power": "Play automatically when an enemy is about to die, something unexpected happens and the villain gets away."
+      "power": "Your hero causes +2 damage for each Wound he has in this encounter. Wounds count whether they were suffered previously or after this card is played."
     },
     {
       "id": "swade-core-wanted",

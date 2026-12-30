@@ -2360,6 +2360,81 @@
     notifyAdventureDeckChanged();
     renderAdventureDeck();
   }
+  function openAdventureGiveDialog({ title: dialogTitle, subtitle: dialogSubtitle, targets, confirmLabel, onConfirm }) {
+    if (!Array.isArray(targets) || !targets.length) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'adv-manager-dialog adv-trade-dialog';
+
+    const header = document.createElement('div');
+    header.className = 'adv-manager-header';
+    const headingWrap = document.createElement('div');
+    const title = document.createElement('h2');
+    title.textContent = dialogTitle;
+    const subtitle = document.createElement('div');
+    subtitle.className = 'adv-manager-subtitle';
+    subtitle.textContent = dialogSubtitle;
+    headingWrap.append(title, subtitle);
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'adv-manager-close';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => dialog.close());
+    header.append(headingWrap, closeBtn);
+
+    const form = document.createElement('form');
+    const body = document.createElement('div');
+    body.className = 'adv-trade-body';
+    const field = document.createElement('label');
+    field.className = 'adv-manager-field';
+    const labelText = document.createElement('span');
+    labelText.textContent = 'Give to character';
+    const select = document.createElement('select');
+    select.required = true;
+    targets.forEach(target => {
+      const option = document.createElement('option');
+      option.value = target.id;
+      option.textContent = target.name;
+      select.appendChild(option);
+    });
+    field.append(labelText, select);
+    body.appendChild(field);
+
+    const footer = document.createElement('div');
+    footer.className = 'adv-manager-footer';
+    const spacer = document.createElement('span');
+    const group = document.createElement('div');
+    group.className = 'adv-manager-footer-group';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'button button-secondary';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => dialog.close());
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'submit';
+    confirmBtn.className = 'button button-primary';
+    confirmBtn.textContent = confirmLabel;
+    group.append(cancelBtn, confirmBtn);
+    footer.append(spacer, group);
+
+    form.append(body, footer);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const target = targets.find(p => p.id === select.value);
+      if (!target) return;
+      if (onConfirm(target) === false) return;
+      dialog.close();
+    });
+
+    dialog.append(header, form);
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => dialog.remove());
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    select.focus();
+  }
   function getAvailableAdventurePool(adv) {
     const catalog = window.AdventureDeckCatalog;
     if (!catalog) return [];
@@ -2526,6 +2601,32 @@
                 const cardActions = document.createElement('div');
                 cardActions.className = 'adv-card-actions';
 
+                const tradeBtn = document.createElement('button');
+                tradeBtn.type = 'button';
+                tradeBtn.className = 'button button-secondary';
+                tradeBtn.textContent = 'Trade';
+                const canTrade = adv.players.some(p => p.id !== player.id);
+                tradeBtn.disabled = !canTrade;
+                tradeBtn.title = canTrade
+                  ? `Give ${card.name} to another character`
+                  : 'Add another character to trade cards';
+                tradeBtn.addEventListener('click', () => {
+                  openAdventureGiveDialog({
+                    title: 'Trade card',
+                    subtitle: `${card.name} — from ${player.name}`,
+                    targets: (adv.players || []).filter(p => p.id !== player.id),
+                    confirmLabel: 'Trade card',
+                    onConfirm: (target) => {
+                      if (!Array.isArray(player.cards) || player.cards[cardIndex] !== card.id) return false;
+                      player.cards.splice(cardIndex, 1);
+                      if (!Array.isArray(target.cards)) target.cards = [];
+                      target.cards.push(card.id);
+                      playSound('card-flick');
+                      saveAdventureDeck();
+                    }
+                  });
+                });
+
                 const redrawBtn = document.createElement('button');
                 redrawBtn.type = 'button';
                 redrawBtn.className = 'button button-secondary';
@@ -2562,7 +2663,7 @@
                   saveAdventureDeck();
                 });
 
-                cardActions.append(redrawBtn, discardBtn);
+                cardActions.append(tradeBtn, redrawBtn, discardBtn);
                 el.appendChild(cardActions);
               }
               grid.appendChild(el);
@@ -2583,7 +2684,7 @@
         empty.textContent = 'No cards discarded yet.';
         discardList.appendChild(empty);
       } else {
-        adv.discard.forEach(entry => {
+        adv.discard.forEach((entry, discardIndex) => {
           const row = document.createElement('div');
           row.className = 'adventure-discard-row';
           const main = document.createElement('div');
@@ -2600,7 +2701,43 @@
           meta.className = 'adventure-discard-meta';
           const timeText = catalog.formatDiscardTime(entry.discardedAt);
           meta.textContent = `${entry.playerName}${timeText ? ` · ${timeText}` : ''}`;
-          row.append(main, meta);
+
+          if (!isPlayer) {
+            const side = document.createElement('div');
+            side.className = 'adventure-discard-side';
+            const hasCard = Boolean(entry.cardId && catalog.getCardById(entry.cardId));
+            const hasPlayers = Array.isArray(adv.players) && adv.players.length > 0;
+            const giveBtn = document.createElement('button');
+            giveBtn.type = 'button';
+            giveBtn.className = 'button button-secondary adventure-discard-give-btn';
+            giveBtn.textContent = 'Give';
+            giveBtn.disabled = !hasCard || !hasPlayers;
+            giveBtn.title = !hasCard
+              ? 'This card is no longer in the catalog'
+              : !hasPlayers
+                ? 'Add an active character to give this card'
+                : `Give ${entry.name} to an active character`;
+            giveBtn.addEventListener('click', () => {
+              openAdventureGiveDialog({
+                title: 'Give discarded card',
+                subtitle: `${entry.name} — from discard pile`,
+                targets: adv.players || [],
+                confirmLabel: 'Give card',
+                onConfirm: (target) => {
+                  if (adv.discard[discardIndex] !== entry) return false;
+                  adv.discard.splice(discardIndex, 1);
+                  if (!Array.isArray(target.cards)) target.cards = [];
+                  target.cards.push(entry.cardId);
+                  playSound('card-flick');
+                  saveAdventureDeck();
+                }
+              });
+            });
+            side.append(meta, giveBtn);
+            row.append(main, side);
+          } else {
+            row.append(main, meta);
+          }
           discardList.appendChild(row);
         });
       }
@@ -3529,6 +3666,23 @@
     }
     if(event.data?.type==='gm-status-catalog-updated'){
       loadStatusCatalog(true).then(()=>render());
+      return;
+    }
+    if(event.data?.type==='gm-document-renamed'){
+      const oldP=normalizedDocumentPath(event.data.oldPath);
+      const newP=String(event.data.newPath||'').trim();
+      if(oldP&&newP){
+        let changed=false;
+        state.combatants.forEach(c=>{
+          if(normalizedDocumentPath(c.documentPath)===oldP){c.documentPath=newP;changed=true;}
+        });
+        if(Array.isArray(state.adventureDeck?.players)){
+          state.adventureDeck.players.forEach(p=>{
+            if(normalizedDocumentPath(p.documentPath)===oldP){p.documentPath=newP;changed=true;}
+          });
+        }
+        if(changed){save();render();notifyAdventureDeckChanged();}
+      }
       return;
     }
     if(event.data?.type==='gm-initiative-statuses-changed'){

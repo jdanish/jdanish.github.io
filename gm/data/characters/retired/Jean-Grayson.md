@@ -7,6 +7,7 @@ portrait: images/character-images/psycommando.jpeg
 # Jean Grayson (Phoenix)
 
 **Setting**: [[note:notes/starbreaker.md|Starbreaker]]
+**Notes**: [[note:notes/sierra-kilo-fin.md|Sierra Kilo]]
 
 ![Psy Commando](images/character-images/psycommando.jpeg){width=240}
 

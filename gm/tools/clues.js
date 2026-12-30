@@ -2563,5 +2563,6 @@ ${summary}` : `# ${noteName}`;
     getActiveFile: () => activeFile,
     getConnectionsForDocument,
     setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
+    reload: () => loadStore(activeFile).then(() => { render(); notifyCluesUpdated(); }),
   };
 })();

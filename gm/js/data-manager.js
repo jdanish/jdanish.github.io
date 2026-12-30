@@ -519,35 +519,114 @@
 
     // Update references across relevant .md and .json files
     const patterns = buildImagePathPatterns(oldNormalized, newNormalized);
-
     let updatedFiles = 0;
     let updatedReferences = 0;
     try {
-      const targetFiles = await readTextFiles(/\.(?:md|json)$/i);
-      for (const entry of targetFiles) {
-        const filePath = normalizePath(entry?.path || '');
-        if (!filePath || filePath === 'manifest.json' || filePath === 'server-data.json') continue;
-        const originalText = String(entry?.text ?? '');
-        let updatedText = originalText;
-        let fileChanged = false;
-        for (const { regex, replacement } of patterns) {
-          updatedText = updatedText.replace(regex, (match, prefix) => {
-            updatedReferences += 1;
-            fileChanged = true;
-            return `${prefix}${replacement}`;
-          });
-        }
-        if (fileChanged && updatedText !== originalText) {
-          await writeFile(filePath, updatedText);
-          updatedFiles += 1;
-        }
-      }
+      const result = await rewriteReferencesInFiles(/\.(?:md|json)$/i, patterns);
+      updatedFiles = result.updatedFiles;
+      updatedReferences = result.updatedReferences;
     } catch (error) {
       console.warn('Could not update all image references after rename:', error);
     }
 
     await refreshManifest();
     return { path: newNormalized, updatedFiles, updatedReferences };
+  }
+
+  async function rewriteReferencesInFiles(fileFilter, patterns, { transformFile = null } = {}) {
+    let updatedFiles = 0;
+    let updatedReferences = 0;
+    const targetFiles = await readTextFiles(fileFilter);
+    for (const entry of targetFiles) {
+      const filePath = normalizePath(entry?.path || '');
+      if (!filePath || filePath === 'manifest.json' || filePath === 'server-data.json' || filePath.endsWith('/server-data.json')) continue;
+      const originalText = String(entry?.text ?? '');
+      let updatedText = originalText;
+      let fileRefCount = 0;
+      for (const { regex, replacement } of patterns) {
+        regex.lastIndex = 0;
+        updatedText = updatedText.replace(regex, (match, prefix) => {
+          fileRefCount += 1;
+          return `${prefix}${replacement}`;
+        });
+      }
+      if (typeof transformFile === 'function') {
+        const extra = transformFile(filePath, updatedText, fileRefCount > 0);
+        if (extra && typeof extra.text === 'string') {
+          updatedText = extra.text;
+          fileRefCount += Number(extra.count || 0);
+        }
+      }
+      if (fileRefCount > 0 && updatedText !== originalText) {
+        await writeFile(filePath, updatedText);
+        updatedFiles += 1;
+        updatedReferences += fileRefCount;
+      }
+    }
+    return { updatedFiles, updatedReferences };
+  }
+
+  function replaceNotePathValue(value, oldNormalized, newNormalized) {
+    const raw = String(value || '').trim();
+    if (!raw) return { changed: false, value };
+    const hashIdx = raw.indexOf('#');
+    const pathPart = (hashIdx >= 0 ? raw.slice(0, hashIdx) : raw).trim();
+    const anchor = hashIdx >= 0 ? raw.slice(hashIdx) : '';
+    const normPart = normalizePath(pathPart.replace(/^data\//i, ''));
+    if (normPart.toLowerCase() !== oldNormalized.toLowerCase()) return { changed: false, value };
+    return { changed: true, value: `${newNormalized}${anchor}` };
+  }
+
+  function updateLocalStorageNotePaths(oldNormalized, newNormalized) {
+    let count = 0;
+    // Update Table Tools cache (initiative combatants + Adventure Deck players).
+    try {
+      const rawTools = localStorage.getItem('wildcard-table-v1');
+      if (rawTools) {
+        const tools = JSON.parse(rawTools);
+        let changed = false;
+        if (Array.isArray(tools?.combatants)) {
+          tools.combatants.forEach((c) => {
+            if (!c || typeof c.documentPath !== 'string') return;
+            const res = replaceNotePathValue(c.documentPath, oldNormalized, newNormalized);
+            if (res.changed) { c.documentPath = res.value; changed = true; count += 1; }
+          });
+        }
+        if (Array.isArray(tools?.adventureDeck?.players)) {
+          tools.adventureDeck.players.forEach((p) => {
+            if (!p || typeof p.documentPath !== 'string') return;
+            const res = replaceNotePathValue(p.documentPath, oldNormalized, newNormalized);
+            if (res.changed) { p.documentPath = res.value; changed = true; count += 1; }
+          });
+        }
+        if (changed) {
+          tools.updatedAt = Date.now();
+          localStorage.setItem('wildcard-table-v1', JSON.stringify(tools));
+        }
+      }
+    } catch {}
+    // Update Clues & NPCs browser caches so loadStore() doesn't prefer stale notePath values.
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('wildcard-clues-npcs-v1')) continue;
+        const rawClues = localStorage.getItem(key);
+        if (!rawClues) continue;
+        const clues = JSON.parse(rawClues);
+        if (!Array.isArray(clues?.entries)) continue;
+        let changed = false;
+        clues.entries.forEach((e) => {
+          if (!e || typeof e.notePath !== 'string') return;
+          const res = replaceNotePathValue(e.notePath, oldNormalized, newNormalized);
+          if (res.changed) { e.notePath = res.value; changed = true; count += 1; }
+        });
+        if (changed) {
+          clues.updatedAt = Date.now();
+          localStorage.setItem(key, JSON.stringify(clues));
+        }
+      }
+    } catch {}
+    return count;
   }
 
   async function moveDocumentFile(oldPath, newPath) {
@@ -560,25 +639,60 @@
     const movedPath = await renameFile(oldNormalized, newNormalized);
     const escapedPath = oldNormalized.split('/').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]');
     const linkPatterns = [
-      new RegExp(`(\\[\\[\\s*note:)${escapedPath}(?=\\s*(?:\\||#|\\]\\]))`, 'gi'),
-      new RegExp(`(\\]\\(\\s*note:)${escapedPath}(?=\\s*(?:#|\\)))`, 'gi'),
+      { regex: new RegExp(`(\\[\\[\\s*note:)${escapedPath}(?=\\s*(?:\\||#|\\]\\]))`, 'gi'), replacement: newNormalized },
+      { regex: new RegExp(`(\\]\\(\\s*note:)${escapedPath}(?=\\s*(?:#|\\)))`, 'gi'), replacement: newNormalized },
+      { regex: new RegExp(`("(?:notePath|documentPath)"\\s*:\\s*")${escapedPath}(?=(?:#|"))`, 'gi'), replacement: newNormalized },
     ];
     let updatedReferences = 0;
     let linkUpdateError = '';
     try {
-      const targetPaths = (await listFiles()).filter((path) => /\.md$/i.test(path) || /(?:^|\/)clues\/[^/]+\.json$/i.test(path));
-      for (const path of targetPaths) {
-        const contents = await readFile(path);
-        if (contents === null) continue;
-        let updated = contents;
-        for (const pattern of linkPatterns) {
-          updated = updated.replace(pattern, (match, prefix) => {
-            updatedReferences += 1;
-            return `${prefix}${newNormalized}`;
-          });
-        }
-        if (updated !== contents) await writeFile(path, updated);
-      }
+      const result = await rewriteReferencesInFiles(/\.(?:md|json)$/i, linkPatterns, {
+        transformFile(filePath, text, alreadyChanged) {
+          let changed = false;
+          let count = 0;
+          let nextText = text;
+          // Saved session snapshots encode sidebar workspace state as a JSON string.
+          if (/(?:^|\/)sessions\/[^/]+\.json$/i.test(filePath)) {
+            try {
+              const parsed = JSON.parse(nextText);
+              const rawSidebar = parsed?.snapshot?.sidebar;
+              if (typeof rawSidebar === 'string' && rawSidebar) {
+                const sidebar = JSON.parse(rawSidebar);
+                let sbChanged = false;
+                if (typeof sidebar?.activePath === 'string') {
+                  const res = replaceNotePathValue(sidebar.activePath, oldNormalized, newNormalized);
+                  if (res.changed) { sidebar.activePath = res.value; sbChanged = true; count += 1; }
+                }
+                if (Array.isArray(sidebar?.openPaths)) {
+                  sidebar.openPaths = sidebar.openPaths.map((p) => {
+                    const res = replaceNotePathValue(p, oldNormalized, newNormalized);
+                    if (res.changed) { sbChanged = true; count += 1; return res.value; }
+                    return p;
+                  });
+                }
+                if (sbChanged) {
+                  parsed.snapshot.sidebar = JSON.stringify(sidebar);
+                  nextText = JSON.stringify(parsed, null, 2) + '\n';
+                  changed = true;
+                }
+              }
+            } catch {}
+          }
+          // Bump updatedAt on modified clues sets so browser caches accept the updated remote file.
+          if (/(?:^|\/)clues\/[^/]+\.json$/i.test(filePath) && (alreadyChanged || changed)) {
+            try {
+              const parsed = JSON.parse(nextText);
+              if (parsed && typeof parsed === 'object') {
+                parsed.updatedAt = Date.now();
+                nextText = JSON.stringify(parsed, null, 2) + '\n';
+                changed = true;
+              }
+            } catch {}
+          }
+          return changed ? { text: nextText, count } : null;
+        },
+      });
+      updatedReferences = result.updatedReferences + updateLocalStorageNotePaths(oldNormalized, newNormalized);
     } catch (error) {
       linkUpdateError = error?.message || String(error);
     }

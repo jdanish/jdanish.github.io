@@ -1882,6 +1882,11 @@ window.SIDEBAR_SECTIONS = [];
     const cachedMeta = documentMetaByPath.get(oldPath);
     documentMetaByPath.delete(oldPath);
     documentMetaByPath.set(newPath, { ...(cachedMeta || activeDocumentMeta), ...activeDocumentMeta });
+    if (newPath !== oldPath) {
+      window.GM.tools?.sendMessage?.({ type: 'gm-document-renamed', oldPath, newPath });
+      const toolsWindow = window.GM.tools?.getWindow?.() || document.getElementById('toolsFrame')?.contentWindow;
+      try { toolsWindow?.WildCardClues?.reload?.(); } catch {}
+    }
     if (isCharacter) {
       importMarkdownFromText('current', body, getWorkspaceSectionKind(activeDocumentMeta, newPath));
       notifyInitiativeDocumentRefresh();
