@@ -11,6 +11,7 @@
       const isPopout = params.get("popout") === "1";
       const isEmbedded = params.get("embedded") === "1";
       const isChatOnly = params.get("chatOnly") === "1";
+      const isCluesOnly = params.get("cluesOnly") === "1";
       function hostWindow() {
         if (isEmbedded && window.parent !== window) return window.parent;
         if (isPopout && window.opener && !window.opener.closed) return window.opener;
@@ -24,6 +25,7 @@
       if (isEmbedded) document.documentElement.classList.add("embedded");
       if (isPopout) document.documentElement.classList.add("popout");
       if (isChatOnly) document.documentElement.classList.add("chat-only");
+      if (isCluesOnly) document.documentElement.classList.add("clues-only");
       try {
         const state = JSON.parse(localStorage.getItem("gm_screen_state_v5") || "{}");
         const mode = state.themeMode || "dark";
@@ -59,9 +61,9 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v136-20261229">
-  <link rel="stylesheet" href="styles.css?v=gm-v136-20261229">
-  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v136-20261229">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v138-20261229">
+  <link rel="stylesheet" href="styles.css?v=gm-v138-20261229">
+  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v138-20261229">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
   <header class="topbar">
@@ -305,6 +307,7 @@
         <div><div class="eyebrow">ADVENTURE BOARD</div><div class="clues-title-row"><h1 id="cluesTitle">Clues &amp; NPCs</h1><span class="clues-save-badge" id="cluesSaveBadge" data-state="saved" role="status" aria-live="polite">Saved</span></div></div>
         <div class="panel-heading-actions clues-top-actions">
           <button type="button" class="button button-secondary" id="cluesCopySummary" title="Copy player-safe clues and links as Markdown">Copy player summary</button>
+          <button type="button" class="button button-secondary" id="cluesPopoutBtn" title="Open Clues &amp; NPCs in a full-size popout window">↗ Pop out</button>
         </div>
       </div>
       <p class="clues-intro">Track PCs, NPCs, clues, factions, locations, and connections. Paste <code>[[book/page|Label]]</code> or note links in summaries. Only player-safe items are visible to LAN players.</p>
@@ -482,8 +485,8 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="adventure-deck.js?v=gm-v136-20261229"></script>
-  <script src="app.js?v=gm-v136-20261229"></script>
-  <script src="clues.js?v=gm-v136-20261229"></script>
+  <script src="adventure-deck.js?v=gm-v138-20261229"></script>
+  <script src="app.js?v=gm-v138-20261229"></script>
+  <script src="clues.js?v=gm-v138-20261229"></script>
 </body>
 </html>

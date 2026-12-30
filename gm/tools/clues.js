@@ -30,7 +30,8 @@
   const expandedEntryLinks = new Set();
   const expandedEntrySummaries = new Set();
   const expandedLinkSummaries = new Set();
-  let activeView = 'list';
+  const URL_PARAMS = new URLSearchParams(window.location.search);
+  let activeView = URL_PARAMS.get('view') === 'network' ? 'network' : 'list';
   const networkPositions = new Map();
   let selectedNetworkItem = null;
   let networkViewBox = null;
@@ -2425,6 +2426,29 @@ ${summary}` : `# ${noteName}`;
       render();
     });
 
+    const popoutBtn = $('#cluesPopoutBtn');
+    if (popoutBtn) {
+      if (document.documentElement.classList.contains('clues-only')) {
+        popoutBtn.hidden = true;
+      } else {
+        popoutBtn.addEventListener('click', () => {
+          const url = new URL(window.location.href);
+          url.search = '';
+          url.searchParams.set('popout', '1');
+          url.searchParams.set('cluesOnly', '1');
+          url.searchParams.set('view', activeView);
+          if (activeFile) url.searchParams.set('file', activeFile);
+          const w = Math.max(960, Math.min(1680, window.screen?.availWidth || 1400));
+          const h = Math.max(680, Math.min(1040, window.screen?.availHeight || 900));
+          const win = window.open(url.toString(), 'gm-clues-popout', `popup=yes,width=${w},height=${h},resizable=yes,scrollbars=yes`);
+          if (win && !win.closed) {
+            try { win.focus(); } catch {}
+          } else {
+            setStatus('Popout window was blocked by the browser. Allow popups for this site and try again.', true);
+          }
+        });
+      }
+    }
     $('#cluesCopySummary')?.addEventListener('click', async () => {
       const text = buildPlayerSummaryText();
       try {
@@ -2471,6 +2495,11 @@ ${summary}` : `# ${noteName}`;
   }
 
   async function init() {
+    const requestedFile = URL_PARAMS.get('file');
+    if (requestedFile) {
+      activeFile = requestedFile;
+      try { localStorage.setItem(ACTIVE_FILE_KEY, requestedFile); } catch {}
+    }
     if (initialized) return;
     if (!$('#cluesPanel')) return;
     initialized = true;

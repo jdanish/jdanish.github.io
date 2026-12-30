@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798595926138,
+  "updatedAt": 1798606258857,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -45,6 +45,60 @@
       "name": "Void",
       "status": "Neutral",
       "summary": "See more at [[starbreaker_core/153?highlight=VOID|VOID]]",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9ngrzt_zfo2d",
+      "kind": "pc",
+      "name": "Marshall D'alias",
+      "status": "Active",
+      "summary": "Alias. Well-regarded tech from the equivalent of corporate \"geek squad\" known to do good work when you have tech that just isn't working, one of many contractors to regualrly be called in for security patches and the like.",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9nhs6g_jvp0f",
+      "kind": "pc",
+      "name": "Joe Maintenance",
+      "status": "Active",
+      "summary": "Generic custodial staff working in government / fleet operations and recently transferred in. Barely worth noticing, but he reports to the other guy and will likely be wandering in the server rooms.",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9nikhm_nb03i",
+      "kind": "pc",
+      "name": "Renfeld Igor",
+      "status": "Active",
+      "summary": "Well known assistant to the famous scientist Lord Darqula. He is often on sabbatical sharing / learning new lab teqhniques in engineering / scientific enterprises.",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9nkdke_zuad4",
+      "kind": "pc",
+      "name": "Hans Cook’thulu",
+      "status": "Active",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9nkkhh_4zu0g",
+      "kind": "pc",
+      "name": "Sergeant Helzk’chen",
+      "status": "Active",
+      "summary": "",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_my9nkri0_u6vjw",
+      "kind": "pc",
+      "name": "Mar Tha’stewrt",
+      "status": "Active",
+      "summary": "",
       "notePath": "",
       "playerSafe": true
     }
@@ -97,6 +151,54 @@
       "label": "shares ship",
       "summary": "",
       "playerSafe": true
+    },
+    {
+      "id": "l_my9nh8wx_zrhlr",
+      "fromId": "e_my7i43k1_7kl4y",
+      "toId": "e_my9ngrzt_zfo2d",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my9ni21e_kpxgk",
+      "fromId": "e_my7i43k1_7kl4y",
+      "toId": "e_my9nhs6g_jvp0f",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my9nitvs_qu6m4",
+      "fromId": "e_my7i43k1_7kl4y",
+      "toId": "e_my9nikhm_nb03i",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my9nl9b5_mhvav",
+      "fromId": "e_my7i4diq_li03x",
+      "toId": "e_my9nkri0_u6vjw",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my9nljkz_uxxct",
+      "fromId": "e_my7i4diq_li03x",
+      "toId": "e_my9nkkhh_4zu0g",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
+    },
+    {
+      "id": "l_my9nltp0_ufjro",
+      "fromId": "e_my7i4diq_li03x",
+      "toId": "e_my9nkdke_zuad4",
+      "label": "AKA",
+      "summary": "",
+      "playerSafe": true
     }
   ],
   "networkLayout": {
@@ -114,23 +216,47 @@
         "y": 213.3
       },
       "e_my7i43k1_7kl4y": {
-        "x": -16.6,
-        "y": 244.7
+        "x": 33.6,
+        "y": 265.5
       },
       "e_my7i4diq_li03x": {
-        "x": 81.8,
-        "y": 245.6
+        "x": -232.2,
+        "y": 208.2
       },
       "__the_party__": {
         "x": -15.6,
         "y": 51.7
+      },
+      "e_my9nhs6g_jvp0f": {
+        "x": 40.3,
+        "y": 418.2
+      },
+      "e_my9ngrzt_zfo2d": {
+        "x": -30.9,
+        "y": 347.9
+      },
+      "e_my9nikhm_nb03i": {
+        "x": 110.6,
+        "y": 362.6
+      },
+      "e_my9nkdke_zuad4": {
+        "x": -279.3,
+        "y": 398.6
+      },
+      "e_my9nkri0_u6vjw": {
+        "x": -143.1,
+        "y": 456.5
+      },
+      "e_my9nkkhh_4zu0g": {
+        "x": -216.7,
+        "y": 502.5
       }
     },
     "viewBox": {
-      "x": -20.3,
-      "y": 3.6,
-      "w": 900,
-      "h": 500
+      "x": -299.9,
+      "y": 12.6,
+      "w": 969.3,
+      "h": 538.5
     }
   }
 }

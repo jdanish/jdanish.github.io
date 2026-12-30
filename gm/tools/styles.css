@@ -1940,3 +1940,11 @@ html[data-theme="light"] .clues-net-node.is-party .clues-net-node-shape { fill: 
     border-color: rgba(124, 196, 255, 0.45);
   }
 }
+
+/* Full-size Clues & NPCs popout mode (reuses tools/index.html?popout=1&cluesOnly=1). */
+.clues-only .tool-tabs { display: none !important; }
+.clues-only .layout { display: block; width: 100%; max-width: none; margin: 0; padding: 0; }
+.clues-only .layout > :not(.clues-panel) { display: none !important; }
+.clues-only .clues-panel { display: block !important; min-height: calc(100vh - 64px); border: 0; border-radius: 0; padding: 20px clamp(16px, 3vw, 36px); }
+.clues-only.popout #cluesPopoutBtn { display: none !important; }
+.clues-only.popout .clues-network-stage { height: calc(100vh - 300px); min-height: 460px; }

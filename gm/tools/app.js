@@ -326,6 +326,7 @@
 
   const IS_POPOUT = new URLSearchParams(window.location.search).get('popout') === '1';
   const CHAT_ONLY = document.documentElement.classList.contains('chat-only');
+  const CLUES_ONLY = document.documentElement.classList.contains('clues-only');
   function hostWindow() {
     if (document.documentElement.classList.contains('embedded') && window.parent !== window) return window.parent;
     if (IS_POPOUT && window.opener && !window.opener.closed) return window.opener;
@@ -664,7 +665,7 @@
     });
   }
   function save() {
-    if (CHAT_ONLY) return;
+    if (CHAT_ONLY || CLUES_ONLY) return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* app remains usable if storage is unavailable */ }
     const lan = parentGM()?.lan;
     if (lan?.me?.role === 'gm') {
@@ -3538,7 +3539,7 @@
   $('#resetToolsTabButton').addEventListener('click',()=>$('#resetAll').click());
   renderExternalLinks();
   initializeExternalLinks();
-  setToolPanel(CHAT_ONLY ? 'chat' : state.activeToolPanel, false);
+  setToolPanel(CHAT_ONLY ? 'chat' : (CLUES_ONLY ? 'clues' : state.activeToolPanel), false);
   initializeLanToolsSync();
   $('#dramaticAddForm').addEventListener('submit', event => {
     event.preventDefault();
