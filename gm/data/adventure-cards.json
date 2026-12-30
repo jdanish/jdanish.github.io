@@ -2,6 +2,13 @@
   "version": 1,
   "cards": [
     {
+      "id": "custom-1798607478091-7q9x",
+      "set": "SWADE Core",
+      "name": "Love Interest",
+      "flavor": "Get kidnapped here often?",
+      "power": "Play on an NPC. The target (eventually) falls in love with your hero. They may tag along on your adventures or appear intermittently to help in various ways, but also gets into trouble as well."
+    },
+    {
       "id": "custom-1798605608796-jvuz",
       "set": "SWADE Core",
       "name": "Enemy",
@@ -14,13 +21,6 @@
       "name": "Arcane Inspiration",
       "flavor": "Pure Energy",
       "power": "Add +2 to trait rolls made to activate powers for the remainder of this encounter."
-    },
-    {
-      "id": "custom-1798599331035-gpk5",
-      "set": "Test set",
-      "name": "New Card",
-      "flavor": "",
-      "power": ""
     },
     {
       "id": "swade-core-contact",
@@ -76,7 +76,7 @@
       "set": "SWADE Core",
       "name": "Lucky Break",
       "flavor": "Thank God I had that silver flask in my shirt pocket!",
-      "power": "Play this card to completely negate the damage from one attack."
+      "power": "Play this card to completely negate the damage from one successful attack to one character."
     },
     {
       "id": "swade-core-sudden-death",
@@ -110,8 +110,8 @@
       "id": "swade-core-last-stand",
       "set": "SWADE Core",
       "name": "Last Stand",
-      "flavor": "Stand together now!",
-      "power": "Your hero and any adjacent allies gain +2 Parry and Toughness. Allies who move into contact after the card is played gain the bonus as well. The effect ends when a Joker is dealt."
+      "flavor": "No retreat. Not one bloody step.",
+      "power": "Your hero and all allies within 2\" (10 yards) gain +2 Parry and Toughness until the next Joker is dealt."
     },
     {
       "id": "swade-core-second-wind",
@@ -174,7 +174,7 @@
       "set": "SWADE Core",
       "name": "Flesh Wound",
       "flavor": "Get up, Hicks. You ain't foolin' anyone.",
-      "power": "Play to cause a wounded Extra to rise immediately, unshaken and unharmed. The Extra must have been wounded in the current \"scene\" (typically a combat or immediately thereafter)."
+      "power": "Play to cause all allied extras wounded in this encounter to rise immediately un-shaken and unharmed."
     },
     {
       "id": "swade-core-extra-effort",
@@ -201,7 +201,7 @@
       "id": "swade-core-folk-hero",
       "set": "SWADE Core",
       "name": "Folk Hero",
-      "flavor": "He robbed from the rich and gave to the poor...",
+      "flavor": "She robbed from the rich and gave to the poor...",
       "power": "Play after you save a group of people from dire circumstances. The community adopts you and your party as local heroes, and you can always find aid there."
     },
     {
@@ -216,7 +216,7 @@
       "set": "SWADE Core",
       "name": "Mechanical Malfunction",
       "flavor": "SPROING!",
-      "power": "A device malfunctions in some way: guns jam, bow strings break, etc. The device can be fixed by a Repair roll at -4 and 10 minutes work."
+      "power": "A device malfunctions in some way: guns jam, bow strings break, etc. The device can be fixed 10 minutes work followed by a repair roll at -2. If part of a larger device, one system breaks instead."
     },
     {
       "id": "swade-core-ace",
@@ -251,7 +251,7 @@
       "set": "SWADE Core",
       "name": "Epiphany",
       "flavor": "Beginner's luck.",
-      "power": "Something you never understood before suddenly \"clicks.\" You gain a d6 in any skill you previously did not have for the remainder of this game session."
+      "power": "Something you never understood before suddenly \"clicks.\" You gain a d6 in any skill you choose for the remainder of this game session."
     },
     {
       "id": "swade-core-parley",
@@ -289,25 +289,11 @@
       "power": "Play automatically after combat breaks out in an area with bystanders. The bystanders are all armed and fight in the combat, but against all sides."
     },
     {
-      "id": "swade-core-hidden-xenos",
-      "set": "SWADE Core",
-      "name": "Hidden Xenos",
-      "flavor": "Uh, this is not what we thought it was.",
-      "power": "Declare this at the start of combat. Someone involved in the combat, or watching from the shadows is a Xenos with its own agenda."
-    },
-    {
       "id": "swade-core-villainous-escape",
       "set": "SWADE Core",
       "name": "Villainous Escape",
       "flavor": "No he is getting away.",
       "power": "Play automatically when an enemy is about to die, something unexpected happens and the villain gets away."
-    },
-    {
-      "id": "swade-core-heroic-escape",
-      "set": "SWADE Core",
-      "name": "Heroic Escape",
-      "flavor": "I cannot believe we got away.",
-      "power": "Use this card to instantly escape from all combat or danger. Your PC manages to just make it out of any situation alive and gets far enough away to be safe, for now."
     },
     {
       "id": "swade-core-pistols-at-dawn",
@@ -324,18 +310,11 @@
       "power": "Play against an unruly NPC (not openly attacking enemy). You knock them out, cruelly and efficiently."
     },
     {
-      "id": "swade-core-murphys-warp",
-      "set": "SWADE Core",
-      "name": "Murphy's Warp",
-      "flavor": "I think something noticed us.",
-      "power": "Play automatically when someone uses Psyker powers (not Navigator) or you travel in the warp. Something has taken notice."
-    },
-    {
       "id": "swade-core-wanted",
       "set": "SWADE Core",
       "name": "Wanted",
-      "flavor": "Oh no, they found me.",
-      "power": "Announce this at the start of the game. Someone related directly to your character (Wanted, Enemy, Duty) has found you and wants something. Gain an extra benny."
+      "flavor": "Gotta take one for the team...",
+      "power": "Play when a nearby ally (GM's call) suffers damage to take the damage result yourself."
     }
   ]
 }

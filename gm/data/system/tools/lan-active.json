@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "initiative",
+  "activeToolPanel": "adventure-deck",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1176,14 +1176,12 @@
     ],
     "cardsPerPlayer": 1,
     "deck": [
-      "swade-core-heroic-escape",
       "swade-core-unruly-bystanders",
       "swade-core-spill-the-beans",
       "swade-core-rally",
       "swade-core-parley",
       "swade-core-mechanical-malfunction",
       "custom-1798605306318-tvs9",
-      "swade-core-hidden-xenos",
       "swade-core-pistols-at-dawn",
       "swade-core-second-wind",
       "swade-core-better-you-than-me",
@@ -1213,7 +1211,6 @@
       "swade-core-folk-hero",
       "swade-core-dressed-to-kill",
       "swade-core-not-today",
-      "swade-core-murphys-warp",
       "swade-core-last-stand",
       "swade-core-here-comes-the-cavalry",
       "swade-core-turncoat",
@@ -1235,5 +1232,5 @@
     ],
     "discard": []
   },
-  "updatedAt": 1798606983519
+  "updatedAt": 1798607740341
 }
