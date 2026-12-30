@@ -20,8 +20,8 @@
         "tokenKind": "person",
         "name": "Darq Night",
         "color": "#497fb9",
-        "image": "images/character-images/darqnight_portrait.png",
-        "imageAssetPath": "images/character-images/darqnight_portrait.png",
+        "image": "images/character-images/darq-night-token.png",
+        "imageAssetPath": "images/character-images/darq-night-token.png",
         "sourcePath": "characters/darq-night.md",
         "userSized": true
       }

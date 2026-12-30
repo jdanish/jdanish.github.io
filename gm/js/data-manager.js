@@ -533,6 +533,23 @@
     return { path: newNormalized, updatedFiles, updatedReferences };
   }
 
+  async function replaceImageReferences(oldPath, newPath) {
+    if (state.readOnly) throw new Error('The connected server data folder is read-only.');
+    const oldNormalized = normalizePath(oldPath);
+    const newNormalized = normalizePath(newPath);
+    if (!oldNormalized || !newNormalized || oldNormalized === newNormalized) {
+      return { updatedFiles: 0, updatedReferences: 0 };
+    }
+    if (!state.lanMode) {
+      if (!state.directoryHandle) throw new Error('No data folder is connected.');
+      await verifyPermission(state.directoryHandle, true);
+    }
+    const patterns = buildImagePathPatterns(oldNormalized, newNormalized);
+    const result = await rewriteReferencesInFiles(/\.(?:md|json)$/i, patterns);
+    if (result.updatedFiles > 0) await refreshManifest();
+    return result;
+  }
+
   async function rewriteReferencesInFiles(fileFilter, patterns, { transformFile = null } = {}) {
     let updatedFiles = 0;
     let updatedReferences = 0;
@@ -1343,6 +1360,7 @@
     renameFile,
     findImageReferences,
     renameImageFile,
+    replaceImageReferences,
     moveDocumentFile,
     listFiles,
     listDirectoryEntries,

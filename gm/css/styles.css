@@ -6902,6 +6902,9 @@ html[data-theme="light"] .image-lightbox-header{background:#f8fafc;border-bottom
 html[data-theme="light"] .image-lightbox-dims{color:#64748b}
 html[data-theme="light"] .image-lightbox-zoom{background:#fff;border-color:#cbd5e1;color:#1e293b}
 .data-gallery-folder-row{display:flex;align-items:center;gap:8px}
+.data-gallery-replace-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--panel-2);color:var(--text);font-size:13px}
+.data-gallery-replace-banner[hidden]{display:none !important}
+.data-gallery-replace-banner button{flex:0 0 auto}
 .data-gallery-folder-select{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line,#475569);border-radius:7px;background:var(--bg,#0b0d12);color:var(--text,#e5e7eb);font:inherit;font-size:.85rem}
 .data-gallery-folder-btn{flex:0 0 auto;padding:6px 10px;border:1px solid var(--line,#475569);border-radius:7px;background:var(--panel,#1e293b);color:var(--text,#e5e7eb);font-size:.82rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .data-gallery-folder-btn:disabled{opacity:.5;cursor:not-allowed}

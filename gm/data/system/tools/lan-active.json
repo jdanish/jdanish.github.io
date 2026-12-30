@@ -1,6 +1,41 @@
 {
   "round": 0,
-  "combatants": [],
+  "combatants": [
+    {
+      "id": "cb882001-a5d2-4468-a6fd-0f3ef736209c",
+      "name": "Darq Night",
+      "entityType": "character",
+      "wildcard": true,
+      "card": null,
+      "bennies": 3,
+      "wounds": 0,
+      "count": 1,
+      "shaken": false,
+      "noteShaken": null,
+      "extraShaken": [],
+      "statuses": [],
+      "extraStatuses": [],
+      "documentPath": "characters/darq-night.md",
+      "trackResources": true,
+      "gmTrackers": {
+        "bennies": {
+          "key": "darq-night-bennies",
+          "fallback": 3,
+          "max": 3,
+          "enforceMax": false,
+          "value": 3
+        },
+        "wounds": {
+          "key": "darq-night-wounds",
+          "fallback": 0,
+          "max": 4,
+          "enforceMax": true,
+          "value": 0
+        }
+      },
+      "portraitPath": "images/character-images/darq-night-token.png"
+    }
+  ],
   "activeId": null,
   "initiativeDeck": null,
   "extraDeck": [
@@ -1223,5 +1258,5 @@
     ],
     "discard": []
   },
-  "updatedAt": 1798651093988
+  "updatedAt": 1798672227202
 }

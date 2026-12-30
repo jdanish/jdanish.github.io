@@ -6858,6 +6858,53 @@
     });
   }
 
+  function showAppChoice({ title = 'Choose an option', message = '', choices = [] } = {}) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'gm-modal-dialog';
+      const panel = document.createElement('div');
+      panel.className = 'gm-modal-form';
+      const heading = document.createElement('h3');
+      heading.className = 'gm-modal-title';
+      heading.textContent = title;
+      const body = document.createElement('p');
+      body.className = 'gm-modal-message';
+      body.textContent = message;
+      const actions = document.createElement('div');
+      actions.className = 'gm-modal-actions';
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      let firstBtn = null;
+      choices.forEach((choice) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = choice.label;
+        if (choice.className) btn.className = choice.className;
+        btn.addEventListener('click', () => finish(choice.value));
+        if (!firstBtn) firstBtn = btn;
+        actions.appendChild(btn);
+      });
+      panel.append(heading, body, actions);
+      dialog.appendChild(panel);
+      document.body.appendChild(dialog);
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish('cancel');
+      });
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) finish('cancel');
+      });
+      dialog.showModal();
+      firstBtn?.focus();
+    });
+  }
+
   async function measureImageDimensions(imagePath) {
     try {
       const url = await window.GM.data?.resolveAssetUrl?.(imagePath);
@@ -7130,6 +7177,16 @@
     deleteImgBtn.className = 'danger';
     deleteImgBtn.disabled = !canImport;
     if (!canImport) deleteImgBtn.title = 'Connect a writable local data folder to delete images.';
+    const useReplacementBtn = document.createElement('button');
+    useReplacementBtn.type = 'button';
+    useReplacementBtn.className = 'primary';
+    useReplacementBtn.textContent = 'Use as replacement & delete old';
+    useReplacementBtn.hidden = true;
+    const cancelReplaceBtn = document.createElement('button');
+    cancelReplaceBtn.type = 'button';
+    cancelReplaceBtn.textContent = 'Cancel';
+    cancelReplaceBtn.hidden = true;
+    const normalActionButtons = [];
     if (isFormatPickerMode) {
       const insertHtmlBtn = document.createElement('button');
       insertHtmlBtn.type = 'button';
@@ -7148,7 +7205,8 @@
         onSelectFormat(selectedPath, 'markdown');
         closeDialog();
       });
-      detailActions.append(insertHtmlBtn, insertMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      normalActionButtons.push(insertHtmlBtn, insertMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(useReplacementBtn, cancelReplaceBtn, ...normalActionButtons);
     } else if (isSinglePickerMode) {
       const useImgBtn = document.createElement('button');
       useImgBtn.type = 'button';
@@ -7159,9 +7217,11 @@
         onSelect(selectedPath);
         closeDialog();
       });
-      detailActions.append(useImgBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      normalActionButtons.push(useImgBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(useReplacementBtn, cancelReplaceBtn, ...normalActionButtons);
     } else {
-      detailActions.append(copyHtmlBtn, copyMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      normalActionButtons.push(copyHtmlBtn, copyMdBtn, copyPathBtn, moveImgBtn, renameImgBtn, deleteImgBtn);
+      detailActions.append(useReplacementBtn, cancelReplaceBtn, ...normalActionButtons);
     }
     detailMeta.append(detailPath, detailUsage, detailActions);
     detailBar.append(detailImg, detailMeta);
@@ -7206,7 +7266,16 @@
     folderMainPane.append(searchInput, grid, emptyMsg);
     browseSplit.append(folderTreePane, folderMainPane);
 
-    browseBody.append(folderSelect, browseSplit, detailBar);
+    const replaceBanner = document.createElement('div');
+    replaceBanner.className = 'data-gallery-replace-banner';
+    replaceBanner.hidden = true;
+    const replaceBannerText = document.createElement('span');
+    const replaceBannerCancelBtn = document.createElement('button');
+    replaceBannerCancelBtn.type = 'button';
+    replaceBannerCancelBtn.textContent = 'Cancel replacement';
+    replaceBanner.append(replaceBannerText, replaceBannerCancelBtn);
+
+    browseBody.append(replaceBanner, folderSelect, browseSplit, detailBar);
 
     const importBody = document.createElement('div');
     importBody.className = 'portrait-picker-body';
@@ -7319,6 +7388,30 @@
 
     let selectedUsageRefs = [];
     let usageCheckSeq = 0;
+    let replaceTargetPath = '';
+    const updateReplaceButtons = () => {
+      const active = Boolean(replaceTargetPath);
+      replaceBanner.hidden = !active;
+      useReplacementBtn.hidden = !active;
+      cancelReplaceBtn.hidden = !active;
+      normalActionButtons.forEach((btn) => { btn.hidden = active; });
+      useReplacementBtn.disabled = !active || !selectedPath || selectedPath === replaceTargetPath;
+    };
+    const setReplaceMode = (targetPath, refCount = 0) => {
+      replaceTargetPath = String(targetPath || '');
+      if (replaceTargetPath) {
+        const fileName = replaceTargetPath.split('/').pop() || replaceTargetPath;
+        replaceBannerText.textContent = `Select a replacement image for ${fileName} (used in ${refCount} file${refCount === 1 ? '' : 's'})`;
+        setTab('browse');
+        setStatusMsg('Click a different image (or import one) to replace references and delete the old image.');
+      } else {
+        setStatusMsg('');
+      }
+      updateReplaceButtons();
+    };
+    replaceBannerCancelBtn.addEventListener('click', () => setReplaceMode(''));
+    cancelReplaceBtn.addEventListener('click', () => setReplaceMode(''));
+
     const selectImage = (imgPath) => {
       selectedPath = imgPath;
       selectedUsageRefs = [];
@@ -7330,6 +7423,7 @@
         if (url && selectedPath === imgPath) detailImg.src = url;
       })?.catch?.(() => {});
       detailBar.hidden = false;
+      updateReplaceButtons();
       grid.querySelectorAll('.portrait-picker-card').forEach((card) => {
         card.classList.toggle('is-selected', card.dataset.path === imgPath);
       });
@@ -7433,17 +7527,68 @@
       }
     });
 
+    useReplacementBtn.addEventListener('click', async () => {
+      if (!replaceTargetPath || !selectedPath || selectedPath === replaceTargetPath || !canImport) return;
+      const oldPath = replaceTargetPath;
+      const newPath = selectedPath;
+      useReplacementBtn.disabled = true;
+      cancelReplaceBtn.disabled = true;
+      replaceBannerCancelBtn.disabled = true;
+      setStatusMsg('Replacing image references and deleting old image…');
+      try {
+        const result = typeof window.GM.data?.replaceImageReferences === 'function'
+          ? await window.GM.data.replaceImageReferences(oldPath, newPath)
+          : { updatedFiles: 0, updatedReferences: 0 };
+        await window.GM.data.removeFile(oldPath);
+        const updatedFiles = Number(result?.updatedFiles || 0);
+        setReplaceMode('');
+        await loadImages();
+        selectImage(newPath);
+        if (updatedFiles > 0) {
+          window.GM.sidebarData?.refreshActiveDocumentIfChanged?.()?.catch?.(() => {});
+          sendToolsMessage({ type: 'gm-refresh-initiative-documents' });
+        }
+        const summary = `Replaced in ${updatedFiles} file${updatedFiles === 1 ? '' : 's'} and deleted ${oldPath}`;
+        setStatusMsg(summary);
+        window.GM.ui?.showToast?.(summary);
+      } catch (error) {
+        setStatusMsg(`Replace & delete failed: ${error?.message || error}`, true);
+      } finally {
+        cancelReplaceBtn.disabled = false;
+        replaceBannerCancelBtn.disabled = false;
+        updateReplaceButtons();
+      }
+    });
+
     deleteImgBtn.addEventListener('click', async () => {
       if (!selectedPath || !canImport) return;
       let refs = selectedUsageRefs;
       if (typeof window.GM.data?.findImageReferences === 'function' && dataStatus.connected && !dataStatus.lanMode) {
         try { refs = await window.GM.data.findImageReferences(selectedPath); } catch {}
       }
-      const refWarning = refs && refs.length
+      const hasRefs = Boolean(refs && refs.length);
+      const refWarning = hasRefs
         ? `\n\nReferenced in ${refs.length} file${refs.length === 1 ? '' : 's'}:\n${refs.slice(0, 8).map((r) => '• ' + r.path).join('\n')}${refs.length > 8 ? `\n…and ${refs.length - 8} more` : ''}`
         : '\n\nNo references found in .md or .json files.';
-      const ok = await showAppConfirm({ title: 'Delete image', message: `Delete ${selectedPath} from the data folder?${refWarning}`, confirmLabel: 'Delete', danger: true });
-      if (!ok) return;
+      if (hasRefs) {
+        const choice = await showAppChoice({
+          title: 'Delete image',
+          message: `Delete ${selectedPath} from the data folder?${refWarning}`,
+          choices: [
+            { label: 'Cancel', value: 'cancel' },
+            { label: 'Use another image…', value: 'replace', className: 'primary' },
+            { label: 'Delete anyway', value: 'delete', className: 'danger' },
+          ],
+        });
+        if (choice === 'replace') {
+          setReplaceMode(selectedPath, refs.length);
+          return;
+        }
+        if (choice !== 'delete') return;
+      } else {
+        const ok = await showAppConfirm({ title: 'Delete image', message: `Delete ${selectedPath} from the data folder?${refWarning}`, confirmLabel: 'Delete', danger: true });
+        if (!ok) return;
+      }
       const targetPath = selectedPath;
       renameImgBtn.disabled = true;
       deleteImgBtn.disabled = true;
