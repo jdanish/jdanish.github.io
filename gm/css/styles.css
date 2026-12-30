@@ -5199,8 +5199,14 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   text-decoration: none;
 }
 .gm-help-nav a:hover, .gm-help-nav a:focus-visible { background: var(--accent); color: var(--text); outline: none; }
+.gm-help-nav a.gm-help-nav-sub {
+  padding: 5px 10px 5px 24px;
+  font-size: 12px;
+}
 .gm-help-content { min-width: 0; overflow: auto; padding: 22px clamp(18px, 4vw, 38px) 34px; scroll-behavior: smooth; }
 .gm-help-section { max-width: 720px; margin: 0 auto 28px; padding-bottom: 22px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+.gm-help-section li[id],
+.gm-help-section p[id] { scroll-margin-top: 16px; }
 .gm-help-section:last-child { border-bottom: 0; }
 .gm-help-section h2 { margin: 0 0 10px; font-size: 19px; }
 .gm-help-section p, .gm-help-section li { color: var(--muted); font-size: 14px; line-height: 1.65; }
@@ -5234,6 +5240,7 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   .gm-help-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .gm-help-nav { flex-direction: row; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 9px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .gm-help-nav a { flex: 0 0 auto; white-space: nowrap; padding: 8px 10px; }
+  .gm-help-nav a.gm-help-nav-sub { padding: 8px 10px; font-size: 12px; }
   .gm-help-content { padding: 18px 16px 28px; }
 }
 
