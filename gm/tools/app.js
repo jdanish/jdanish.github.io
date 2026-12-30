@@ -8,6 +8,7 @@
   const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
   const CHASE_TOKEN_COLORS = ['#2563eb','#dc2626','#15803d','#7e22ce','#c2410c','#0f766e','#be185d','#4338ca','#a16207','#0369a1','#4d7c0f','#9333ea'];
   const STORAGE_KEY = 'wildcard-table-v1';
+  const TOOLS_DATA_FILE = 'system/tools/lan-active.json';
   const DICE_HISTORY_KEY = 'wildcard-dice-history-v1';
   const PRIVATE_DICE_HISTORY_KEY = 'wildcard-private-dice-history-v1';
   const DISPLAY_CHANNEL_NAME = 'gm-display-v1';
@@ -546,7 +547,8 @@
         activeToolPanel: ['initiative','dice','deck','adventure-deck','chase','dramatic','clues','external-links'].includes(saved.activeToolPanel) ? saved.activeToolPanel : 'initiative',
         chase: normalizeChase(saved.chase),
         dramaticTask: normalizeDramaticTask(saved.dramaticTask),
-        adventureDeck: normalizeAdventureDeck(saved.adventureDeck)
+        adventureDeck: normalizeAdventureDeck(saved.adventureDeck),
+        updatedAt: Number(saved.updatedAt) || 0
         };
       }
     } catch (_) { /* start a fresh table if saved data is invalid */ }
@@ -664,17 +666,84 @@
       if (lastPublishedToolsSignature === signature) lastPublishedToolsSignature = '';
     });
   }
+  function pushStaticToolsState(data) {
+    const conn = data?.getStatus?.() || {};
+    if (!conn.connected || conn.readOnly || typeof data?.writeFile !== 'function') return Promise.resolve();
+    const signature = stableJson(state);
+    if (signature === lastStaticToolsSignature) return Promise.resolve();
+    lastStaticToolsSignature = signature;
+    return data.writeFile(TOOLS_DATA_FILE, JSON.stringify(state, null, 2) + '\n').catch(() => {
+      if (lastStaticToolsSignature === signature) lastStaticToolsSignature = '';
+    });
+  }
+  async function syncStaticToolsFromDataFolder() {
+    if (CHAT_ONLY || CLUES_ONLY) return;
+    const gm = parentGM();
+    if (gm?.lan?.me) return; // LAN mode syncs through /api/tools.
+    const data = gm?.data;
+    const conn = data?.getStatus?.() || {};
+    if (!conn.connected || typeof data?.readFile !== 'function') return;
+    try {
+      const raw = await data.readFile(TOOLS_DATA_FILE);
+      if (raw !== null && raw !== undefined) {
+        const remote = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (remote && Array.isArray(remote.combatants)) {
+          const remoteUpdatedAt = Number(remote.updatedAt) || 0;
+          const localUpdatedAt = Number(state.updatedAt) || 0;
+          if (!hasSavedToolsState || remoteUpdatedAt > localUpdatedAt) {
+            state = {
+              ...remote,
+              chase: normalizeChase(remote.chase),
+              dramaticTask: normalizeDramaticTask(remote.dramaticTask),
+              adventureDeck: normalizeAdventureDeck(remote.adventureDeck),
+              updatedAt: remoteUpdatedAt,
+            };
+            hasSavedToolsState = true;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+            lastStaticToolsSignature = stableJson(state);
+            setToolPanel(state.activeToolPanel || 'initiative', false);
+            render();
+            updateDiceControls();
+            notifyAdventureDeckChanged();
+            return;
+          }
+          if (localUpdatedAt > remoteUpdatedAt && !conn.readOnly) {
+            await pushStaticToolsState(data);
+            return;
+          }
+          lastStaticToolsSignature = stableJson(remote);
+          return;
+        }
+      }
+      if (hasSavedToolsState && !conn.readOnly) {
+        await pushStaticToolsState(data);
+      }
+    } catch (_) { /* ignore missing or invalid data file in static mode */ }
+  }
   function save() {
     if (CHAT_ONLY || CLUES_ONLY) return;
+    state.updatedAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* app remains usable if storage is unavailable */ }
-    const lan = parentGM()?.lan;
+    const gm = parentGM();
+    const lan = gm?.lan;
     if (lan?.me?.role === 'gm') {
       clearTimeout(lanToolsSaveTimer);
       lanToolsSaveTimer = setTimeout(() => pushLanToolsState(lan), 180);
+      return;
+    }
+    if (!lan?.me) {
+      const data = gm?.data;
+      const conn = data?.getStatus?.() || {};
+      if (conn.connected && !conn.readOnly && typeof data?.writeFile === 'function') {
+        clearTimeout(staticToolsSaveTimer);
+        staticToolsSaveTimer = setTimeout(() => pushStaticToolsState(data), 250);
+      }
     }
   }
   let lastPublishedToolsSignature = '';
+  let lastStaticToolsSignature = '';
   let lanToolsSaveTimer = 0;
+  let staticToolsSaveTimer = 0;
   let lanToolsInitialPublishTimer = 0;
   let lanToolsInitRetry = 0;
   let playerViewingPanel = '';
@@ -759,12 +828,16 @@
     try {
       const result = await lan.api('/api/tools');
       if (result.state && Array.isArray(result.state.combatants)) {
-        if (lan.me.role === 'gm' && hasSavedToolsState) {
+        const remoteUpdatedAt = Number(result.state.updatedAt) || 0;
+        const localUpdatedAt = Number(state.updatedAt) || 0;
+        if (lan.me.role === 'gm' && hasSavedToolsState && localUpdatedAt >= remoteUpdatedAt) {
           await pushLanToolsState(lan, true);
         } else {
           applyRemoteToolsState(result.state, lan.me.role === 'player');
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
           lastRemoteToolPanel = result.state.activeToolPanel || 'initiative';
           lastPublishedToolsSignature = stableJson(result.state);
+          notifyAdventureDeckChanged();
         }
       } else if (lan.me.role === 'gm') {
         await pushLanToolsState(lan, true);
@@ -3541,6 +3614,8 @@
   initializeExternalLinks();
   setToolPanel(CHAT_ONLY ? 'chat' : (CLUES_ONLY ? 'clues' : state.activeToolPanel), false);
   initializeLanToolsSync();
+  syncStaticToolsFromDataFolder();
+  try { hostWindow()?.addEventListener('gm-data-connection-changed', () => syncStaticToolsFromDataFolder()); } catch {}
   $('#dramaticAddForm').addEventListener('submit', event => {
     event.preventDefault();
     const input = $('#dramaticParticipantName');
