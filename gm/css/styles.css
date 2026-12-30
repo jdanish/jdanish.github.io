@@ -6736,3 +6736,6 @@ html[data-theme="light"] .gm-folder-tree-item.is-active{background:#dbeafe;borde
 .doc-adventure-cards-list{display:flex;flex-wrap:wrap;gap:6px}
 .doc-adventure-card-chip{padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
 .doc-adventure-card-chip:hover{border-color:var(--accent-strong,#69a2ff)}
+.doc-adventure-card-chip.is-selected{border-color:var(--accent-strong,#69a2ff);background:rgba(79,140,255,.16)}
+.doc-adventure-card-detail{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.doc-adventure-card-detail-power{margin:0;font-size:12px;line-height:1.45;color:var(--text)}

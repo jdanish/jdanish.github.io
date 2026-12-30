@@ -3293,11 +3293,16 @@
       if (isMobileSidebarViewport()) setMobileSidebarOpen(false);
     };
 
+    let selectedCardKey = '';
+
     const renderContents = () => {
       const cards = getAssignedCards();
       strip.replaceChildren();
       strip.hidden = !cards.length;
-      if (!cards.length) return;
+      if (!cards.length) {
+        selectedCardKey = '';
+        return;
+      }
 
       const head = document.createElement('div');
       head.className = 'doc-adventure-cards-head';
@@ -3313,20 +3318,35 @@
 
       const list = document.createElement('div');
       list.className = 'doc-adventure-cards-list';
-      cards.forEach((card) => {
+      let selectedCard = null;
+      cards.forEach((card, idx) => {
+        const key = `${card.id || card.name || 'card'}:${idx}`;
+        const isSelected = key === selectedCardKey;
+        if (isSelected) selectedCard = card;
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'doc-adventure-card-chip';
+        chip.className = `doc-adventure-card-chip${isSelected ? ' is-selected' : ''}`;
         chip.textContent = card.name || 'Adventure Card';
-        const tipParts = [card.name];
-        if (card.flavor) tipParts.push(`"${card.flavor}"`);
-        if (card.power) tipParts.push(card.power);
-        chip.title = tipParts.filter(Boolean).join(' — ');
-        chip.addEventListener('click', openAdventureDeckTool);
+        chip.setAttribute('aria-expanded', String(isSelected));
+        chip.title = isSelected ? 'Hide power text' : 'Show power text';
+        chip.addEventListener('click', () => {
+          selectedCardKey = isSelected ? '' : key;
+          renderContents();
+        });
         list.appendChild(chip);
       });
 
       strip.append(head, list);
+
+      if (selectedCard) {
+        const detail = document.createElement('div');
+        detail.className = 'doc-adventure-card-detail';
+        const power = document.createElement('p');
+        power.className = 'doc-adventure-card-detail-power';
+        power.textContent = selectedCard.power || 'No power description available.';
+        detail.appendChild(power);
+        strip.appendChild(detail);
+      }
     };
 
     renderContents();

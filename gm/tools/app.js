@@ -3388,21 +3388,38 @@
     if (dealt) playSound('card-fan');
     saveAdventureDeck();
   });
-  $('#adventureReshuffleAll')?.addEventListener('click', () => {
+  async function confirmAdventureAction(title, message, confirmLabel = 'Confirm', danger = true) {
+    const confirmDialog = parentGM()?.ui?.confirmDialog;
+    if (typeof confirmDialog === 'function') {
+      return Boolean(await confirmDialog({ title, message, confirmLabel, danger }));
+    }
+    return window.confirm(message);
+  }
+  $('#adventureReshuffleAll')?.addEventListener('click', async () => {
     const adv = ensureAdventureDeckState();
     const catalog = window.AdventureDeckCatalog;
     if (!catalog) return;
     const hasCards = adv.players.some(p => (p.cards || []).length > 0) || (adv.discard || []).length > 0;
-    if (hasCards && !confirm('Reshuffle all cards from the selected sets back into the deck? Assigned cards will be cleared from players (discard history stays unless cleared).')) return;
+    if (hasCards && !await confirmAdventureAction(
+      'Reshuffle all cards?',
+      'Reshuffle all cards from the selected sets back into the deck? Assigned cards will be cleared from players (discard history stays unless cleared).',
+      'Reshuffle all',
+      true
+    )) return;
     adv.players.forEach(p => { p.cards = []; });
     adv.deck = catalog.shuffleIds(catalog.getIdsForSets(adv.selectedSets));
     playSound('card-fan');
     saveAdventureDeck();
   });
-  $('#adventureClearDiscard')?.addEventListener('click', () => {
+  $('#adventureClearDiscard')?.addEventListener('click', async () => {
     const adv = ensureAdventureDeckState();
     if (!adv.discard.length) return;
-    if (!confirm('Clear the Adventure Deck discard history?')) return;
+    if (!await confirmAdventureAction(
+      'Clear discard history?',
+      'Clear the Adventure Deck discard history?',
+      'Clear history',
+      true
+    )) return;
     adv.discard = [];
     saveAdventureDeck();
   });
