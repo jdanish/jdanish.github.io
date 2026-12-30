@@ -2,6 +2,20 @@
   "version": 1,
   "cards": [
     {
+      "id": "custom-1798608459708-y9j5",
+      "set": "SWADE Core",
+      "name": "New CardThe Spirits Told Me!",
+      "flavor": "They know if you've been bad or good. And we both know you ain't been good!",
+      "power": "Your character may use her arcane skill in place of any Smarts-based skill rolls for the rest of this scene."
+    },
+    {
+      "id": "custom-1798608412942-32ew",
+      "set": "SWADE Core",
+      "name": "Reinforcements",
+      "flavor": "They're everywhere! Game over, man!",
+      "power": "Play during combat. Strong reinforcements arrive for the opposition (the exact number and type is up to the GM, but should represent a significant threat). Every player character immediately draws an Adventure Card and may play an additional one this session."
+    },
+    {
       "id": "custom-1798607958686-f3t9",
       "set": "SWADE Core",
       "name": "Power Surge",
