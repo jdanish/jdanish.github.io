@@ -5215,6 +5215,18 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
 .gm-help-section li + li { margin-top: 7px; }
 .gm-help-section strong { color: var(--text); }
 .gm-help-section code { padding: 2px 5px; border-radius: 5px; background: var(--panel-2); color: var(--text); font-size: .92em; overflow-wrap: anywhere; }
+.help-vis-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.05em; height: 1.05em; vertical-align: -0.15em; }
+.help-vis-icon svg { width: 100%; height: 100%; display: block; }
+.help-vis-icon[data-visibility-state="shared"] { color: #6ee7b7; }
+.help-vis-icon[data-visibility-state="hidden"],
+.help-vis-icon[data-visibility-state="private"] { color: #fdba74; }
+.help-vis-icon[data-visibility-state="partial"],
+.help-vis-icon[data-visibility-state="gm-only"] { color: #93c5fd; }
+:root[data-theme="light"] .help-vis-icon[data-visibility-state="shared"] { color: #059669; }
+:root[data-theme="light"] .help-vis-icon[data-visibility-state="hidden"],
+:root[data-theme="light"] .help-vis-icon[data-visibility-state="private"] { color: #d97706; }
+:root[data-theme="light"] .help-vis-icon[data-visibility-state="partial"],
+:root[data-theme="light"] .help-vis-icon[data-visibility-state="gm-only"] { color: #2563eb; }
 .gm-help-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gm-help-section button {
   min-height: 36px;
@@ -5230,6 +5242,124 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   cursor: pointer;
 }
 .gm-help-section button:hover { background: var(--panel-2); }
+.workspace-settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  margin-right: 4px;
+}
+.gm-settings-dialog {
+  width: min(460px, calc(100vw - 28px));
+  height: auto;
+  max-height: min(680px, calc(100dvh - 28px));
+}
+.gm-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+}
+.gm-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.gm-settings-section:last-child { padding-bottom: 0; border-bottom: 0; }
+.gm-settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gm-settings-section h2 {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gm-settings-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gm-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  font-size: 13px;
+}
+.gm-settings-row .icon-button {
+  min-width: 38px;
+  min-height: 34px;
+  margin: 0;
+}
+.gm-settings-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gm-settings-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+.gm-settings-tool-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.gm-settings-tool-toggle input:disabled { cursor: not-allowed; opacity: .55; }
+.gm-settings-tool-move {
+  display: inline-flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.gm-settings-move-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gm-settings-move-btn:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent); }
+.gm-settings-move-btn:disabled { opacity: .35; cursor: not-allowed; }
+.gm-settings-reset-btn {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gm-settings-reset-btn:hover { color: var(--text); border-color: var(--accent-strong); }
 @media (max-width: 760px) {
   .workspace-switcher { padding-top: max(0px, env(safe-area-inset-top)); }
   .workspace-header-actions { padding: 5px 8px 5px 4px; }

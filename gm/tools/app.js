@@ -3373,7 +3373,64 @@
     if(tracker.enforceMax&&Number.isFinite(tracker.max))value=Math.min(tracker.max,value);
     return value;
   }
+  const TOOLS_TAB_CONFIG_KEY = 'gm-tools-tab-config-v1';
+  function applyToolsTabConfig(rawConfig) {
+    const nav = document.querySelector('.tool-tabs');
+    if (!nav) return;
+    let config = rawConfig;
+    if (!config) {
+      try { config = JSON.parse(localStorage.getItem(TOOLS_TAB_CONFIG_KEY) || 'null'); } catch { config = null; }
+    }
+    const buttons = Array.from(nav.querySelectorAll('[data-tool-panel]'));
+    if (!buttons.length) return;
+    const byId = new Map(buttons.map(btn => [btn.dataset.toolPanel, btn]));
+    const resetBtn = nav.querySelector('#resetToolsTabButton');
+
+    const order = [];
+    const seen = new Set();
+    if (Array.isArray(config?.order)) {
+      config.order.forEach(id => {
+        if (byId.has(id) && !seen.has(id)) {
+          seen.add(id);
+          order.push(id);
+        }
+      });
+    }
+    buttons.forEach(btn => {
+      const id = btn.dataset.toolPanel;
+      if (!seen.has(id)) {
+        seen.add(id);
+        order.push(id);
+      }
+    });
+
+    const hiddenSet = new Set(
+      Array.isArray(config?.hidden) ? config.hidden.filter(id => byId.has(id)) : []
+    );
+    if (hiddenSet.size >= order.length && order.length > 0) {
+      hiddenSet.delete(order[0]);
+    }
+
+    order.forEach(id => {
+      const btn = byId.get(id);
+      if (!btn) return;
+      btn.hidden = hiddenSet.has(id);
+      if (resetBtn) nav.insertBefore(btn, resetBtn);
+      else nav.appendChild(btn);
+    });
+
+    const activePanel = document.body.dataset.activeToolPanel;
+    if (activePanel && activePanel !== 'chat' && hiddenSet.has(activePanel)) {
+      const firstVisible = order.find(id => !hiddenSet.has(id));
+      if (firstVisible) setToolPanel(firstVisible, false);
+    }
+  }
+  applyToolsTabConfig();
   window.addEventListener('storage',event=>{
+    if(event.key===TOOLS_TAB_CONFIG_KEY){
+      applyToolsTabConfig();
+      return;
+    }
     if(event.key===STORAGE_KEY&&event.newValue){
       const isPlayer = parentGM()?.lan?.me?.role === 'player';
       const localPanel = isPlayer
@@ -3671,6 +3728,10 @@
   }
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
+    if(event.data?.type==='gm-tools-tab-config'){
+      applyToolsTabConfig(event.data.config);
+      return;
+    }
     if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
       setToolPanel(event.data.panel, false);
       return;

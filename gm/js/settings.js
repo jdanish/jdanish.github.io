@@ -1,0 +1,180 @@
+(function () {
+  const STORAGE_KEY = 'gm-tools-tab-config-v1';
+  const DEFAULT_TOOLS = [
+    { id: 'initiative', label: 'Initiative' },
+    { id: 'dice', label: 'Dice' },
+    { id: 'deck', label: 'Deck' },
+    { id: 'adventure-deck', label: 'Adventure Deck' },
+    { id: 'chase', label: 'Chase' },
+    { id: 'dramatic', label: 'Dramatic Task' },
+    { id: 'clues', label: 'Clues & NPCs' },
+    { id: 'external-links', label: 'External Links' },
+  ];
+  const TOOL_IDS = DEFAULT_TOOLS.map((t) => t.id);
+  const TOOL_LABELS = new Map(DEFAULT_TOOLS.map((t) => [t.id, t.label]));
+
+  function normalizeConfig(raw) {
+    const seen = new Set();
+    const order = [];
+    if (Array.isArray(raw?.order)) {
+      raw.order.forEach((id) => {
+        if (TOOL_LABELS.has(id) && !seen.has(id)) {
+          seen.add(id);
+          order.push(id);
+        }
+      });
+    }
+    TOOL_IDS.forEach((id) => {
+      if (!seen.has(id)) order.push(id);
+    });
+    const hiddenSet = new Set(
+      Array.isArray(raw?.hidden) ? raw.hidden.filter((id) => TOOL_LABELS.has(id)) : []
+    );
+    // Keep at least one tool visible.
+    if (hiddenSet.size >= order.length && order.length > 0) {
+      hiddenSet.delete(order[0]);
+    }
+    return { order, hidden: Array.from(hiddenSet) };
+  }
+
+  function loadConfig() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      return normalizeConfig(parsed);
+    } catch {
+      return normalizeConfig(null);
+    }
+  }
+
+  function broadcastConfig(config) {
+    const payload = { type: 'gm-tools-tab-config', config };
+    try {
+      const toolsFrame = document.getElementById('toolsFrame');
+      toolsFrame?.contentWindow?.postMessage(payload, '*');
+    } catch {}
+    try {
+      window.GM?.tools?.sendMessage?.(payload);
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('gm-tools-tab-config-updated', { detail: config }));
+    } catch {}
+  }
+
+  function saveConfig(config) {
+    const normalized = normalizeConfig(config);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    } catch {}
+    broadcastConfig(normalized);
+    return normalized;
+  }
+
+  const dialog = document.getElementById('settingsDialog');
+  const openButton = document.getElementById('settingsButton');
+  const closeButton = document.getElementById('settingsClose');
+  const listEl = document.getElementById('settingsToolsList');
+  const resetButton = document.getElementById('settingsToolsReset');
+
+  let currentConfig = loadConfig();
+
+  function renderToolsList() {
+    if (!listEl) return;
+    listEl.replaceChildren();
+    const hiddenSet = new Set(currentConfig.hidden);
+    const visibleCount = currentConfig.order.filter((id) => !hiddenSet.has(id)).length;
+
+    currentConfig.order.forEach((id, index) => {
+      const row = document.createElement('div');
+      row.className = 'gm-settings-tool-row';
+      row.dataset.toolId = id;
+
+      const label = document.createElement('label');
+      label.className = 'gm-settings-tool-toggle';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = !hiddenSet.has(id);
+      if (checkbox.checked && visibleCount <= 1) {
+        checkbox.disabled = true;
+        checkbox.title = 'At least one tool must remain visible';
+      }
+      checkbox.addEventListener('change', () => {
+        const nextHidden = new Set(currentConfig.hidden);
+        if (checkbox.checked) nextHidden.delete(id);
+        else nextHidden.add(id);
+        currentConfig = saveConfig({ order: currentConfig.order, hidden: Array.from(nextHidden) });
+        renderToolsList();
+      });
+
+      const name = document.createElement('span');
+      name.textContent = TOOL_LABELS.get(id) || id;
+      label.append(checkbox, name);
+
+      const moveGroup = document.createElement('div');
+      moveGroup.className = 'gm-settings-tool-move';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'gm-settings-move-btn';
+      upBtn.textContent = '↑';
+      upBtn.title = `Move ${TOOL_LABELS.get(id) || id} up`;
+      upBtn.setAttribute('aria-label', upBtn.title);
+      upBtn.disabled = index === 0;
+      upBtn.addEventListener('click', () => {
+        if (index <= 0) return;
+        const nextOrder = [...currentConfig.order];
+        [nextOrder[index - 1], nextOrder[index]] = [nextOrder[index], nextOrder[index - 1]];
+        currentConfig = saveConfig({ order: nextOrder, hidden: currentConfig.hidden });
+        renderToolsList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'gm-settings-move-btn';
+      downBtn.textContent = '↓';
+      downBtn.title = `Move ${TOOL_LABELS.get(id) || id} down`;
+      downBtn.setAttribute('aria-label', downBtn.title);
+      downBtn.disabled = index === currentConfig.order.length - 1;
+      downBtn.addEventListener('click', () => {
+        if (index >= currentConfig.order.length - 1) return;
+        const nextOrder = [...currentConfig.order];
+        [nextOrder[index], nextOrder[index + 1]] = [nextOrder[index + 1], nextOrder[index]];
+        currentConfig = saveConfig({ order: nextOrder, hidden: currentConfig.hidden });
+        renderToolsList();
+      });
+
+      moveGroup.append(upBtn, downBtn);
+      row.append(label, moveGroup);
+      listEl.appendChild(row);
+    });
+  }
+
+  if (openButton && dialog && closeButton) {
+    openButton.addEventListener('click', () => {
+      currentConfig = loadConfig();
+      renderToolsList();
+      if (!dialog.open) dialog.showModal();
+    });
+    closeButton.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+
+  resetButton?.addEventListener('click', () => {
+    currentConfig = saveConfig({ order: [...TOOL_IDS], hidden: [] });
+    renderToolsList();
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY) return;
+    currentConfig = loadConfig();
+    if (dialog?.open) renderToolsList();
+    broadcastConfig(currentConfig);
+  });
+
+  window.GM = window.GM || {};
+  window.GM.settings = {
+    getToolsTabConfig: () => loadConfig(),
+    saveToolsTabConfig: saveConfig,
+  };
+})();
