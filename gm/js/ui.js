@@ -3242,6 +3242,46 @@
     return strip;
   }
 
+  let adventureCardsCatalogMap = null;
+  let adventureCardsCatalogPromise = null;
+  function loadAdventureCardsCatalogForNotes() {
+    if (adventureCardsCatalogPromise) return adventureCardsCatalogPromise;
+    adventureCardsCatalogPromise = (async () => {
+      let list = null;
+      const parse = (raw) => {
+        if (!raw) return null;
+        try {
+          const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.cards) ? parsed.cards : null);
+          return arr && arr.length ? arr : null;
+        } catch {
+          return null;
+        }
+      };
+      if (typeof window.GM.data?.readFile === 'function') {
+        try { list = parse(await window.GM.data.readFile('adventure-cards.json')); } catch {}
+      }
+      if (!list) {
+        try { list = parse(localStorage.getItem('gm-adventure-cards-v1')); } catch {}
+      }
+      if (!list) {
+        try {
+          const response = await fetch(`data/adventure-cards.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (response.ok) list = parse(await response.text());
+        } catch {}
+      }
+      if (list) {
+        adventureCardsCatalogMap = new Map(list.filter((c) => c && c.id).map((c) => [String(c.id), c]));
+      }
+      return adventureCardsCatalogMap;
+    })();
+    return adventureCardsCatalogPromise;
+  }
+  window.addEventListener('gm-adventure-deck-updated', () => {
+    adventureCardsCatalogPromise = null;
+    loadAdventureCardsCatalogForNotes();
+  });
+
   function renderCurrentDocumentAdventureCards(activeDocument) {
     const docPath = String(activeDocument?.path || '').trim();
     const docType = String(activeDocument?.type || '').toLowerCase();
@@ -3255,15 +3295,18 @@
     const docNameKey = normalizeName(activeDocument?.name || docPath.split('/').pop()?.replace(/\.md$/i, ''));
 
     const getAssignedCards = () => {
+      let summaryMatch = null;
       try {
         const toolsWin = getToolsTarget();
         const summary = toolsWin?.WildCardTools?.getAdventureDeckSummary?.();
         if (summary && Array.isArray(summary.players)) {
-          const match = summary.players.find((p) =>
+          summaryMatch = summary.players.find((p) =>
             (p.documentPath && p.documentPath === docPath) ||
             (docNameKey && normalizeName(p.name) === docNameKey)
-          );
-          return Array.isArray(match?.cards) ? match.cards : [];
+          ) || null;
+          if (summaryMatch && Array.isArray(summaryMatch.cards) && summaryMatch.cards.some((c) => c && (c.power || c.flavor))) {
+            return summaryMatch.cards;
+          }
         }
       } catch {}
       try {
@@ -3275,15 +3318,22 @@
           (docNameKey && normalizeName(p.name) === docNameKey)
         );
         if (!match || !Array.isArray(match.cards)) return [];
-        let catalogList = [];
-        try {
-          const rawCustom = JSON.parse(localStorage.getItem('gm-adventure-cards-v1') || 'null');
-          if (Array.isArray(rawCustom?.cards)) catalogList = rawCustom.cards;
-        } catch {}
-        const byId = new Map(catalogList.map((c) => [c.id, c]));
-        return match.cards.map((id) => byId.get(id) || { id, name: String(id).replace(/^swade-core-/i, '').replace(/-/g, ' '), flavor: '', power: '' });
+        let byId = adventureCardsCatalogMap;
+        if (!byId || !byId.size) {
+          try {
+            const rawCustom = JSON.parse(localStorage.getItem('gm-adventure-cards-v1') || 'null');
+            if (Array.isArray(rawCustom?.cards)) {
+              byId = new Map(rawCustom.cards.map((c) => [String(c.id), c]));
+            }
+          } catch {}
+        }
+        return match.cards.map((id) => {
+          const found = byId?.get(String(id));
+          if (found) return found;
+          return { id, name: String(id).replace(/^swade-core-/i, '').replace(/-/g, ' '), flavor: '', power: '' };
+        });
       } catch {
-        return [];
+        return Array.isArray(summaryMatch?.cards) ? summaryMatch.cards : [];
       }
     };
 
@@ -3350,6 +3400,11 @@
     };
 
     renderContents();
+    if (!adventureCardsCatalogMap) {
+      loadAdventureCardsCatalogForNotes().then(() => {
+        if (strip.isConnected) renderContents();
+      });
+    }
     const onUpdated = () => {
       if (!strip.isConnected) {
         window.removeEventListener('gm-adventure-deck-updated', onUpdated);
@@ -3358,6 +3413,158 @@
       renderContents();
     };
     window.addEventListener('gm-adventure-deck-updated', onUpdated);
+    return strip;
+  }
+
+  function renderCurrentDocumentCluesConnections(activeDocument) {
+    const docPath = String(activeDocument?.path || '').trim();
+    const docType = String(activeDocument?.type || '').toLowerCase();
+    if (docType !== 'character' && docType !== 'monster' && !/^(characters|monsters)\//i.test(docPath)) return null;
+
+    const strip = document.createElement('section');
+    strip.className = 'doc-adventure-cards-strip doc-clues-connections-strip';
+    strip.dataset.documentPath = docPath;
+
+    const normalizePath = (value) => String(value || '')
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+/, '')
+      .replace(/^data\//i, '')
+      .toLowerCase();
+    const targetPath = normalizePath(docPath);
+
+    const getConnectionsData = () => {
+      try {
+        const toolsWin = getToolsTarget();
+        const result = toolsWin?.WildCardClues?.getConnectionsForDocument?.(docPath);
+        if (result && Array.isArray(result.connections)) return result;
+      } catch {}
+      // Fallback: read the active Clues & NPCs set from localStorage before the iframe loads.
+      try {
+        const DEFAULT_FILE = 'clues/clues-and-npcs.json';
+        const STORAGE_KEY = 'wildcard-clues-npcs-v1';
+        const activeFile = localStorage.getItem('wildcard-clues-active-file-v1') || DEFAULT_FILE;
+        const key = activeFile === DEFAULT_FILE ? STORAGE_KEY : `${STORAGE_KEY}:${activeFile}`;
+        const raw = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!raw || !Array.isArray(raw.entries)) return { entry: null, connections: [] };
+        const matchedEntries = raw.entries.filter((e) => e && normalizePath(e.notePath) === targetPath);
+        if (!matchedEntries.length) return { entry: null, connections: [] };
+        const matchedIds = new Set(matchedEntries.map((e) => e.id));
+        const byId = new Map(raw.entries.map((e) => [e.id, e]));
+        byId.set('__the_party__', { id: '__the_party__', kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '' });
+        const connections = [];
+        (Array.isArray(raw.links) ? raw.links : []).forEach((link) => {
+          if (!link) return;
+          const fromMatches = matchedIds.has(link.fromId);
+          const toMatches = matchedIds.has(link.toId);
+          if (!fromMatches && !toMatches) return;
+          const otherId = fromMatches ? link.toId : link.fromId;
+          const other = byId.get(otherId);
+          if (!other) return;
+          connections.push({
+            id: String(link.id || ''),
+            label: String(link.label || 'linked to').trim(),
+            direction: fromMatches ? 'out' : 'in',
+            otherId: String(other.id || ''),
+            otherName: String(other.name || 'Unknown'),
+            otherKind: String(other.kind || 'clue'),
+            otherStatus: String(other.status || ''),
+            otherNotePath: String(other.notePath || '').trim(),
+            otherSummary: String(other.summary || '').trim(),
+            summary: String(link.summary || '').trim(),
+          });
+        });
+        return { entry: matchedEntries[0], connections };
+      } catch {
+        return { entry: null, connections: [] };
+      }
+    };
+
+    const openCluesTool = () => {
+      setWorkspaceMode('tools');
+      sendToolsMessage({ type: 'gm-open-tool-panel', panel: 'clues' });
+      if (isMobileSidebarViewport()) setMobileSidebarOpen(false);
+    };
+
+    let selectedKey = '';
+
+    const renderContents = () => {
+      const { entry, connections } = getConnectionsData();
+      strip.replaceChildren();
+      strip.hidden = !entry || !connections.length;
+      if (!entry || !connections.length) {
+        selectedKey = '';
+        return;
+      }
+
+      const head = document.createElement('div');
+      head.className = 'doc-adventure-cards-head';
+      const title = document.createElement('span');
+      title.className = 'doc-adventure-cards-title';
+      title.textContent = `Connections (${connections.length})`;
+      const openLink = document.createElement('button');
+      openLink.type = 'button';
+      openLink.className = 'doc-adventure-cards-link';
+      openLink.textContent = 'View in Clues & NPCs →';
+      openLink.addEventListener('click', openCluesTool);
+      head.append(title, openLink);
+
+      const list = document.createElement('div');
+      list.className = 'doc-adventure-cards-list';
+      let selectedConn = null;
+      connections.forEach((conn, idx) => {
+        const key = `${conn.id || conn.otherName}:${idx}`;
+        const isSelected = key === selectedKey;
+        if (isSelected) selectedConn = conn;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `doc-adventure-card-chip${isSelected ? ' is-selected' : ''}`;
+        chip.textContent = conn.direction === 'out'
+          ? `${conn.label} → ${conn.otherName}`
+          : `${conn.otherName} (${conn.label})`;
+        chip.setAttribute('aria-expanded', String(isSelected));
+        chip.title = isSelected ? 'Hide connection summary' : 'Show connection summary';
+        chip.addEventListener('click', () => {
+          selectedKey = isSelected ? '' : key;
+          renderContents();
+        });
+        list.appendChild(chip);
+      });
+
+      strip.append(head, list);
+
+      if (selectedConn) {
+        const detail = document.createElement('div');
+        detail.className = 'doc-adventure-card-detail';
+        const summary = document.createElement('p');
+        summary.className = 'doc-adventure-card-detail-power';
+        summary.textContent = selectedConn.summary || selectedConn.otherSummary || 'No summary available.';
+        detail.appendChild(summary);
+        if (selectedConn.otherNotePath) {
+          const noteBtn = document.createElement('button');
+          noteBtn.type = 'button';
+          noteBtn.className = 'doc-adventure-cards-link doc-clues-note-link';
+          noteBtn.textContent = `Open ${selectedConn.otherName} note →`;
+          noteBtn.addEventListener('click', () => {
+            window.GM?.sidebarData?.openDocument?.(selectedConn.otherNotePath)?.catch?.(() => {});
+          });
+          detail.appendChild(noteBtn);
+        }
+        strip.appendChild(detail);
+      }
+    };
+
+    renderContents();
+    const onUpdated = () => {
+      if (!strip.isConnected) {
+        window.removeEventListener('gm-clues-updated', onUpdated);
+        return;
+      }
+      renderContents();
+    };
+    window.addEventListener('gm-clues-updated', onUpdated);
+
     return strip;
   }
 
@@ -3486,6 +3693,8 @@
     panelBody.appendChild(panels);
     const advCardsStrip = renderCurrentDocumentAdventureCards(activeDocument);
     if (advCardsStrip) panelBody.appendChild(advCardsStrip);
+    const cluesConnectionsStrip = renderCurrentDocumentCluesConnections(activeDocument);
+    if (cluesConnectionsStrip) panelBody.appendChild(cluesConnectionsStrip);
     syncDisplayDocButtons();
     panelBody.dataset.rendered = 'true';
 

@@ -3426,6 +3426,7 @@
   $('#adventureManageCards')?.addEventListener('click', () => {
     window.AdventureDeckCatalog?.openManager?.({
       gmData: parentGM()?.data || null,
+      confirmAction: confirmAdventureAction,
       onSave: () => {
         // Re-normalize against the updated catalog so removed card IDs drop cleanly.
         state.adventureDeck = normalizeAdventureDeck(state.adventureDeck);
@@ -3444,7 +3445,7 @@
   }
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
-    if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck'].includes(event.data.panel)){
+    if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
       setToolPanel(event.data.panel, false);
       return;
     }

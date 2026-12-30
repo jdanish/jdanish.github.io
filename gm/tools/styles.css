@@ -1425,11 +1425,13 @@ html[data-theme="light"] .clues-more-item-danger { color: #b91c1c; }
 .clue-kind-badge { background: rgba(90, 169, 255, 0.15); border-color: rgba(90, 169, 255, 0.35); }
 .clue-card.is-pc .clue-kind-badge { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7; }
 .clue-card.is-npc .clue-kind-badge { background: rgba(96, 165, 250, 0.16); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+.clue-card.is-monster .clue-kind-badge { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.42); color: #fca5a5; }
 .clue-card.is-clue .clue-kind-badge { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.4); color: #fcd34d; }
 .clue-card.is-faction .clue-kind-badge { background: rgba(192, 132, 252, 0.16); border-color: rgba(192, 132, 252, 0.4); color: #d8b4fe; }
 .clue-card.is-location .clue-kind-badge { background: rgba(45, 212, 191, 0.16); border-color: rgba(45, 212, 191, 0.4); color: #5eead4; }
 html[data-theme="light"] .clue-card.is-pc .clue-kind-badge { color: #047857; }
 html[data-theme="light"] .clue-card.is-npc .clue-kind-badge { color: #1d4ed8; }
+html[data-theme="light"] .clue-card.is-monster .clue-kind-badge { color: #b91c1c; }
 html[data-theme="light"] .clue-card.is-clue .clue-kind-badge { color: #b45309; }
 html[data-theme="light"] .clue-card.is-faction .clue-kind-badge { color: #7e22ce; }
 html[data-theme="light"] .clue-card.is-location .clue-kind-badge { color: #0f766e; }
@@ -1681,6 +1683,8 @@ html[data-theme="light"] .combatant-sheet-link:hover {
 .clues-legend-item.is-pc .clues-legend-shape { border-radius: 999px; }
 .clues-legend-item.is-npc { color: #60a5fa; }
 .clues-legend-item.is-npc .clues-legend-shape { border-radius: 3px; width: 12px; height: 9px; }
+.clues-legend-item.is-monster { color: #f87171; }
+.clues-legend-item.is-monster .clues-legend-shape { clip-path: polygon(25% 0%, 75% 0%, 100% 30%, 100% 70%, 75% 100%, 25% 100%, 0% 70%, 0% 30%); border-radius: 0; width: 12px; height: 10px; background: currentColor; border: none; }
 .clues-legend-item.is-clue { color: #fbbf24; }
 .clues-legend-item.is-clue .clues-legend-shape { transform: rotate(45deg); width: 9px; height: 9px; border-radius: 1px; }
 .clues-legend-item.is-faction { color: #c084fc; }
@@ -1691,6 +1695,7 @@ html[data-theme="light"] .combatant-sheet-link:hover {
 .clues-legend-item.is-party .clues-legend-shape { border-radius: 999px; box-shadow: 0 0 0 2px color-mix(in srgb, #7cc4ff 35%, transparent); }
 html[data-theme="light"] .clues-legend-item.is-pc { color: #047857; }
 html[data-theme="light"] .clues-legend-item.is-npc { color: #1d4ed8; }
+html[data-theme="light"] .clues-legend-item.is-monster { color: #b91c1c; }
 html[data-theme="light"] .clues-legend-item.is-clue { color: #b45309; }
 html[data-theme="light"] .clues-legend-item.is-faction { color: #7e22ce; }
 html[data-theme="light"] .clues-legend-item.is-location { color: #0f766e; }
@@ -1820,12 +1825,14 @@ html[data-theme="light"] .clues-net-edge-label-bg {
 }
 .clues-net-node.is-pc .clues-net-node-shape { fill: rgba(52, 211, 153, 0.22); stroke: #34d399; }
 .clues-net-node.is-npc .clues-net-node-shape { fill: rgba(96, 165, 250, 0.22); stroke: #60a5fa; }
+.clues-net-node.is-monster .clues-net-node-shape { fill: rgba(248, 113, 113, 0.22); stroke: #f87171; }
 .clues-net-node.is-clue .clues-net-node-shape { fill: rgba(251, 191, 36, 0.22); stroke: #fbbf24; }
 .clues-net-node.is-faction .clues-net-node-shape { fill: rgba(192, 132, 252, 0.22); stroke: #c084fc; }
 .clues-net-node.is-location .clues-net-node-shape { fill: rgba(45, 212, 191, 0.22); stroke: #2dd4bf; }
 .clues-net-node.is-party .clues-net-node-shape { fill: rgba(124, 196, 255, 0.22); stroke: #7cc4ff; }
 html[data-theme="light"] .clues-net-node.is-pc .clues-net-node-shape { fill: rgba(16, 185, 129, 0.18); stroke: #059669; }
 html[data-theme="light"] .clues-net-node.is-npc .clues-net-node-shape { fill: rgba(59, 130, 246, 0.16); stroke: #2563eb; }
+html[data-theme="light"] .clues-net-node.is-monster .clues-net-node-shape { fill: rgba(239, 68, 68, 0.16); stroke: #dc2626; }
 html[data-theme="light"] .clues-net-node.is-clue .clues-net-node-shape { fill: rgba(245, 158, 11, 0.18); stroke: #d97706; }
 html[data-theme="light"] .clues-net-node.is-faction .clues-net-node-shape { fill: rgba(168, 85, 247, 0.16); stroke: #7c3aed; }
 html[data-theme="light"] .clues-net-node.is-location .clues-net-node-shape { fill: rgba(20, 184, 166, 0.16); stroke: #0d9488; }

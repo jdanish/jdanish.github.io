@@ -6,12 +6,13 @@
   const NETWORK_LAYOUT_KEY = 'wildcard-clues-net-layout-v1';
   const DEFAULT_DATA_FILE = 'clues/clues-and-npcs.json';
   const SETS_DIR = 'clues';
-  const KINDS = ['pc', 'npc', 'clue', 'faction', 'location'];
+  const KINDS = ['pc', 'npc', 'monster', 'clue', 'faction', 'location'];
   const THE_PARTY_ID = '__the_party__';
   const THE_PARTY_ENTITY = { id: THE_PARTY_ID, kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '', playerSafe: true };
   const STATUS_OPTIONS = {
     pc: ['Active', 'Injured', 'Missing', 'Retired', 'Dead'],
     npc: ['Unknown', 'Neutral', 'Ally', 'Suspect', 'Hostile', 'Missing', 'Dead'],
+    monster: ['Unknown', 'Active', 'Hostile', 'Injured', 'Fled', 'Defeated'],
     clue: ['Hidden', 'Found', 'Verified', 'Red Herring', 'Resolved'],
     faction: ['Unknown', 'Neutral', 'Allied', 'Rival', 'Hostile'],
     location: ['Unvisited', 'Discovered', 'Safe', 'Dangerous', 'Cleared'],
@@ -647,11 +648,63 @@
     syncFileSelect();
   }
 
+  function notifyCluesUpdated() {
+    try {
+      const targetWin = hostWindow();
+      targetWin?.dispatchEvent?.(new CustomEvent('gm-clues-updated'));
+    } catch {}
+  }
+
+  function normalizeDocPathForMatch(value) {
+    return String(value || '')
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+/, '')
+      .replace(/^data\//i, '')
+      .toLowerCase();
+  }
+
+  function getConnectionsForDocument(docPath) {
+    const targetPath = normalizeDocPathForMatch(docPath);
+    if (!targetPath || !store || !Array.isArray(store.entries)) return { entry: null, connections: [] };
+    const matchedEntries = store.entries.filter((e) => e && normalizeDocPathForMatch(e.notePath) === targetPath);
+    if (!matchedEntries.length) return { entry: null, connections: [] };
+    const matchedIds = new Set(matchedEntries.map((e) => e.id));
+    const byId = new Map(store.entries.map((e) => [e.id, e]));
+    byId.set(THE_PARTY_ID, THE_PARTY_ENTITY);
+    const connections = [];
+    (Array.isArray(store.links) ? store.links : []).forEach((link) => {
+      if (!link) return;
+      const fromMatches = matchedIds.has(link.fromId);
+      const toMatches = matchedIds.has(link.toId);
+      if (!fromMatches && !toMatches) return;
+      const direction = fromMatches ? 'out' : 'in';
+      const otherId = fromMatches ? link.toId : link.fromId;
+      const other = byId.get(otherId);
+      if (!other) return;
+      connections.push({
+        id: String(link.id || ''),
+        label: String(link.label || 'linked to').trim(),
+        direction,
+        otherId: String(other.id || ''),
+        otherName: String(other.name || 'Unknown'),
+        otherKind: String(other.kind || 'clue'),
+        otherStatus: String(other.status || ''),
+        otherNotePath: String(other.notePath || '').trim(),
+        otherSummary: String(other.summary || '').trim(),
+        summary: String(link.summary || '').trim(),
+      });
+    });
+    return { entry: matchedEntries[0], connections };
+  }
+
   function saveLocal() {
     try {
       localStorage.setItem(fileStorageKey(activeFile), JSON.stringify(store));
       rememberLocalSet(activeFile);
     } catch {}
+    notifyCluesUpdated();
   }
 
   async function persistStore(statusMessage = 'Saved.', { showStatus = false } = {}) {
@@ -1092,6 +1145,7 @@
   function createNodeShape(kind) {
     if (kind === 'pc') return svgEl('circle', { r: 22, class: 'clues-net-node-shape' });
     if (kind === 'npc') return svgEl('rect', { x: -28, y: -18, width: 56, height: 36, rx: 10, class: 'clues-net-node-shape' });
+    if (kind === 'monster') return svgEl('polygon', { points: '-12,-22 12,-22 27,-9 27,9 12,22 -12,22 -27,9 -27,-9', class: 'clues-net-node-shape' });
     if (kind === 'clue') return svgEl('polygon', { points: '0,-24 27,0 0,24 -27,0', class: 'clues-net-node-shape' });
     if (kind === 'faction') return svgEl('polygon', { points: '-14,-21 14,-21 27,0 14,21 -14,21 -27,0', class: 'clues-net-node-shape' });
     if (kind === 'location') return svgEl('rect', { x: -22, y: -20, width: 44, height: 40, rx: 5, class: 'clues-net-node-shape' });
@@ -1897,7 +1951,7 @@
       $('#clueEntryNotePath').value = heading ? `${pathVal}#${heading}` : pathVal;
       if (!editingId && /^(characters|monsters)\//i.test(pathVal)) {
         const kindSel = $('#clueEntryKind');
-        const nextKind = /^characters\//i.test(pathVal) ? 'pc' : 'npc';
+        const nextKind = /^characters\//i.test(pathVal) ? 'pc' : /^monsters\//i.test(pathVal) ? 'monster' : 'npc';
         if (kindSel && kindSel.value !== nextKind) {
           kindSel.value = nextKind;
           syncStatusDropdown(kindSel, $('#clueEntryStatus'));
@@ -2478,6 +2532,7 @@ ${summary}` : `# ${noteName}`;
     render,
     getStore: () => store,
     getActiveFile: () => activeFile,
-    setActiveFile: (filePath) => loadStore(filePath).then(render),
+    getConnectionsForDocument,
+    setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
   };
 })();

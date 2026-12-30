@@ -201,12 +201,29 @@
     }
   }
 
-  function openManager({ gmData = null, onSave = null } = {}) {
+  function openManager({ gmData = null, onSave = null, confirmAction = null } = {}) {
     document.getElementById('adventureCardManagerDialog')?.remove();
+    const askConfirm = async (title, message, confirmLabel = 'Confirm', danger = true) => {
+      if (typeof confirmAction === 'function') {
+        return Boolean(await confirmAction(title, message, confirmLabel, danger));
+      }
+      let parentConfirm = null;
+      try { parentConfirm = (window.parent !== window ? window.parent : window.opener)?.GM?.ui?.confirmDialog || null; } catch {}
+      if (typeof parentConfirm === 'function') {
+        return Boolean(await parentConfirm({ title, message, confirmLabel, danger }));
+      }
+      return window.confirm(message);
+    };
     const draft = ADVENTURE_DECK_CARDS.map((card) => ({ ...card }));
     let selectedIndex = draft.length ? 0 : -1;
+    const SORT_STORAGE_KEY = 'gm-adventure-card-sort-v1';
     let searchQuery = '';
     let filterSet = '__all__';
+    let sortMode = 'file';
+    try {
+      const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
+      if (savedSort === 'name' || savedSort === 'file') sortMode = savedSort;
+    } catch {}
 
     const dialog = document.createElement('dialog');
     dialog.id = 'adventureCardManagerDialog';
@@ -237,11 +254,18 @@
     searchInput.setAttribute('aria-label', 'Search adventure cards');
     const setSelect = document.createElement('select');
     setSelect.setAttribute('aria-label', 'Filter by set');
+    const sortSelect = document.createElement('select');
+    sortSelect.setAttribute('aria-label', 'Sort cards');
+    sortSelect.append(
+      new Option('File order', 'file'),
+      new Option('Sort by name', 'name')
+    );
+    sortSelect.value = sortMode;
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'button button-primary';
     addBtn.textContent = '＋ Add card';
-    toolbar.append(searchInput, setSelect, addBtn);
+    toolbar.append(searchInput, setSelect, sortSelect, addBtn);
 
     const body = document.createElement('div');
     body.className = 'adv-manager-body';
@@ -323,9 +347,19 @@
     const renderList = () => {
       listPane.replaceChildren();
       const q = searchQuery.trim().toLowerCase();
-      draft.forEach((card, idx) => {
-        if (filterSet !== '__all__' && card.set !== filterSet) return;
-        if (q && !`${card.name} ${card.set} ${card.flavor} ${card.power}`.toLowerCase().includes(q)) return;
+      const items = draft
+        .map((card, idx) => ({ card, idx }))
+        .filter(({ card }) => {
+          if (filterSet !== '__all__' && card.set !== filterSet) return false;
+          if (q && !`${card.name} ${card.set} ${card.flavor} ${card.power}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+      if (sortMode === 'name') {
+        items.sort((a, b) =>
+          String(a.card.name || '').localeCompare(String(b.card.name || ''), undefined, { sensitivity: 'base', numeric: true }) || (a.idx - b.idx)
+        );
+      }
+      items.forEach(({ card, idx }) => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = `adv-manager-row${idx === selectedIndex ? ' is-selected' : ''}`;
@@ -408,8 +442,8 @@
       setInput.addEventListener('input', () => { card.set = setInput.value; syncSetOptions(); renderList(); });
       flavorInput.addEventListener('input', () => { card.flavor = flavorInput.value; });
       powerInput.addEventListener('input', () => { card.power = powerInput.value; });
-      deleteBtn.addEventListener('click', () => {
-        if (!confirm(`Delete "${card.name || 'this card'}"?`)) return;
+      deleteBtn.addEventListener('click', async () => {
+        if (!await askConfirm('Delete card?', `Delete "${card.name || 'this card'}"?`, 'Delete', true)) return;
         draft.splice(selectedIndex, 1);
         selectedIndex = Math.min(selectedIndex, draft.length - 1);
         syncSetOptions();
@@ -422,6 +456,11 @@
 
     searchInput.addEventListener('input', () => { searchQuery = searchInput.value; renderList(); });
     setSelect.addEventListener('change', () => { filterSet = setSelect.value; renderList(); });
+    sortSelect.addEventListener('change', () => {
+      sortMode = sortSelect.value === 'name' ? 'name' : 'file';
+      try { localStorage.setItem(SORT_STORAGE_KEY, sortMode); } catch {}
+      renderList();
+    });
     addBtn.addEventListener('click', () => {
       const targetSet = filterSet !== '__all__' ? filterSet : (getDraftSets()[0] || 'Custom');
       const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -462,7 +501,7 @@
       }
     });
     resetBtn.addEventListener('click', async () => {
-      if (!confirm('Reload cards from data/adventure-cards.json? Unsaved edits in this dialog will be discarded.')) return;
+      if (!await askConfirm('Reload cards from data?', 'Reload cards from data/adventure-cards.json? Unsaved edits in this dialog will be discarded.', 'Reload', true)) return;
       try {
         const list = await fetchDefaultCardsFromData();
         draft.length = 0;

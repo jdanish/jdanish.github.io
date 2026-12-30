@@ -2,6 +2,20 @@
   "version": 1,
   "cards": [
     {
+      "id": "custom-1798605608796-jvuz",
+      "set": "SWADE Core",
+      "name": "Enemy",
+      "flavor": "You!",
+      "power": "Play on an enemy Wild Card in the first round of combat. You may not soak wounds from their attacks for the rest of this encounter, but immediately draw three more adventure cards and keep one of your choice. You may play another adventure card this session."
+    },
+    {
+      "id": "custom-1798605306318-tvs9",
+      "set": "SWADE Core",
+      "name": "Arcane Inspiration",
+      "flavor": "Pure Energy",
+      "power": "Add +2 to trait rolls made to activate powers for the remainder of this encounter."
+    },
+    {
       "id": "custom-1798599331035-gpk5",
       "set": "Test set",
       "name": "New Card",
@@ -111,7 +125,7 @@
       "set": "SWADE Core",
       "name": "Better You Than Me",
       "flavor": "Fritz! They shot Fritz!",
-      "power": "Play when your hero has been hit by an attack and there is an adjacent character. The other character suffers the attack instead. This may be played on friend or foe."
+      "power": "Play when your hero has been hit by an attack and there is another character within 5\" (10 yards). The other character suffers the attack instead. This may be played on friend or foe."
     },
     {
       "id": "swade-core-rally",
@@ -209,7 +223,7 @@
       "set": "SWADE Core",
       "name": "Ace",
       "flavor": "Never tell me the odds.",
-      "power": "Play instead of rolling to make a trait test with a single automatic raise."
+      "power": "Play instead of rolling to automatically succeed at a trait roll with a single automatic raise."
     },
     {
       "id": "swade-core-here-comes-the-cavalry",
@@ -223,7 +237,7 @@
       "set": "SWADE Core",
       "name": "Dressed To Kill",
       "flavor": "Wow. You clean up nice, kid.",
-      "power": "Your hero dresses up, is \"on\" for the night, or otherwise far more attractive or charismatic than usual. Add +4 to your Charisma for the duration of the current \"scene.\""
+      "power": "Your hero dresses up, is \"on\" for the night, or otherwise far more attractive or personable than usual. Add +2 to your Persuasion rolls for the duration of the current \"scene.\""
     },
     {
       "id": "swade-core-renown",
