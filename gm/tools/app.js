@@ -685,7 +685,7 @@
   }
   function setLanPlayerControls() {
     document.body.classList.add('lan-player');
-    const readOnlyPanels = ['initiativePanel', 'chasePanel', 'dramaticPanel'];
+    const readOnlyPanels = ['initiativePanel', 'dramaticPanel'];
     const disablePanelControls = panel => panel.querySelectorAll('button, input, select, textarea').forEach(control => {
       control.disabled = true;
       control.tabIndex = -1;
@@ -698,6 +698,18 @@
       disablePanelControls(panel);
       new MutationObserver(() => disablePanelControls(panel)).observe(panel, { childList: true, subtree: true });
     });
+    const chasePanel = document.getElementById('chasePanel');
+    if (chasePanel) {
+      const disableChaseEditControls = () => {
+        chasePanel.querySelectorAll('#chaseAddForm input, #chaseAddForm button, #dealChaseCards, #resetChase, #chaseParticipantList button, #chaseParticipantList input, #chaseParticipantList select').forEach(control => {
+          control.disabled = true;
+          control.tabIndex = -1;
+        });
+      };
+      disableChaseEditControls();
+      const participantList = document.getElementById('chaseParticipantList');
+      if (participantList) new MutationObserver(disableChaseEditControls).observe(participantList, { childList: true, subtree: true });
+    }
     const reshuffleDeckBtn = document.getElementById('reshuffleDrawDeck');
     if (reshuffleDeckBtn) { reshuffleDeckBtn.disabled = true; reshuffleDeckBtn.hidden = true; reshuffleDeckBtn.tabIndex = -1; }
     const deckDisplayBtn = document.getElementById('deckDisplayToggle');
@@ -779,6 +791,16 @@
             lastPublishedToolsSignature = stableJson(state);
             return;
           }
+          const remoteChaseUpdated = Number(remote.chaseUpdatedAt) || 0;
+          const localChaseUpdated = Number(state.chaseUpdatedAt) || 0;
+          if (remoteChaseUpdated > localChaseUpdated && remote.chase && typeof remote.chase === 'object') {
+            state.chase = remote.chase;
+            state.chaseUpdatedAt = remoteChaseUpdated;
+            save();
+            render();
+            lastPublishedToolsSignature = stableJson(state);
+            return;
+          }
           const localSig = stableJson(state);
           if (remoteSig !== localSig) {
             pushLanToolsState(lan, true);
@@ -807,6 +829,7 @@
   const playerToolActionGuard = event => {
     if (parentGM()?.lan?.me?.role !== 'player') return;
     if (event.target?.closest?.('#deckPanel') && !event.target?.closest?.('#reshuffleDrawDeck, #deckDisplayToggle')) return;
+    if (event.target?.closest?.('#chaseTrack')) return;
     if (!event.target?.closest?.('#initiativePanel, #deckPanel, #chasePanel, #dramaticPanel')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -2130,9 +2153,33 @@
       const position=slot?Number(slot.dataset.position):NaN;
       const current=state.chase.participants.find(item=>item.id===participant.id);
       const moved=Boolean(current&&Number.isInteger(position)&&position>=0&&position<9&&current.position!==position);
-      if(moved)current.position=position;
+      if(moved){
+        current.position=position;
+        state.chaseUpdatedAt=Date.now();
+      }
       clearChaseTokenDrag();
-      if(moved){save();render();}
+      if(moved){
+        const lan = parentGM()?.lan;
+        if (lan?.me && typeof lan.api === 'function') {
+          lan.api('/api/chase-move', {
+            method: 'POST',
+            body: JSON.stringify({ id: current.id, position }),
+          }).then(result => {
+            if (result?.state?.chase) {
+              state.chase = result.state.chase;
+              state.chaseUpdatedAt = Number(result.state.chaseUpdatedAt) || Date.now();
+              if (lan.me.role === 'gm') {
+                lastPublishedToolsSignature = stableJson(state);
+                save();
+              }
+              render();
+            }
+          }).catch(error => console.error('Could not move chase token in LAN mode:', error));
+        } else {
+          save();
+        }
+        render();
+      }
     };
     token.addEventListener('pointerup',finish);
     token.addEventListener('pointercancel',event=>{

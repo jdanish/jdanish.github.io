@@ -1380,6 +1380,7 @@
         $('atmosphereControlsTab').disabled = false;
         if ($('ambientAudioToggle')) $('ambientAudioToggle').disabled = false;
         if ($('atmosphereVolume')) $('atmosphereVolume').disabled = false;
+        document.querySelectorAll('.soundboard-group [data-sfx]').forEach((control) => { control.disabled = false; });
         $('mapPingButton').disabled = false;
         $('undoButton').disabled = true; $('redoButton').disabled = true; $('clearAll').disabled = true;
         document.querySelectorAll('#templatesControlsPanel button').forEach((control) => { control.disabled = false; });

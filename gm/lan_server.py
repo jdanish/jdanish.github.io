@@ -855,6 +855,39 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, TypeError, ValueError) as error:
                 self.send_json(500, {"error": f"Could not draw a card: {error}"}); return
             self.send_json(200, {"ok": True, "state": state, "draw": draw, "revision": rev}); return
+        if path == "/api/chase-move":
+            participant_id = str(body.get("id", "")).strip()
+            try:
+                position = int(body.get("position"))
+            except (TypeError, ValueError):
+                self.send_json(400, {"error": "Enter a valid chase card position (0–8)."}); return
+            if not participant_id or not (0 <= position <= 8):
+                self.send_json(400, {"error": "Invalid chase participant or position."}); return
+            target = data_path("system/tools/lan-active.json")
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with STATE_LOCK:
+                    src = system_state_path("tools/lan-active.json", "tools/lan-active.json")
+                    try:
+                        state = json.loads(src.read_text(encoding="utf-8")) if src.is_file() else {}
+                    except (OSError, ValueError):
+                        state = {}
+                    chase = state.get("chase") if isinstance(state, dict) and isinstance(state.get("chase"), dict) else None
+                    participants = chase.get("participants") if chase and isinstance(chase.get("participants"), list) else []
+                    participant = next((p for p in participants if isinstance(p, dict) and str(p.get("id", "")) == participant_id), None)
+                    if participant is None:
+                        self.send_json(404, {"error": "Chase participant not found."}); return
+                    participant["position"] = position
+                    now_ms = int(time.time() * 1000)
+                    state["chaseUpdatedAt"] = now_ms
+                    atomic_write_text(target, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+                    data_path("tools/lan-active.json").unlink(missing_ok=True)
+                    write_manifest()
+                    REVISION += 1
+                    rev = REVISION
+            except (OSError, TypeError, ValueError) as error:
+                self.send_json(500, {"error": f"Could not move chase token: {error}"}); return
+            self.send_json(200, {"ok": True, "state": state, "revision": rev}); return
         if path == "/api/chat":
             text = str(body.get("text", "")).strip()
             if not text:

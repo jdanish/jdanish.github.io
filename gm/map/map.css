@@ -237,8 +237,7 @@ body.lan-player #scaleReadout,
 body.lan-player #mapControlsPanel .grid-toggle,
 body.lan-player .map-control-panel .control-divider,
 body.lan-player .map-scene-storage-row,
-body.lan-player .atmosphere-field,
-body.lan-player .soundboard-group {
+body.lan-player .atmosphere-field {
   display: none !important;
 }
 
