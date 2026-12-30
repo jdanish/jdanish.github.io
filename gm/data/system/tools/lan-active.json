@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "external-links",
+  "activeToolPanel": "initiative",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1223,5 +1223,5 @@
     ],
     "discard": []
   },
-  "updatedAt": 1798650083737
+  "updatedAt": 1798651093988
 }

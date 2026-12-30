@@ -1746,17 +1746,27 @@ window.SIDEBAR_SECTIONS = [];
     }
     const match = String(raw || '').match(/^(---\s*\n[\s\S]*?\n---\s*\n?)/);
     let prefix = match ? match[1] : '';
+    let metaChanged = false;
     if (Object.prototype.hasOwnProperty.call(options, 'portrait')) {
+      const portrait = String(options.portrait || '').trim().replace(/[\r\n]/g, ' ');
+      const field = `portrait: ${portrait}`.trimEnd();
       const block = prefix.match(/^---\s*\n([\s\S]*?)\n---\s*\n?$/);
       if (block) {
         const lines = block[1].split(/\r?\n/);
         const fieldIndex = lines.findIndex((line) => /^portrait\s*:/i.test(line));
-        const portrait = String(options.portrait || '').trim().replace(/[\r\n]/g, ' ');
-        const field = `portrait: ${portrait}`.trimEnd();
         if (fieldIndex >= 0) lines[fieldIndex] = field;
         else lines.push(field);
         prefix = `---\n${lines.join('\n')}\n---\n\n`;
-        activeDocumentMeta = { ...activeDocumentMeta, portrait };
+        activeDocumentMeta = { ...activeDocumentMeta, portrait, hasPortrait: Boolean(portrait) };
+        metaChanged = true;
+      } else if (portrait) {
+        const safeName = String(activeDocumentMeta?.name || 'Untitled').replace(/[\r\n]/g, ' ');
+        prefix = `---\ntype: ${activeDocumentMeta?.type || 'note'}\nname: ${safeName}\n${field}\n---\n\n`;
+        activeDocumentMeta = { ...activeDocumentMeta, portrait, hasPortrait: true };
+        metaChanged = true;
+      }
+      if (metaChanged && activeDocumentPath) {
+        documentMetaByPath.set(activeDocumentPath, activeDocumentMeta);
       }
     }
     if (Object.prototype.hasOwnProperty.call(options, 'statuses')) {
@@ -1769,11 +1779,13 @@ window.SIDEBAR_SECTIONS = [];
         hasStatuses: normalizedStatuses.length > 0,
       };
       if (activeDocumentPath) documentMetaByPath.set(activeDocumentPath, activeDocumentMeta);
+      metaChanged = true;
     }
     const body = `${prefix}${currentMarkdown.trim()}\n`;
     await window.GM.data.writeFile(activeDocumentPath, body, false, raw);
     activeDocumentBaseline = body;
     await saveWorkspaceState();
+    if (metaChanged) applySections(true);
     return true;
   }
 

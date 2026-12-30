@@ -5767,6 +5767,16 @@ html[data-theme="light"] .gm-workspace-tab.active {
 }
 .gm-current-document-sticky[hidden] { display: none !important; }
 .gm-current-document-sticky-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gm-current-document-sticky-portrait {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.gm-current-document-sticky-portrait[hidden] { display: none !important; }
 .gm-current-document-sticky-type { flex: 0 0 auto; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
 .gm-current-document-sticky-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-current-document-sticky-actions { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }

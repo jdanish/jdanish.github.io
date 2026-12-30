@@ -1,6 +1,7 @@
 ---
 type: note
 name: Red Death
+portrait: images/character-images/spatula.png
 ---
 
 # Red Death Adventure

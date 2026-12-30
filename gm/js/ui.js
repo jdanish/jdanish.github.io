@@ -1140,6 +1140,25 @@
 
     const identity = document.createElement('div');
     identity.className = 'gm-current-document-sticky-identity';
+    const portraitPath = String(activeDocument.portrait || '').trim();
+    if (portraitPath && typeof window.GM.data?.resolveAssetUrl === 'function') {
+      const portraitImg = document.createElement('img');
+      portraitImg.className = 'gm-current-document-sticky-portrait';
+      portraitImg.alt = '';
+      portraitImg.hidden = true;
+      portraitImg.addEventListener('error', () => {
+        portraitImg.hidden = true;
+        portraitImg.removeAttribute('src');
+      });
+      identity.append(portraitImg);
+      Promise.resolve(window.GM.data.resolveAssetUrl(portraitPath))
+        .then((url) => {
+          if (!url || !portraitImg.isConnected) return;
+          portraitImg.src = url;
+          portraitImg.hidden = false;
+        })
+        .catch(() => {});
+    }
     const type = document.createElement('span');
     type.className = 'gm-current-document-sticky-type';
     type.textContent = String(activeDocument.type || 'note').toUpperCase();
@@ -4518,13 +4537,16 @@
     let portraitInput = null;
     let portraitField = null;
     let updatePortraitPreview = null;
-    if (kind === 'current' && ['character', 'monster'].includes(String(activeDoc?.type || '').toLowerCase())) {
+    const docTypeLower = String(activeDoc?.type || '').toLowerCase();
+    const supportsPortrait = kind === 'current' && (['character', 'monster', 'note'].includes(docTypeLower) || isNoteDocument);
+    if (supportsPortrait) {
+      const portraitIsNote = isNoteDocument && !['character', 'monster'].includes(docTypeLower);
       portraitField = document.createElement('div');
       portraitField.className = 'sidebar-md-portrait-field';
 
       const portraitLabel = document.createElement('label');
       portraitLabel.className = 'sidebar-md-portrait-label';
-      portraitLabel.textContent = 'Initiative portrait';
+      portraitLabel.textContent = portraitIsNote ? 'Portrait' : 'Initiative portrait';
 
       const portraitRow = document.createElement('div');
       portraitRow.className = 'sidebar-md-portrait-row';
@@ -4544,7 +4566,7 @@
       portraitInput.className = 'sidebar-md-portrait-input';
       portraitInput.value = String(activeDoc?.portrait || '');
       portraitInput.placeholder = 'images/portrait.png';
-      portraitInput.setAttribute('aria-label', 'Initiative portrait image path');
+      portraitInput.setAttribute('aria-label', portraitIsNote ? 'Portrait image path' : 'Initiative portrait image path');
       portraitInput.autocomplete = 'off';
       portraitLabel.appendChild(portraitInput);
 
