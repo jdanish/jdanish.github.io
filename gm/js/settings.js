@@ -74,8 +74,41 @@
   const closeButton = document.getElementById('settingsClose');
   const listEl = document.getElementById('settingsToolsList');
   const resetButton = document.getElementById('settingsToolsReset');
+  const dataContainer = document.getElementById('settingsDataContainer');
+  const tabButtons = Array.from(document.querySelectorAll('[data-settings-tab]'));
+  const tabPanels = Array.from(document.querySelectorAll('[data-settings-panel]'));
 
   let currentConfig = loadConfig();
+  let activeTab = 'general';
+
+  function renderDataTab() {
+    if (!dataContainer) return;
+    dataContainer.replaceChildren();
+    const content = window.GM?.ui?.renderSidebarDataPopup?.();
+    if (content) {
+      dataContainer.appendChild(content);
+    } else {
+      const fallback = document.createElement('p');
+      fallback.className = 'gm-settings-hint';
+      fallback.textContent = 'Data management tools are not ready yet.';
+      dataContainer.appendChild(fallback);
+    }
+  }
+
+  function setActiveTab(tab) {
+    const valid = ['general', 'tools', 'data'].includes(tab) ? tab : 'general';
+    activeTab = valid;
+    tabButtons.forEach((btn) => {
+      const selected = btn.dataset.settingsTab === valid;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-selected', String(selected));
+    });
+    tabPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.settingsPanel !== valid;
+    });
+    if (valid === 'tools') renderToolsList();
+    if (valid === 'data') renderDataTab();
+  }
 
   function renderToolsList() {
     if (!listEl) return;
@@ -148,12 +181,19 @@
     });
   }
 
+  function openSettings(tab = activeTab || 'general') {
+    if (!dialog) return;
+    currentConfig = loadConfig();
+    setActiveTab(tab);
+    if (!dialog.open) dialog.showModal();
+  }
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.settingsTab));
+  });
+
   if (openButton && dialog && closeButton) {
-    openButton.addEventListener('click', () => {
-      currentConfig = loadConfig();
-      renderToolsList();
-      if (!dialog.open) dialog.showModal();
-    });
+    openButton.addEventListener('click', () => openSettings(activeTab));
     closeButton.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
@@ -168,12 +208,14 @@
   window.addEventListener('storage', (event) => {
     if (event.key !== STORAGE_KEY) return;
     currentConfig = loadConfig();
-    if (dialog?.open) renderToolsList();
+    if (dialog?.open && activeTab === 'tools') renderToolsList();
     broadcastConfig(currentConfig);
   });
 
   window.GM = window.GM || {};
   window.GM.settings = {
+    open: openSettings,
+    setTab: setActiveTab,
     getToolsTabConfig: () => loadConfig(),
     saveToolsTabConfig: saveConfig,
   };

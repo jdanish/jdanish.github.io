@@ -5112,12 +5112,14 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   .workspace-popout-button { display: none !important; }
 }
 .workspace-header-actions .workspace-theme-button { margin: 0; align-self: center; }
-.workspace-help-button {
+button.workspace-help-button {
   width: 36px;
   height: 36px;
+  min-width: 36px;
   min-height: 36px;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -5126,21 +5128,24 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
 }
-.workspace-help-button:hover { border-color: var(--accent-strong); background: var(--accent); }
+button.workspace-help-button:hover { border-color: var(--accent-strong); background: var(--accent); }
 .workspace-help-button span {
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid currentColor;
   border-radius: 50%;
   font-family: Arial, sans-serif;
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
-  transform: translateY(-.5px);
+  text-align: center;
 }
 .gm-help-dialog {
   width: min(1000px, calc(100vw - 28px));
@@ -5205,8 +5210,7 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
 }
 .gm-help-content { min-width: 0; overflow: auto; padding: 22px clamp(18px, 4vw, 38px) 34px; scroll-behavior: smooth; }
 .gm-help-section { max-width: 720px; margin: 0 auto 28px; padding-bottom: 22px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
-.gm-help-section li[id],
-.gm-help-section p[id] { scroll-margin-top: 16px; }
+.gm-help-section [id] { scroll-margin-top: 16px; }
 .gm-help-section:last-child { border-bottom: 0; }
 .gm-help-section h2 { margin: 0 0 10px; font-size: 19px; }
 .gm-help-section p, .gm-help-section li { color: var(--muted); font-size: 14px; line-height: 1.65; }
@@ -5251,9 +5255,44 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   margin-right: 4px;
 }
 .gm-settings-dialog {
-  width: min(460px, calc(100vw - 28px));
+  width: min(540px, calc(100vw - 28px));
   height: auto;
-  max-height: min(680px, calc(100dvh - 28px));
+  max-height: min(760px, calc(100dvh - 28px));
+}
+.gm-settings-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px 10px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(0, 0, 0, .06);
+  overflow-x: auto;
+}
+.gm-settings-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .14s ease, border-color .14s ease, box-shadow .14s ease, color .14s ease;
+}
+.gm-settings-tab:hover {
+  color: var(--text);
+  border-color: var(--accent-strong);
+}
+.gm-settings-tab.active {
+  background: var(--accent) !important;
+  border-color: var(--accent-strong) !important;
+  color: var(--text);
 }
 .gm-settings-body {
   display: flex;
@@ -5262,6 +5301,17 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   padding: 18px 20px 22px;
   overflow-y: auto;
 }
+#settingsDataContainer .sidebar-data-panel {
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+#settingsDataContainer .sidebar-data-panel > button,
+#settingsDataContainer .book-visibility-list > button {
+  border-radius: 8px;
+}
 .gm-settings-section {
   display: flex;
   flex-direction: column;
@@ -5269,6 +5319,7 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
+.gm-settings-section[hidden] { display: none !important; }
 .gm-settings-section:last-child { padding-bottom: 0; border-bottom: 0; }
 .gm-settings-section-head {
   display: flex;
@@ -5364,7 +5415,7 @@ html[data-theme="light"] .workspace-switcher { background: var(--panel); border-
   .workspace-switcher { padding-top: max(0px, env(safe-area-inset-top)); }
   .workspace-header-actions { padding: 5px 8px 5px 4px; }
   .workspace-header-actions .workspace-theme-button { margin-right: 0; }
-  .workspace-help-button { min-height: 36px; padding: 6px 9px; }
+  button.workspace-help-button { min-width: 36px; min-height: 36px; padding: 0; }
   .gm-help-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); border-radius: 14px; }
   .gm-help-header { padding: 14px 16px; }
   .gm-help-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }

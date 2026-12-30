@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "adventure-deck",
+  "activeToolPanel": "external-links",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1223,5 +1223,5 @@
     ],
     "discard": []
   },
-  "updatedAt": 1798644439970
+  "updatedAt": 1798650083737
 }

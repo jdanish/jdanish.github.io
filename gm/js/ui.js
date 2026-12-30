@@ -4026,15 +4026,6 @@
         indexButton.innerHTML = NAV_ICON_SVG.list;
         indexButton.addEventListener('click', () => window.GM.referenceIndex?.openBrowser?.());
         dom.sidebarTabsEl.appendChild(indexButton);
-
-        const editButton = document.createElement('button');
-        editButton.type = 'button';
-        editButton.className = 'sidebar-tab-button sidebar-data-button icon-button';
-        editButton.setAttribute('aria-label', 'Open data and Markdown tools');
-        editButton.title = 'Open data and Markdown tools';
-        editButton.innerHTML = GM_ICONS.database(18);
-        editButton.addEventListener('click', () => toggleSidebarDataPopup());
-        dom.sidebarTabsEl.appendChild(editButton);
       }
     });
   }
@@ -8261,6 +8252,10 @@
   }
 
   function toggleSidebarDataPopup() {
+    if (typeof window.GM.settings?.open === 'function') {
+      window.GM.settings.open('data');
+      return;
+    }
     const root = document.getElementById('gmPopupRoot');
     if (root && !root.hidden && root.querySelector('.sidebar-data-panel')) {
       window.GM.popup?.hide?.();
@@ -8885,6 +8880,7 @@
     ensureBookVisible,
     toggleBookVisibilityPopup,
     toggleSidebarDataPopup,
+    renderSidebarDataPopup,
     openImageGallery: openDataImageGalleryDialog,
     promptDialog: showAppPrompt,
     confirmDialog: showAppConfirm,
