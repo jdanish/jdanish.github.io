@@ -3588,29 +3588,30 @@ html[data-theme="light"] .sidebar-index-status.is-saved {
 }
 
 .books-navigation-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
-    padding: 0;
-    margin-left: 4px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel-2);
-    font-size: 21px;
-    line-height: 1;
-    cursor: pointer;
-    vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  margin-left: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.books-navigation-toggle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 .books-navigation-toggle:hover {
   background: var(--panel-3, var(--panel-2));
-}
-
-.books-navigation-toggle {
-  filter: grayscale(1);
-  color: var(--text);
 }
 
 /* Phone landscape: keep the sidebar beside the book rather than overlaying it. */

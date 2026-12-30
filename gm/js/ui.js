@@ -8369,7 +8369,7 @@
       openPdfNativeButton.dataset.bound = 'true';
     }
 
-    // Separate control for expanding/collapsing the Books / Pages / Bookmarks strip.
+    // Separate control for expanding/collapsing the Pages / Bookmarks strip.
     if (dom.bookVisibilityButtonEl && dom.bookVisibilityButtonEl.parentElement) {
       let navToggle = document.getElementById('booksNavigationToggle');
       if (!navToggle) {
@@ -8391,8 +8391,9 @@
 
       const syncNavToggle = () => {
         const expanded = !dom.pageLinksEl?.classList.contains('pages-bookmarks-collapsed');
-        navToggle.textContent = expanded ? '▣' : '▢';
-        navToggle.title = expanded ? 'Collapse books, pages and bookmarks' : 'Expand books, pages and bookmarks';
+        const fill = expanded ? 'currentColor' : 'none';
+        navToggle.innerHTML = `<svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6.5 4.5A2 2 0 0 1 8.5 2.5h7a2 2 0 0 1 2 2v17l-5.5-3.6L6.5 21.5z" fill="${fill}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+        navToggle.title = expanded ? 'Collapse pages and bookmarks' : 'Expand pages and bookmarks';
         navToggle.setAttribute('aria-label', navToggle.title);
         navToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
       };
