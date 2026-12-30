@@ -2,6 +2,13 @@
   "version": 1,
   "cards": [
     {
+      "id": "custom-1798607958686-f3t9",
+      "set": "SWADE Core",
+      "name": "Power Surge",
+      "flavor": "Whoa, where'd that come from?",
+      "power": "Immediately recover all of your hero's spent Power Points."
+    },
+    {
       "id": "custom-1798607478091-7q9x",
       "set": "SWADE Core",
       "name": "Love Interest",
@@ -34,21 +41,14 @@
       "set": "SWADE Core",
       "name": "Peace",
       "flavor": "Wait. I know that guy...",
-      "power": "Your hero is able to improve the attitude of a group in an encounter, perhaps by recognizing someone in the crowd, showing respect, or offering a bribe. It doesn't work on true enemies—only \"neutrals\" who happen to cross paths with your party."
-    },
-    {
-      "id": "swade-core-out-of-the-frying-pan",
-      "set": "SWADE Core",
-      "name": "Out of the Frying Pan",
-      "flavor": "Quick! Down this garbage chute!",
-      "power": "Play to avoid death, capture, or some other bad situation for your hero or any ally. The situation leads to some new trouble, however, as determined by the GM."
+      "power": "Play to improve the initial attitude of an individual or group one level (using the Reaction table in Savage Worlds)."
     },
     {
       "id": "swade-core-not-today",
       "set": "SWADE Core",
       "name": "Not Today",
       "flavor": "Missed me. Now it's my turn.",
-      "power": "Play after any other character's attack roll to cause it to automatically fail. This is a critical failure."
+      "power": "Play after any other character's attack roll to change it from a success to a critical failure."
     },
     {
       "id": "swade-core-get-a-clue",
@@ -132,7 +132,7 @@
       "set": "SWADE Core",
       "name": "Rally",
       "flavor": "To me!",
-      "power": "Play to cause all allies in sight and/or hearing to immediately lose their Shaken status."
+      "power": "All allies in 5\" (10 yards) discard their Shaken, Sunned, Distracted, or Vulnerable status."
     },
     {
       "id": "swade-core-inspiration",
@@ -244,7 +244,7 @@
       "set": "SWADE Core",
       "name": "Renown",
       "flavor": "You're the one who defeated the dragon of Innsburg?",
-      "power": "Play after completing a good deed of some import. You gain a permanent +1 Charisma bonus toward those who have heard of you (typically a 50% chance)."
+      "power": "Play after completing a good deed of some import. Everyone who participated receives a point of Conviction (if not playing with Conviction, they refresh their Bennies instead)."
     },
     {
       "id": "swade-core-epiphany",
@@ -252,13 +252,6 @@
       "name": "Epiphany",
       "flavor": "Beginner's luck.",
       "power": "Something you never understood before suddenly \"clicks.\" You gain a d6 in any skill you choose for the remainder of this game session."
-    },
-    {
-      "id": "swade-core-parley",
-      "set": "SWADE Core",
-      "name": "Parley",
-      "flavor": "I call on the ancient rite of parley!",
-      "power": "All characters cease fighting and listen to the hero speak for at least 30 seconds. Others may only take defensive actions during this time. This has no effect on beasts and other creatures that cannot understand the speaker."
     },
     {
       "id": "swade-core-lets-settle-this",
@@ -294,20 +287,6 @@
       "name": "Villainous Escape",
       "flavor": "No he is getting away.",
       "power": "Play automatically when an enemy is about to die, something unexpected happens and the villain gets away."
-    },
-    {
-      "id": "swade-core-pistols-at-dawn",
-      "set": "SWADE Core",
-      "name": "Pistols, At Dawn",
-      "flavor": "We are settling this today, just you and me.",
-      "power": "Both you and the target engage in a duel, using the duel rules."
-    },
-    {
-      "id": "swade-core-one-punch",
-      "set": "SWADE Core",
-      "name": "One Punch",
-      "flavor": "One Punch! One Punch!",
-      "power": "Play against an unruly NPC (not openly attacking enemy). You knock them out, cruelly and efficiently."
     },
     {
       "id": "swade-core-wanted",

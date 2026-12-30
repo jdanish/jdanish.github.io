@@ -1179,10 +1179,8 @@
       "swade-core-unruly-bystanders",
       "swade-core-spill-the-beans",
       "swade-core-rally",
-      "swade-core-parley",
       "swade-core-mechanical-malfunction",
       "custom-1798605306318-tvs9",
-      "swade-core-pistols-at-dawn",
       "swade-core-second-wind",
       "swade-core-better-you-than-me",
       "swade-core-villainous-verbosity",
@@ -1194,7 +1192,6 @@
       "swade-core-contact",
       "swade-core-lucky-break",
       "swade-core-deadly-blow",
-      "swade-core-out-of-the-frying-pan",
       "swade-core-bullseye",
       "swade-core-extra-effort",
       "swade-core-peace",
@@ -1225,12 +1222,11 @@
         "name": "Darq Night",
         "documentPath": "characters/darq-night.md",
         "cards": [
-          "swade-core-renown",
-          "swade-core-one-punch"
+          "swade-core-renown"
         ]
       }
     ],
     "discard": []
   },
-  "updatedAt": 1798607740341
+  "updatedAt": 1798608097205
 }
