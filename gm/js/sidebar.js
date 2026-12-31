@@ -1947,6 +1947,7 @@ window.SIDEBAR_SECTIONS = [];
   }
 
   async function tryLoadExternalMarkdown(kind, bust = false) {
+    if (window.GM_LAN_MODE || window.GM?.data?.getStatus?.().mode === 'lan') return null;
     const suffix = bust ? `?v=${Date.now()}-${Math.random().toString(36).slice(2)}` : '';
     const sourcePath = kind === 'current' ? 'notes/sierra-kilo-fin.md' : `${kind}.md`;
     const url = `data/${sourcePath}${suffix}`;

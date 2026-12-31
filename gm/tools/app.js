@@ -492,14 +492,16 @@
           }
         }
       } catch (_) {}
-      try {
-        const response = await fetch(`../data/statuses.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (response.ok) {
-          const parsed = await response.json();
-          setStatusItems(parsed);
-          return statusCatalogState.items;
-        }
-      } catch (_) {}
+      if (!hostWindow()?.GM_LAN_MODE && parentGM()?.data?.getStatus?.().mode !== 'lan') {
+        try {
+          const response = await fetch(`../data/statuses.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (response.ok) {
+            const parsed = await response.json();
+            setStatusItems(parsed);
+            return statusCatalogState.items;
+          }
+        } catch (_) {}
+      }
       return statusCatalogState.items;
     })().finally(() => {
       statusCatalogState.loading = null;

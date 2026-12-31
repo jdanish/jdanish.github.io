@@ -87,6 +87,15 @@
     return unique;
   }
 
+  function isLanMode(gmData = null) {
+    try {
+      if (window.GM_LAN_MODE || gmData?.getStatus?.().mode === 'lan') return true;
+      const host = window.parent !== window ? window.parent : window.opener;
+      if (host?.GM_LAN_MODE || host?.GM?.data?.getStatus?.().mode === 'lan') return true;
+    } catch {}
+    return false;
+  }
+
   async function fetchDefaultCardsFromData() {
     const response = await fetch(`../data/${DATA_FILE_PATH}?t=${Date.now()}`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -110,8 +119,8 @@
         loaded = parseCardList(localStorage.getItem(CUSTOM_CARDS_STORAGE_KEY));
       } catch {}
     }
-    // 3. Fallback to the shipped data/adventure-cards.json file.
-    if (!loaded) {
+    // 3. Fallback to the shipped data/adventure-cards.json file (static hosting only).
+    if (!loaded && !isLanMode(gmData)) {
       try {
         loaded = await fetchDefaultCardsFromData();
       } catch (err) {

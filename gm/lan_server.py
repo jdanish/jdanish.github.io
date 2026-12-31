@@ -687,7 +687,7 @@ class Handler(SimpleHTTPRequestHandler):
         if normalized_path == "/data/config.js":
             target = APP_ROOT / "data" / "config.js"
             if not target.is_file(): self.send_error(404); return
-            payload = target.read_bytes()
+            payload = target.read_bytes() + b"\nwindow.GM_LAN_MODE = true;\n"
             self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8"); self.send_header("Content-Length", str(len(payload))); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(payload)
             return
         if normalized_path == "/data" or normalized_path.startswith("/data/"):

@@ -3283,7 +3283,7 @@
       if (!list) {
         try { list = parse(localStorage.getItem('gm-adventure-cards-v1')); } catch {}
       }
-      if (!list) {
+      if (!list && !window.GM_LAN_MODE && window.GM.data?.getStatus?.().mode !== 'lan') {
         try {
           const response = await fetch(`data/adventure-cards.json?t=${Date.now()}`, { cache: 'no-store' });
           if (response.ok) list = parse(await response.text());
@@ -9000,7 +9000,7 @@
           text = await window.GM.data.readFile('statuses.json');
         }
       } catch {}
-      if (!text) {
+      if (!text && !window.GM_LAN_MODE && window.GM.data?.getStatus?.().mode !== 'lan') {
         try {
           const response = await fetch(`data/statuses.json?t=${Date.now()}`, { cache: 'no-store' });
           if (response.ok) text = await response.text();
