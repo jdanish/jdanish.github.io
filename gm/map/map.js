@@ -4331,15 +4331,19 @@
       } catch {
         try {
           const lightScene = { ...scene };
-          if (lightScene.background && lightScene.background.length > 1800000) lightScene.background = '';
-          localStorage.setItem(DISPLAY_MAP_KEY, JSON.stringify({ type: 'map-state', scene: lightScene, view: payload.view }));
+          let backgroundOmitted = false;
+          if (lightScene.background && lightScene.background.length > 1800000) { lightScene.background = ''; backgroundOmitted = true; }
+          localStorage.setItem(DISPLAY_MAP_KEY, JSON.stringify({ type: 'map-state', scene: lightScene, view: payload.view, backgroundOmitted }));
         } catch {}
       }
       try { displayChannel?.postMessage(payload); } catch {}
       if (lan?.me && lan.me.role === 'gm') {
         try {
           const lanPayload = { type: 'map-state', scene: { ...scene }, view: payload.view };
-          if (lanPayload.scene.background && lanPayload.scene.background.length > 2500000) lanPayload.scene.background = '';
+          if (lanPayload.scene.background && lanPayload.scene.background.length > 2500000) {
+            lanPayload.scene.background = '';
+            lanPayload.backgroundOmitted = true;
+          }
           lan.api('/api/display-state', { method: 'PUT', body: JSON.stringify({ mapState: lanPayload }) }).catch(() => {});
         } catch {}
       }
@@ -4356,9 +4360,19 @@
     applyingDisplayState = true;
     try {
       const nextScene = payload.scene;
+      const sameBackgroundRef = Boolean(
+        scene.background &&
+        !nextScene.background &&
+        (
+          payload.backgroundOmitted ||
+          (nextScene.backgroundAssetPath && nextScene.backgroundAssetPath === scene.backgroundAssetPath) ||
+          (nextScene.scenePath && nextScene.scenePath === scene.scenePath)
+        )
+      );
       scene = {
         ...scene,
         ...nextScene,
+        background: sameBackgroundRef ? scene.background : (nextScene.background || ''),
         fogStrokes: Array.isArray(nextScene.fogStrokes) ? nextScene.fogStrokes : [],
       };
       currentFogStroke = null;
