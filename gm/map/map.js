@@ -1360,7 +1360,7 @@
           }
         }
       } catch (error) { status(`Could not load shared map: ${error.message || error}`); }
-      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); syncSceneUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
+      loadingMap = true; resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; fitMarkersToGrid(); syncSceneUI(); render(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses();
       if (scene.lastFx?.id) markFxSeen(scene.lastFx.id);
       if (lan.me.role === 'player') {
         document.body.classList.add('lan-player');
@@ -1403,7 +1403,7 @@
           if (latest.scene && Object.keys(latest.scene).length && JSON.stringify(compareScene) !== serializeScene()) {
             loadingMap = true;
             scene = normalizeSceneState(latest.scene, { zoom: scene.zoom });
-            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; syncSceneUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateScale(); updateEmptyHint(); refreshTokenStatuses();
+            resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; syncSceneUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateEmptyHint(); refreshTokenStatuses();
             if (scene.lastFx) maybePlaySyncedFx(scene.lastFx);
           }
           lanSyncTick++;
@@ -1447,7 +1447,7 @@
     }
     scene = normalizeSceneState(scene);
     resetHistory();
-    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); syncSceneUI(); render(); updateScale(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
+    setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); syncSceneUI(); render(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
     syncSceneDataControls(); refreshSavedScenes();
   }
   function serializeScene() { return JSON.stringify(scene); }
@@ -1534,7 +1534,7 @@
     scene = normalizeSceneState(saved);
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null;
     $('gridVisible').checked = scene.gridVisible !== false;
-    fitMarkersToGrid(); syncSceneUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); render();
+    fitMarkersToGrid(); syncSceneUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateEmptyHint(); updateDeleteButton(); render();
     lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons(); saveSoon();
   }
   function undoScene() {
