@@ -4853,7 +4853,7 @@
     map: 'Load, shift, or clear a background image, set the 1-inch grid scale, zoom, or save and open maps.',
     draw: 'Choose Draw or Erase, adjust Ink color and Width, or use Clear sketch.',
     tokens: 'Add people, monsters, pins, Shapes, or Objects, set Color, and click a marker to open its draggable edit popover.',
-    templates: 'Place Small (2″), Medium (4″), Large (6″), or Cone (9″) templates, drag to reposition, or use Rotate 45° on cones.',
+    templates: 'Place the templates, which auto-size, drag to reposition, or use Rotate 45° on cones.',
     fog: 'Paint or erase fog freehand, or use Rect and Polygon with Hide/Reveal to cover whole rooms.',
     atmosphere: 'Set Mood tint and Overlay particles, pick an Ambient track (volume 0 turns it off), or trigger Map FX and SFX.',
   };
