@@ -248,7 +248,7 @@ html[data-theme="light"] .dramatic-progress{background:#e2e8f0;border-color:#cbd
 html[data-theme="light"] .dramatic-token{background:#e2e8f0;border-color:#94a3b8}
 html[data-theme="light"] .dramatic-token.earned{background:#60a5fa;border-color:#3b82f6}
 @media(max-width:760px){.dice-panel,.card-draw-panel,.chase-panel,.dramatic-panel{padding:20px}}
-@media(max-width:520px){.tool-tab{font-size:11px;line-height:1.15;white-space:normal}.dramatic-panel{padding:18px 14px}.dramatic-scoreboard{gap:22px}.dramatic-round-score{padding-left:22px}.dramatic-actions{gap:7px}.dramatic-actions .button{gap:5px;padding:9px 6px;font-size:11px}.dramatic-actions small{font-size:11px}}
+@media(max-width:520px){.tool-tab{flex:0 0 auto;font-size:11px;line-height:1.15;white-space:nowrap}.dramatic-panel{padding:18px 14px}.dramatic-scoreboard{gap:22px}.dramatic-round-score{padding-left:22px}.dramatic-actions{gap:7px}.dramatic-actions .button{gap:5px;padding:9px 6px;font-size:11px}.dramatic-actions small{font-size:11px}}
 @media(max-width:600px){.dramatic-start-row{grid-template-columns:1fr}.dramatic-participants{padding:12px}.dramatic-add-form{flex-wrap:wrap}.dramatic-add-form input{flex-basis:100%}.dramatic-add-form .button{flex:1;justify-content:center}.dramatic-participant-row{grid-template-columns:minmax(0,1fr) auto 35px 20px;gap:5px;padding:5px}.dramatic-complication-badge,.dramatic-joker-badge{font-size:7px;padding:4px}}
 
 /* Keep every secondary control legible in the light theme, including buttons
@@ -2056,4 +2056,26 @@ html[data-theme="light"] .dice-mod-pill.has-custom-color:hover {
   border-color: var(--pill-color);
   background: color-mix(in srgb, var(--pill-color) 24%, #ffffff);
   color: #0f172a;
+}
+
+/* Mobile-only horizontal scrolling tool tab bar with edge fade */
+@media (max-width: 760px) {
+  .tool-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    mask-image: linear-gradient(to right, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
+  }
+  .tool-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tool-tab {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    scroll-snap-align: start;
+    padding-inline: 11px;
+  }
 }

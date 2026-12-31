@@ -3645,12 +3645,36 @@
     { btn: $('sfxDropdownBtn'), pop: $('sfxPopover'), closeSelector: null },
   ].filter((entry) => entry.btn && entry.pop);
 
+  const mobileControlsToggle = $('mapMobileControlsToggle');
+  const mapToolbarEl = document.querySelector('.map-toolbar');
+  if (mobileControlsToggle && mapToolbarEl) {
+    mobileControlsToggle.addEventListener('click', () => {
+      const expanded = mapToolbarEl.classList.toggle('is-mobile-expanded');
+      mobileControlsToggle.setAttribute('aria-expanded', String(expanded));
+      mobileControlsToggle.textContent = expanded ? 'Tools ▴' : 'Tools ▾';
+    });
+  }
+
+  let sheetBackdrop = document.querySelector('.map-sheet-backdrop');
+  if (!sheetBackdrop) {
+    sheetBackdrop = document.createElement('div');
+    sheetBackdrop.className = 'map-sheet-backdrop';
+    sheetBackdrop.hidden = true;
+    document.body.appendChild(sheetBackdrop);
+  }
+  const syncSheetBackdrop = () => {
+    const anyOpen = dropdownPopovers.some(({ pop }) => !pop.hidden);
+    sheetBackdrop.hidden = !anyOpen;
+  };
+  sheetBackdrop.addEventListener('click', () => closeAllDropdownPopovers());
+
   const closeAllDropdownPopovers = (exceptPop = null) => {
     dropdownPopovers.forEach(({ btn, pop }) => {
       if (pop === exceptPop) return;
       pop.hidden = true;
       btn.setAttribute('aria-expanded', 'false');
     });
+    syncSheetBackdrop();
   };
   dropdownPopovers.forEach(({ btn, pop, closeSelector }) => {
     btn.addEventListener('click', (event) => {
@@ -3659,6 +3683,7 @@
       closeAllDropdownPopovers(willOpen ? pop : null);
       pop.hidden = !willOpen;
       btn.setAttribute('aria-expanded', String(willOpen));
+      syncSheetBackdrop();
     });
     if (closeSelector) {
       pop.addEventListener('click', (event) => {
