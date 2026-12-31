@@ -1754,11 +1754,11 @@ a.linkicon:hover::before {
 }
 
 .search-inline-highlight {
-  background: rgba(255, 214, 102, 0.26);
+  background: var(--search-highlight-bg, rgba(255, 214, 102, 0.26));
   color: inherit;
   border-radius: 3px;
   padding: 0 0.08em;
-  box-shadow: 0 0 0 1px rgba(255, 214, 102, 0.28);
+  box-shadow: 0 0 0 1px var(--search-highlight-border, rgba(255, 214, 102, 0.28));
 }
 
 .sidebar-notes .sidebar-notes-body,
@@ -2151,8 +2151,9 @@ html[data-theme="light"] .library-warning-banner {
 }
 
 html[data-theme="light"] .search-inline-highlight {
-  background: #fde68a;
+  background: var(--search-highlight-bg, #fde68a);
   color: #111827;
+  box-shadow: 0 0 0 1px var(--search-highlight-border, rgba(180, 83, 9, 0.25));
 }
 
 html[data-theme="light"] .sidebar-md-editor-popup .CodeMirror,

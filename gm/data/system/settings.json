@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "themeColors": {
+    "accent": "",
+    "gmHighlight": "",
+    "searchHighlight": ""
+  },
   "toolsTabConfig": {
     "order": [
       "initiative",

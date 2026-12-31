@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v207-20261231">
-  <link rel="stylesheet" href="map.css?v=gm-v207-20261231">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v209-20261231">
+  <link rel="stylesheet" href="map.css?v=gm-v209-20261231">
 </head>
 <body>
   <main class="map-app">
@@ -47,7 +47,7 @@
             <span id="sceneDataStatus" role="status" aria-live="polite">Connect a data folder to save or load scenes.</span>
           </div>
           <div class="tokens-dropdown-wrap">
-            <button class="tool-button" id="mapSetupDropdownBtn" type="button" aria-expanded="false" aria-controls="mapSetupPopover">⚙ <span>Setup ▾</span></button>
+            <button class="tool-button" id="mapSetupDropdownBtn" type="button" aria-expanded="false" aria-controls="mapSetupPopover"><span>Setup ▾</span></button>
             <div class="tokens-popover tokens-popover-setup" id="mapSetupPopover" hidden>
               <div class="tokens-popover-title">Map setup</div>
               <div class="map-setup-grid">
@@ -445,6 +445,7 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v207-20261231"></script>
+  <script src="../js/theme-colors.js?v=gm-v209-20261231"></script>
+  <script src="map.js?v=gm-v209-20261231"></script>
 </body>
 </html>

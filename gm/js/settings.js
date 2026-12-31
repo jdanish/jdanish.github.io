@@ -98,6 +98,7 @@
   function buildDiskPayload() {
     return {
       version: 1,
+      themeColors: loadThemeColors(),
       toolsTabConfig: loadConfig(),
       diceModPills: loadDiceModPills(),
       clueStatusOptions: loadClueStatuses(),
@@ -135,6 +136,14 @@
   function applyDiskPayload(parsed) {
     if (!parsed || typeof parsed !== 'object') return false;
     let changed = false;
+    if (parsed.themeColors && typeof parsed.themeColors === 'object' && themeColorsApi) {
+      const normalized = themeColorsApi.normalize(parsed.themeColors);
+      try { localStorage.setItem(THEME_COLORS_KEY, JSON.stringify(normalized)); } catch {}
+      currentThemeColors = normalized;
+      applyAndBroadcastThemeColors(normalized);
+      syncThemeColorInputs();
+      changed = true;
+    }
     if (parsed.toolsTabConfig) {
       const normalized = normalizeConfig(parsed.toolsTabConfig);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); } catch {}
@@ -778,11 +787,82 @@
     last?.select();
   });
 
+  const themeColorsApi = window.GMThemeColors;
+  const THEME_COLORS_KEY = themeColorsApi?.STORAGE_KEY || 'gm-theme-colors-v1';
+  const colorAccentInput = document.getElementById('settingsColorAccent');
+  const colorGmHighlightInput = document.getElementById('settingsColorGmHighlight');
+  const colorSearchHighlightInput = document.getElementById('settingsColorSearchHighlight');
+  const themeColorsResetBtn = document.getElementById('settingsThemeColorsReset');
+
+  function loadThemeColors() {
+    return themeColorsApi ? themeColorsApi.load() : { accent: '', gmHighlight: '', searchHighlight: '' };
+  }
+
+  function applyAndBroadcastThemeColors(colors) {
+    themeColorsApi?.applyToDocument(colors);
+    const payload = { type: 'gm-theme-colors', colors };
+    try { document.getElementById('toolsFrame')?.contentWindow?.postMessage(payload, '*'); } catch {}
+    try { window.GM?.tools?.sendMessage?.(payload); } catch {}
+    try { document.getElementById('mapFrame')?.contentWindow?.postMessage(payload, '*'); } catch {}
+    try { window.GM?.ui?.postToMapPopout?.(payload); } catch {}
+    try {
+      const ch = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gm-display-v1') : null;
+      ch?.postMessage(payload);
+      ch?.close();
+    } catch {}
+  }
+
+  function saveThemeColors(raw) {
+    const normalized = themeColorsApi ? themeColorsApi.normalize(raw) : raw;
+    try { localStorage.setItem(THEME_COLORS_KEY, JSON.stringify(normalized)); } catch {}
+    currentThemeColors = normalized;
+    applyAndBroadcastThemeColors(normalized);
+    syncSettingsToDisk();
+    return normalized;
+  }
+
+  function syncThemeColorInputs() {
+    if (!themeColorsApi) return;
+    const defaults = themeColorsApi.getDefaults();
+    const colors = loadThemeColors();
+    if (colorAccentInput) colorAccentInput.value = colors.accent || defaults.accent;
+    if (colorGmHighlightInput) colorGmHighlightInput.value = colors.gmHighlight || defaults.gmHighlight;
+    if (colorSearchHighlightInput) colorSearchHighlightInput.value = colors.searchHighlight || defaults.searchHighlight;
+  }
+
+  let currentThemeColors = loadThemeColors();
+  syncThemeColorInputs();
+
+  const bindThemeColorInput = (input, key) => {
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const next = { ...loadThemeColors(), [key]: input.value };
+      currentThemeColors = next;
+      try { localStorage.setItem(THEME_COLORS_KEY, JSON.stringify(next)); } catch {}
+      applyAndBroadcastThemeColors(next);
+    });
+    input.addEventListener('change', () => {
+      saveThemeColors({ ...loadThemeColors(), [key]: input.value });
+    });
+  };
+  bindThemeColorInput(colorAccentInput, 'accent');
+  bindThemeColorInput(colorGmHighlightInput, 'gmHighlight');
+  bindThemeColorInput(colorSearchHighlightInput, 'searchHighlight');
+
+  themeColorsResetBtn?.addEventListener('click', () => {
+    saveThemeColors({ accent: '', gmHighlight: '', searchHighlight: '' });
+    syncThemeColorInputs();
+  });
+
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY) {
       currentConfig = loadConfig();
       if (dialog?.open && activeTab === 'tools') renderToolsList();
       broadcastConfig(currentConfig);
+    } else if (event.key === THEME_COLORS_KEY) {
+      currentThemeColors = loadThemeColors();
+      applyAndBroadcastThemeColors(currentThemeColors);
+      syncThemeColorInputs();
     } else if (event.key === DICE_MOD_PILLS_KEY) {
       currentDiceModPills = loadDiceModPills();
       if (dialog?.open && activeTab === 'dice') renderDiceModPillsList();
@@ -810,6 +890,9 @@
   window.GM.settings = {
     open: openSettings,
     setTab: setActiveTab,
+    getThemeColors: () => loadThemeColors(),
+    saveThemeColors,
+    syncThemeColorInputs,
     getToolsTabConfig: () => loadConfig(),
     saveToolsTabConfig: saveConfig,
     getDiceModPills: () => loadDiceModPills(),

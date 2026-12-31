@@ -483,6 +483,8 @@
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
     if (document.body) document.body.dataset.theme = resolved;
+    window.GMThemeColors?.applyToDocument(window.GMThemeColors.load());
+    window.GM.settings?.syncThemeColorInputs?.();
     updateThemeButton();
     sendToolsMessage({ type: 'gm-theme-change', theme: resolved });
     try { document.getElementById('mapFrame')?.contentWindow?.postMessage({ type: 'gm-theme-change', theme: resolved }, '*'); } catch {}

@@ -39,6 +39,7 @@
     const resolved = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
+    window.GMThemeColors?.applyToDocument(window.GMThemeColors.load());
     try { localStorage.setItem(STORAGE_KEYS.theme, resolved); } catch {}
     try {
       mapFrame?.contentWindow?.postMessage({ type: 'gm-theme-change', theme: resolved }, '*');
@@ -618,6 +619,10 @@
       case 'theme':
         applyTheme(message.theme);
         break;
+      case 'gm-theme-colors':
+        window.GMThemeColors?.applyToDocument(message.colors);
+        try { mapFrame?.contentWindow?.postMessage({ type: 'gm-theme-colors', colors: message.colors }, '*'); } catch {}
+        break;
       case 'map-state':
         forwardMapState(message);
         break;
@@ -720,6 +725,10 @@
       else if (event.key === STORAGE_KEYS.dramaticTask) renderDramaticTaskPanel(parsed);
       else if (event.key === STORAGE_KEYS.bgImage) setBgImage(parsed);
       else if (event.key === STORAGE_KEYS.theme) applyTheme(event.newValue);
+      else if (window.GMThemeColors && event.key === window.GMThemeColors.STORAGE_KEY) {
+        window.GMThemeColors.applyToDocument(parsed);
+        try { mapFrame?.contentWindow?.postMessage({ type: 'gm-theme-colors', colors: parsed }, '*'); } catch {}
+      }
     } catch {
       if (event.key === STORAGE_KEYS.theme) applyTheme(event.newValue);
     }

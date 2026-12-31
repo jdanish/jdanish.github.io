@@ -1968,7 +1968,9 @@
     const now = Date.now();
     pingRipples = pingRipples.filter((r) => Number(r.rippleUntil) > now);
     pingRipples.forEach((ripple) => {
-      const color = ripple.role === 'gm' ? '#ffd36a' : '#62b5ff';
+      const color = ripple.role === 'gm'
+        ? (window.GMThemeColors?.readVar('--gm-highlight', '#ffd36a') || '#ffd36a')
+        : (window.GMThemeColors?.readVar('--accent-solid', '#62b5ff') || '#62b5ff');
       const dur = Math.max(1, Number(ripple.rippleDuration) || 1050);
       const rippleAge = Math.max(0, now - Number(ripple.rippleStartedAt || (ripple.rippleUntil - dur)));
       const t = Math.min(1, rippleAge / dur);
@@ -2157,11 +2159,11 @@
     if (scene.movementTrailEnabled === false) { movementTrail = null; return; }
     if (!movementTrail) return;
     if (movementTrail.expiresAt && Date.now() > movementTrail.expiresAt) { movementTrail = null; return; }
-    drawDistanceLine(movementTrail.start, movementTrail.end, { color: '#60a5fa', alpha: 0.92 });
+    drawDistanceLine(movementTrail.start, movementTrail.end, { color: window.GMThemeColors?.readVar('--accent-solid', '#60a5fa') || '#60a5fa', alpha: 0.92 });
   }
   function drawRuler() {
     if (!rulerMeasure) return;
-    drawDistanceLine(rulerMeasure.start, rulerMeasure.end, { color: '#ffd36a', alpha: 1 });
+    drawDistanceLine(rulerMeasure.start, rulerMeasure.end, { color: window.GMThemeColors?.readVar('--gm-highlight', '#ffd36a') || '#ffd36a', alpha: 1 });
   }
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
@@ -4850,7 +4852,7 @@
   if (isMapPopout) returnToMainButton.addEventListener('click', () => window.close());
   const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'], fog: ['fogControlsTab', 'fogControlsPanel'], atmosphere: ['atmosphereControlsTab', 'atmosphereControlsPanel'] };
   const controlTabHelp = {
-    map: 'Load, shift, or clear a background image, set the 1-inch grid scale, zoom, or save and open maps.',
+    map: 'Open, save, setup maps. Turn grid and other features on / off.',
     draw: 'Choose Draw or Erase, adjust Ink color and Width, or use Clear sketch.',
     tokens: 'Add people, monsters, pins, Shapes, or Objects, set Color, and click a marker to open its draggable edit popover.',
     templates: 'Place the templates, which auto-size, drag to reposition, or use Rotate 45° on cones.',
@@ -4995,10 +4997,26 @@
     if (!isDisplayMode && event.data?.type === 'request-sync') { markDisplayWindowOpen(); broadcastDisplayMapState(true); }
     if (!isDisplayMode && event.data?.type === 'display-alive') markDisplayWindowOpen();
     if (!isDisplayMode && event.data?.type === 'display-closed') markDisplayWindowClosed();
-    if (event.data?.type === 'theme') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+    if (event.data?.type === 'theme') {
+      document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+      window.GMThemeColors?.applyToDocument(window.GMThemeColors.load());
+      render();
+    }
+    if (event.data?.type === 'gm-theme-colors') {
+      window.GMThemeColors?.applyToDocument(event.data.colors);
+      render();
+    }
   });
   window.addEventListener('message', (event) => {
-    if (event.data?.type === 'gm-theme-change') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+    if (event.data?.type === 'gm-theme-change') {
+      document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
+      window.GMThemeColors?.applyToDocument(window.GMThemeColors.load());
+      render();
+    }
+    if (event.data?.type === 'gm-theme-colors') {
+      window.GMThemeColors?.applyToDocument(event.data.colors);
+      render();
+    }
     if (isDisplayMode && event.data?.type === 'gm-display-map-state') applyDisplayMapState(event.data.payload);
     if (isDisplayMode && event.data?.type === 'gm-display-map-fx' && event.data.fx) maybePlaySyncedFx(event.data.fx);
     if (event.data?.type === 'gm-data-connection-changed') { syncSceneDataControls(); refreshSavedScenes(); refreshTokenStatuses(); }

@@ -23,6 +23,9 @@
   --danger: #eb766d;
   --warning: #f1c876;
   --success: #65d58d;
+  --gm-highlight: #ffd36a;
+  --search-highlight-bg: rgba(255, 214, 102, 0.26);
+  --search-highlight-border: rgba(255, 214, 102, 0.28);
 
   /* Save-state cue tokens */
   --save-saved-fg: #86d7a2;
@@ -66,6 +69,9 @@
   --danger: #dc2626;
   --warning: #b45309;
   --success: #15803d;
+  --gm-highlight: #b45309;
+  --search-highlight-bg: #fde68a;
+  --search-highlight-border: rgba(180, 83, 9, 0.25);
 
   /* Save-state cue tokens (light mode) */
   --save-saved-fg: #166534;

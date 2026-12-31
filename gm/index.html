@@ -33,9 +33,9 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/theme.css?v=gm-v207-20261231">
-  <link rel="stylesheet" href="css/styles.css?v=gm-v207-20261231">
-  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v207-20261231">
+  <link rel="stylesheet" href="css/theme.css?v=gm-v209-20261231">
+  <link rel="stylesheet" href="css/styles.css?v=gm-v209-20261231">
+  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v209-20261231">
 </head>
 <body>
   <div class="app">
@@ -106,9 +106,9 @@
         </div>
         <div class="frame" id="viewerFrame">
           <button id="openPdfNativeButton" type="button" class="pdf-viewer-popout-btn icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
-          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=gm-v207-20261231" title="Savage Worlds table tools" loading="lazy"></iframe>
-          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=gm-v207-20261231" title="LAN session chat" loading="eager"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v207-20261231" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=gm-v209-20261231" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=gm-v209-20261231" title="LAN session chat" loading="eager"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v209-20261231" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
       <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
@@ -369,6 +369,25 @@
             <span>Theme</span>
             <button id="themeButton" type="button" class="icon-button workspace-theme-button" aria-label="Theme: Dark. Click to switch." title="Theme: Dark. Click to switch.">☾</button>
           </div>
+          <div class="gm-settings-section-head" style="margin-top:14px">
+            <h2 id="settingsThemeColorsTitle">Theme &amp; highlight colors</h2>
+            <button type="button" class="gm-settings-reset-btn" id="settingsThemeColorsReset">Reset defaults</button>
+          </div>
+          <p class="gm-settings-hint">Customize system-wide accent and highlight colors across Rulebooks, Table Tools, Map, and Display.</p>
+          <div class="gm-settings-tools-list" id="settingsThemeColorsList">
+            <label class="gm-settings-row">
+              <span>Accent color <small style="color:var(--muted);font-weight:400">(controls, focus, player pings &amp; trail)</small></span>
+              <input id="settingsColorAccent" type="color" value="#7cc4ff" aria-label="System accent color" style="width:36px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;flex:0 0 auto;">
+            </label>
+            <label class="gm-settings-row">
+              <span>GM highlight <small style="color:var(--muted);font-weight:400">(GM pings, ruler, Joker &amp; warnings)</small></span>
+              <input id="settingsColorGmHighlight" type="color" value="#ffd36a" aria-label="GM highlight color" style="width:36px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;flex:0 0 auto;">
+            </label>
+            <label class="gm-settings-row">
+              <span>Search highlight <small style="color:var(--muted);font-weight:400">(inline text matches)</small></span>
+              <input id="settingsColorSearchHighlight" type="color" value="#ffd666" aria-label="Search highlight color" style="width:36px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;flex:0 0 auto;">
+            </label>
+          </div>
         </section>
         <section class="gm-settings-section" id="settingsPanelTools" role="tabpanel" data-settings-panel="tools" aria-labelledby="settingsToolsTitle" hidden>
           <div class="gm-settings-section-head">
@@ -410,25 +429,26 @@
   </dialog>
 
   <script src="js/utils.js"></script>
-  <script src="data/config.js?v=gm-v207-20261231"></script>
+  <script src="data/config.js?v=gm-v209-20261231"></script>
   <script src="libs/codemirror/lib/codemirror.js"></script>
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
-  <script src="js/sidebar.js?v=gm-v207-20261231"></script>
-  <script src="js/storage.js?v=gm-v207-20261231"></script>
-  <script src="js/popup.js?v=gm-v207-20261231"></script>
-  <script src="js/bookmarks.js?v=gm-v207-20261231"></script>
+  <script src="js/sidebar.js?v=gm-v209-20261231"></script>
+  <script src="js/storage.js?v=gm-v209-20261231"></script>
+  <script src="js/popup.js?v=gm-v209-20261231"></script>
+  <script src="js/bookmarks.js?v=gm-v209-20261231"></script>
   <script src="js/notes.js"></script>
-  <script src="js/capture.js?v=gm-v207-20261231"></script>
-  <script src="js/search.js?v=gm-v207-20261231"></script>
-  <script src="js/rule-preview.js?v=gm-v207-20261231"></script>
-  <script src="js/help.js?v=gm-v207-20261231"></script>
-  <script src="js/dice-pills.js?v=gm-v207-20261231"></script>
-  <script src="js/settings.js?v=gm-v207-20261231"></script>
-  <script src="js/pdfviewer.js?v=gm-v207-20261231"></script>
-  <script src="js/ui.js?v=gm-v207-20261231"></script>
-  <script src="js/lan-client.js?v=gm-v207-20261231"></script>
-  <script src="js/app.js?v=gm-v207-20261231"></script>
-  <script src="js/sessions.js?v=gm-v207-20261231"></script>
+  <script src="js/capture.js?v=gm-v209-20261231"></script>
+  <script src="js/search.js?v=gm-v209-20261231"></script>
+  <script src="js/rule-preview.js?v=gm-v209-20261231"></script>
+  <script src="js/help.js?v=gm-v209-20261231"></script>
+  <script src="js/dice-pills.js?v=gm-v209-20261231"></script>
+  <script src="js/theme-colors.js?v=gm-v209-20261231"></script>
+  <script src="js/settings.js?v=gm-v209-20261231"></script>
+  <script src="js/pdfviewer.js?v=gm-v209-20261231"></script>
+  <script src="js/ui.js?v=gm-v209-20261231"></script>
+  <script src="js/lan-client.js?v=gm-v209-20261231"></script>
+  <script src="js/app.js?v=gm-v209-20261231"></script>
+  <script src="js/sessions.js?v=gm-v209-20261231"></script>
 </body>
 </html>
