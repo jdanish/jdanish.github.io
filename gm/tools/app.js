@@ -3736,6 +3736,10 @@
       window.WildCardClues?.applyStatusOptions?.(event.data.statusOptions);
       return;
     }
+    if(event.data?.type==='gm-clue-link-types'){
+      window.WildCardClues?.applyLinkTypes?.(event.data.linkTypes);
+      return;
+    }
     if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
       setToolPanel(event.data.panel, false);
       return;

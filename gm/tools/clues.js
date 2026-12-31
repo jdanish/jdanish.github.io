@@ -46,10 +46,107 @@
     }
   }
 
+  const CLUE_LINK_TYPES_KEY = 'wildcard-clues-link-types-v1';
+  const DEFAULT_LINK_TYPES = [
+    { label: 'works for', color: '#60a5fa', direction: 'forward' },
+    { label: 'suspects', color: '#f59e0b', direction: 'forward' },
+    { label: 'hides', color: '#a78bfa', direction: 'forward' },
+    { label: 'located at', color: '#34d399', direction: 'forward' },
+    { label: 'points to', color: '#38bdf8', direction: 'forward' },
+    { label: 'leads to', color: '#22d3ee', direction: 'forward' },
+    { label: 'knows', color: '#94a3b8', direction: 'mutual' },
+    { label: 'allied with', color: '#4ade80', direction: 'mutual' },
+    { label: 'rival', color: '#f87171', direction: 'mutual' },
+    { label: 'owes', color: '#fb923c', direction: 'forward' },
+    { label: 'linked to', color: '#9ca3af', direction: 'none' },
+  ];
+
+  function normalizeLinkDirection(dir) {
+    return dir === 'mutual' || dir === 'none' ? dir : 'forward';
+  }
+  function normalizeLinkColor(color, fallback = '#9ca3af') {
+    const raw = String(color || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback;
+  }
+  function directionArrow(direction) {
+    return direction === 'mutual' ? '↔' : (direction === 'none' ? '—' : '→');
+  }
+  function normalizeLinkTypes(raw) {
+    const source = Array.isArray(raw) ? raw : DEFAULT_LINK_TYPES;
+    const out = [];
+    const seen = new Set();
+    source.forEach((item) => {
+      const label = String(item?.label || '').trim();
+      if (!label || seen.has(label.toLowerCase())) return;
+      seen.add(label.toLowerCase());
+      out.push({
+        label,
+        color: normalizeLinkColor(item?.color),
+        direction: normalizeLinkDirection(item?.direction),
+      });
+    });
+    return out.length ? out : DEFAULT_LINK_TYPES.map((item) => ({ ...item }));
+  }
+  function loadCustomLinkTypes() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CLUE_LINK_TYPES_KEY) || 'null');
+      return normalizeLinkTypes(parsed);
+    } catch {
+      return normalizeLinkTypes(null);
+    }
+  }
+  function saveCustomLinkTypes(raw) {
+    const normalized = normalizeLinkTypes(raw);
+    try { localStorage.setItem(CLUE_LINK_TYPES_KEY, JSON.stringify(normalized)); } catch {}
+    return normalized;
+  }
+
   let statusOptionsByKind = loadCustomStatusOptions();
+  let linkTypes = loadCustomLinkTypes();
+  let unlinkedOnly = false;
   let sortMode = (() => {
     try { return localStorage.getItem(CLUE_SORT_KEY) === 'alpha' ? 'alpha' : 'kind'; } catch { return 'kind'; }
   })();
+
+  function findLinkType(label) {
+    const target = String(label || '').trim().toLowerCase();
+    if (!target) return null;
+    return linkTypes.find((item) => item.label.toLowerCase() === target) || null;
+  }
+  function resolveLinkAppearance(link) {
+    const preset = findLinkType(link?.label);
+    return {
+      color: normalizeLinkColor(link?.color || preset?.color, '#9ca3af'),
+      direction: normalizeLinkDirection(link?.direction || preset?.direction),
+    };
+  }
+  function syncLinkTypeControls() {
+    const sel = $('#clueLinkTypeSelect');
+    if (!sel) return;
+    const currentVal = sel.value;
+    sel.replaceChildren();
+    linkTypes.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item.label;
+      opt.textContent = `${directionArrow(item.direction)} ${item.label}`;
+      sel.appendChild(opt);
+    });
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = '＋ Custom…';
+    sel.appendChild(customOpt);
+    if (currentVal && Array.from(sel.options).some((opt) => opt.value === currentVal)) {
+      sel.value = currentVal;
+    }
+  }
+  function updateLinkCustomRow() {
+    const row = $('#clueLinkCustomRow');
+    if (!row) return;
+    const label = ($('#clueLinkLabel')?.value || '').trim();
+    const selVal = $('#clueLinkTypeSelect')?.value || '';
+    const isCustom = selVal === '__custom__' || Boolean(label && !findLinkType(label));
+    row.hidden = !isCustom;
+  }
 
   let activeFile = DEFAULT_DATA_FILE;
   let availableFiles = [];
@@ -67,6 +164,7 @@
   let activeView = URL_PARAMS.get('view') === 'network' ? 'network' : 'list';
   const networkPositions = new Map();
   let selectedNetworkItem = null;
+  let networkFocusMode = false;
   let networkViewBox = null;
   let persistNetworkLayoutTimer = null;
   let initialized = false;
@@ -285,6 +383,8 @@
           fromId: String(l.fromId),
           toId: String(l.toId),
           label: String(l.label || 'linked to').trim(),
+          direction: normalizeLinkDirection(l.direction),
+          color: /^#[0-9a-f]{6}$/i.test(String(l.color || '').trim()) ? String(l.color).trim() : '',
           summary: String(l.summary || '').trim(),
           playerSafe: Boolean(l.playerSafe),
         }))
@@ -352,9 +452,16 @@
   function openLinkEditor(link) {
     editingLinkId = link.id;
     syncLinkEntitySelects();
+    syncLinkTypeControls();
     $('#clueLinkFrom').value = link.fromId;
     $('#clueLinkTo').value = link.toId;
     $('#clueLinkLabel').value = link.label;
+    const appearance = resolveLinkAppearance(link);
+    const preset = findLinkType(link.label);
+    if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = preset ? preset.label : '__custom__';
+    if ($('#clueLinkDirection')) $('#clueLinkDirection').value = appearance.direction;
+    if ($('#clueLinkColor')) $('#clueLinkColor').value = appearance.color;
+    updateLinkCustomRow();
     const summaryEl = $('#clueLinkSummary');
     if (summaryEl) summaryEl.value = link.summary || '';
     $('#clueLinkPlayerSafe').checked = Boolean(link.playerSafe);
@@ -367,12 +474,18 @@
   function openNewLinkForm(fromEntry) {
     editingLinkId = '';
     syncLinkEntitySelects();
+    syncLinkTypeControls();
     if (fromEntry) {
       $('#clueLinkFrom').value = fromEntry.id;
       if ($('#clueLinkTo').value === fromEntry.id) $('#clueLinkTo').value = THE_PARTY_ID;
       $('#clueLinkPlayerSafe').checked = Boolean(fromEntry.playerSafe);
     }
+    const firstPreset = linkTypes[0] || { label: 'linked to', color: '#9ca3af', direction: 'forward' };
+    if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = firstPreset.label;
     $('#clueLinkLabel').value = '';
+    if ($('#clueLinkDirection')) $('#clueLinkDirection').value = firstPreset.direction;
+    if ($('#clueLinkColor')) $('#clueLinkColor').value = firstPreset.color;
+    updateLinkCustomRow();
     const summaryEl = $('#clueLinkSummary');
     if (summaryEl) summaryEl.value = '';
     const submitBtn = $('#clueLinkForm button[type="submit"]');
@@ -1228,9 +1341,17 @@
           <span class="clue-status-badge">${escapeHtml(entry.status)}</span>
           ${player || isParty ? '' : `<button type="button" class="clue-vis-toggle${entry.playerSafe ? ' is-safe' : ''}" data-net-action="toggle-entry-vis" title="Toggle player visibility">${entry.playerSafe ? 'Player-safe' : 'GM secret'}</button>`}
         </div>
-        ${entry.notePath ? `<div class="clues-network-inspector-actions"><button type="button" class="text-button" data-net-action="open-note">Open note ↗</button></div>` : ''}
+        <div class="clues-network-inspector-actions">
+          <button type="button" class="text-button${networkFocusMode ? ' active' : ''}" data-net-action="toggle-focus" aria-pressed="${networkFocusMode}" title="Dim nodes and connections more than 1 link away from this node">${networkFocusMode ? '● Focus (1-hop) on' : '○ Focus (1-hop)'}</button>
+          ${entry.notePath ? `<button type="button" class="text-button" data-net-action="open-note">Open note ↗</button>` : ''}
+        </div>
         ${entry.summary ? `<p class="clue-card-summary">${renderSummaryHtml(entry.summary)}</p>` : ''}
       `;
+      inspector.querySelector('[data-net-action="toggle-focus"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        networkFocusMode = !networkFocusMode;
+        renderNetwork(lastFilteredEntries, lastFilteredLinks, byId, player);
+      });
       inspector.querySelector('[data-net-action="toggle-entry-vis"]')?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (isLanPlayer()) return;
@@ -1360,18 +1481,41 @@
     });
 
     const defs = svgEl('defs');
-    const marker = svgEl('marker', {
-      id: 'clues-net-arrow',
-      viewBox: '0 0 10 10',
-      refX: 28,
-      refY: 5,
-      markerWidth: 6,
-      markerHeight: 6,
-      orient: 'auto-start-reverse',
-    });
-    marker.appendChild(svgEl('path', { d: 'M 0 1.5 L 10 5 L 0 8.5 z', fill: 'rgba(148, 163, 184, 0.8)' }));
-    defs.appendChild(marker);
+    const arrowMarkers = new Map();
+    const getArrowMarkerId = (color) => {
+      const hex = normalizeLinkColor(color, '#94a3b8');
+      if (arrowMarkers.has(hex)) return arrowMarkers.get(hex);
+      const id = `clues-net-arrow-${hex.slice(1)}`;
+      const marker = svgEl('marker', {
+        id,
+        viewBox: '0 0 10 10',
+        refX: 28,
+        refY: 5,
+        markerWidth: 6,
+        markerHeight: 6,
+        orient: 'auto-start-reverse',
+      });
+      marker.appendChild(svgEl('path', { d: 'M 0 1.5 L 10 5 L 0 8.5 z', fill: hex }));
+      defs.appendChild(marker);
+      arrowMarkers.set(hex, id);
+      return id;
+    };
     svg.appendChild(defs);
+
+    const focusActive = networkFocusMode && selectedNetworkItem?.type === 'node';
+    const focusNodeIds = new Set();
+    const focusEdgeIds = new Set();
+    if (focusActive) {
+      const centerId = selectedNetworkItem.id;
+      focusNodeIds.add(centerId);
+      filteredLinks.forEach((l) => {
+        if (l.fromId === centerId || l.toId === centerId) {
+          focusEdgeIds.add(l.id);
+          focusNodeIds.add(l.fromId);
+          focusNodeIds.add(l.toId);
+        }
+      });
+    }
 
     const edgesLayer = svgEl('g', { class: 'clues-net-edges' });
     const nodesLayer = svgEl('g', { class: 'clues-net-nodes' });
@@ -1384,15 +1528,26 @@
       if (!posA || !posB) return;
       const offset = edgeOffsets.get(link.id) || 0;
       const isSelected = selectedNetworkItem?.type === 'edge' && selectedNetworkItem.id === link.id;
+      const isDimmed = focusActive && !focusEdgeIds.has(link.id);
+      const isFocusEdge = focusActive && focusEdgeIds.has(link.id);
+      const appearance = resolveLinkAppearance(link);
+      const markerId = getArrowMarkerId(appearance.color);
       const g = svgEl('g', {
-        class: `clues-net-edge${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}`,
+        class: `clues-net-edge${link.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}${isFocusEdge ? ' is-focus-edge' : ''}${isDimmed ? ' is-dimmed' : ''}`,
         tabindex: '0',
         role: 'button',
         'aria-label': `${byId.get(link.fromId)?.name || ''} ${link.label} ${byId.get(link.toId)?.name || ''}`,
       });
       const geom = buildEdgeGeometry(link, posA, posB, offset);
       const hit = svgEl('path', { d: geom.d, class: 'clues-net-edge-hit' });
-      const path = svgEl('path', { d: geom.d, class: 'clues-net-edge-path', 'marker-end': 'url(#clues-net-arrow)' });
+      const pathAttrs = { d: geom.d, class: 'clues-net-edge-path', style: `stroke:${appearance.color}` };
+      if (appearance.direction === 'forward' || appearance.direction === 'mutual') {
+        pathAttrs['marker-end'] = `url(#${markerId})`;
+      }
+      if (appearance.direction === 'mutual') {
+        pathAttrs['marker-start'] = `url(#${markerId})`;
+      }
+      const path = svgEl('path', pathAttrs);
       const labelText = truncateSvgLabel(link.label, 20);
       const labelW = Math.max(38, labelText.length * 6.4 + 12);
       const bg = svgEl('rect', {
@@ -1402,8 +1557,9 @@
         height: 18,
         rx: 9,
         class: 'clues-net-edge-label-bg',
+        style: `stroke:${appearance.color}`,
       });
-      const txt = svgEl('text', { x: geom.lx, y: geom.ly, class: 'clues-net-edge-label' });
+      const txt = svgEl('text', { x: geom.lx, y: geom.ly, class: 'clues-net-edge-label', style: `fill:${appearance.color}` });
       txt.textContent = labelText;
       g.append(hit, path, bg, txt);
       const selectEdge = (e) => {
@@ -1449,8 +1605,10 @@
     nodes.forEach((node) => {
       const pos = networkPositions.get(node.id) || { x: NET_WIDTH / 2, y: NET_HEIGHT / 2 };
       const isSelected = selectedNetworkItem?.type === 'node' && selectedNetworkItem.id === node.id;
+      const isDimmed = focusActive && !focusNodeIds.has(node.id);
+      const isFocusCenter = focusActive && selectedNetworkItem.id === node.id;
       const g = svgEl('g', {
-        class: `clues-net-node is-${node.kind}${node.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}`,
+        class: `clues-net-node is-${node.kind}${node.playerSafe ? ' is-player-safe' : ' is-gm-secret'}${isSelected ? ' is-selected' : ''}${isFocusCenter ? ' is-focus-center' : ''}${isDimmed ? ' is-dimmed' : ''}`,
         transform: `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`,
         tabindex: '0',
         role: 'button',
@@ -1596,10 +1754,23 @@
     byId.set(THE_PARTY_ID, THE_PARTY_ENTITY);
 
     const q = searchQuery.trim().toLowerCase();
+    const linkedIds = new Set();
+    store.links.forEach((l) => {
+      if (!l.fromId || !l.toId) return;
+      if (player) {
+        const from = byId.get(l.fromId);
+        const to = byId.get(l.toId);
+        if (!l.playerSafe || !from?.playerSafe || !to?.playerSafe) return;
+      }
+      linkedIds.add(l.fromId);
+      linkedIds.add(l.toId);
+    });
+
     const filteredEntries = store.entries.filter((e) => {
       if (activeKindFilter !== 'all' && e.kind !== activeKindFilter) return false;
       if (effectiveVisFilter === 'player' && !e.playerSafe) return false;
       if (effectiveVisFilter === 'gm' && e.playerSafe) return false;
+      if (unlinkedOnly && linkedIds.has(e.id)) return false;
       if (q) {
         const hay = `${e.name} ${e.kind} ${e.status} ${e.summary} ${e.notePath}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1610,6 +1781,12 @@
         ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.kind.localeCompare(b.kind)
         : a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
     ));
+
+    const unlinkedToggleEl = $('#cluesUnlinkedToggle');
+    if (unlinkedToggleEl) {
+      unlinkedToggleEl.classList.toggle('active', unlinkedOnly);
+      unlinkedToggleEl.setAttribute('aria-pressed', String(unlinkedOnly));
+    }
 
     const sortToggleEl = $('#cluesSortToggle');
     if (sortToggleEl) {
@@ -1650,7 +1827,7 @@
       const empty = document.createElement('p');
       empty.className = 'clues-empty';
       empty.textContent = store.entries.length
-        ? 'No entries match your current filter.'
+        ? (unlinkedOnly ? 'No unlinked entries match your current filter.' : 'No entries match your current filter.')
         : (player ? 'No player-safe clues or contacts have been shared yet.' : 'No PCs, NPCs, clues, factions, or locations yet.');
       entriesList.appendChild(empty);
     } else {
@@ -1704,9 +1881,12 @@
               mainRow.className = 'clue-inline-link-main';
               const text = document.createElement('span');
               text.className = 'clue-inline-link-text';
+              const appearance = resolveLinkAppearance(link);
+              const dirGlyph = directionArrow(appearance.direction);
+              const styleAttr = `--link-color:${escapeHtml(appearance.color)}`;
               text.innerHTML = isOutgoing
-                ? `<span class="clue-link-rel">${escapeHtml(link.label)}</span> → <strong>${escapeHtml(other?.name || 'Unknown')}</strong>`
-                : `<strong>${escapeHtml(other?.name || 'Unknown')}</strong> <span class="clue-link-rel">${escapeHtml(link.label)}</span> → this`;
+                ? `<span class="clue-link-rel" style="${styleAttr}">${escapeHtml(link.label)}</span> <span class="clue-link-dir" style="${styleAttr}">${dirGlyph}</span> <strong>${escapeHtml(other?.name || 'Unknown')}</strong>`
+                : `<strong>${escapeHtml(other?.name || 'Unknown')}</strong> <span class="clue-link-rel" style="${styleAttr}">${escapeHtml(link.label)}</span> <span class="clue-link-dir" style="${styleAttr}">${dirGlyph}</span> this`;
               mainRow.appendChild(text);
               if (!player) {
                 const acts = document.createElement('span');
@@ -1816,6 +1996,8 @@
       filteredLinks.forEach((link) => {
         const from = byId.get(link.fromId);
         const to = byId.get(link.toId);
+        const appearance = resolveLinkAppearance(link);
+        const dirGlyph = directionArrow(appearance.direction);
         const hasLinkSummary = Boolean(link.summary);
         const isLinkSummaryExpanded = hasLinkSummary && expandedLinkSummaries.has(link.id);
         const row = document.createElement('div');
@@ -1824,7 +2006,8 @@
           <div class="clue-link-main">
             <div class="clue-link-text">
               <strong>${escapeHtml(from.name)}</strong>
-              <span class="clue-link-rel">${escapeHtml(link.label)}</span>
+              <span class="clue-link-rel" style="--link-color:${escapeHtml(appearance.color)}">${escapeHtml(link.label)}</span>
+              <span class="clue-link-dir" style="--link-color:${escapeHtml(appearance.color)}" aria-label="direction">${dirGlyph}</span>
               <strong>${escapeHtml(to.name)}</strong>
             </div>
             ${player ? '' : `<div class="clue-link-actions">
@@ -1863,11 +2046,11 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
-    document.querySelectorAll('[data-clue-vis-filter]').forEach((btn) => {
-      const active = btn.dataset.clueVisFilter === effectiveVisFilter;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
+    const visFilterEl = $('#cluesVisFilter');
+    if (visFilterEl) {
+      visFilterEl.value = effectiveVisFilter;
+      visFilterEl.disabled = player;
+    }
     document.querySelectorAll('[data-clue-view]').forEach((btn) => {
       const active = btn.dataset.clueView === activeView;
       btn.classList.toggle('active', active);
@@ -2015,6 +2198,12 @@
         const submitBtn = $('#clueLinkForm button[type="submit"]');
         if (submitBtn) submitBtn.textContent = '＋ Link';
         syncLinkEntitySelects();
+        syncLinkTypeControls();
+        const firstPreset = linkTypes[0] || { label: 'linked to', color: '#9ca3af', direction: 'forward' };
+        if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = firstPreset.label;
+        if ($('#clueLinkDirection')) $('#clueLinkDirection').value = firstPreset.direction;
+        if ($('#clueLinkColor')) $('#clueLinkColor').value = firstPreset.color;
+        updateLinkCustomRow();
         setLinkFormOpen(true);
         $('#clueLinkLabel')?.focus();
       }
@@ -2144,6 +2333,10 @@ ${summary}` : `# ${noteName}`;
       const fromId = $('#clueLinkFrom')?.value || '';
       const toId = $('#clueLinkTo')?.value || '';
       const label = ($('#clueLinkLabel')?.value || '').trim() || 'linked to';
+      const direction = normalizeLinkDirection($('#clueLinkDirection')?.value);
+      const preset = findLinkType(label);
+      const chosenColor = normalizeLinkColor($('#clueLinkColor')?.value, preset?.color || '#9ca3af');
+      const saveAsPreset = Boolean($('#clueLinkSavePreset')?.checked);
       const summary = ($('#clueLinkSummary')?.value || '').trim();
       const playerSafe = Boolean($('#clueLinkPlayerSafe')?.checked);
       if (!fromId || !toId) {
@@ -2154,13 +2347,18 @@ ${summary}` : `# ${noteName}`;
         setStatus('Pick two different entries to connect.', true);
         return;
       }
+      if (!preset && saveAsPreset) {
+        linkTypes = saveCustomLinkTypes([...linkTypes, { label, color: chosenColor, direction }]);
+        syncLinkTypeControls();
+      }
+      const color = preset ? preset.color : chosenColor;
       if (editingLinkId) {
         const existing = store.links.find((l) => l.id === editingLinkId);
-        if (existing) Object.assign(existing, { fromId, toId, label, summary, playerSafe });
+        if (existing) Object.assign(existing, { fromId, toId, label, direction, color, summary, playerSafe });
         resetLinkForm();
         persistStore('Updated connection.');
       } else {
-        store.links.push({ id: makeId('l'), fromId, toId, label, summary, playerSafe });
+        store.links.push({ id: makeId('l'), fromId, toId, label, direction, color, summary, playerSafe });
         resetLinkForm();
         persistStore('Added connection.');
       }
@@ -2174,11 +2372,9 @@ ${summary}` : `# ${noteName}`;
       });
     });
 
-    document.querySelectorAll('[data-clue-vis-filter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeVisibilityFilter = btn.dataset.clueVisFilter || 'all';
-        render();
-      });
+    $('#cluesVisFilter')?.addEventListener('change', (e) => {
+      activeVisibilityFilter = e.target.value || 'all';
+      render();
     });
 
     const handleSummaryLinkClick = (e) => {
@@ -2520,10 +2716,47 @@ ${summary}` : `# ${noteName}`;
       }
     });
 
+    $('#cluesUnlinkedToggle')?.addEventListener('click', () => {
+      unlinkedOnly = !unlinkedOnly;
+      render();
+    });
+
     $('#cluesSortToggle')?.addEventListener('click', () => {
       sortMode = sortMode === 'alpha' ? 'kind' : 'alpha';
       try { localStorage.setItem(CLUE_SORT_KEY, sortMode); } catch {}
       render();
+    });
+
+    $('#clueLinkTypeSelect')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      const labelInput = $('#clueLinkLabel');
+      const dirSelect = $('#clueLinkDirection');
+      const colorInput = $('#clueLinkColor');
+      if (val === '__custom__') {
+        if (labelInput) { labelInput.value = ''; labelInput.focus(); }
+      } else {
+        const preset = findLinkType(val);
+        if (preset) {
+          if (labelInput) labelInput.value = preset.label;
+          if (dirSelect) dirSelect.value = preset.direction;
+          if (colorInput) colorInput.value = preset.color;
+        }
+      }
+      updateLinkCustomRow();
+    });
+
+    $('#clueLinkLabel')?.addEventListener('input', () => {
+      const label = ($('#clueLinkLabel')?.value || '').trim();
+      const preset = findLinkType(label);
+      const sel = $('#clueLinkTypeSelect');
+      if (preset) {
+        if (sel) sel.value = preset.label;
+        if ($('#clueLinkDirection')) $('#clueLinkDirection').value = preset.direction;
+        if ($('#clueLinkColor')) $('#clueLinkColor').value = preset.color;
+      } else if (sel) {
+        sel.value = '__custom__';
+      }
+      updateLinkCustomRow();
     });
 
     $('#cluesSearch')?.addEventListener('input', (e) => {
@@ -2708,6 +2941,12 @@ ${summary}` : `# ${noteName}`;
     }
   }
 
+  function applyLinkTypes(nextTypes) {
+    linkTypes = normalizeLinkTypes(nextTypes);
+    syncLinkTypeControls();
+    render();
+  }
+
   window.WildCardClues = {
     init,
     render,
@@ -2716,6 +2955,7 @@ ${summary}` : `# ${noteName}`;
     getConnectionsForDocument,
     openPrefilledEntry,
     applyStatusOptions,
+    applyLinkTypes,
     setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
     reload: () => loadStore(activeFile).then(() => { render(); notifyCluesUpdated(); }),
   };

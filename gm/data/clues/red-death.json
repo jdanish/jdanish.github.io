@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798687206612,
+  "updatedAt": 1798727517454,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -118,6 +118,8 @@
       "fromId": "__the_party__",
       "toId": "e_my7i4wwn_xmtld",
       "label": "Works for",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -126,6 +128,8 @@
       "fromId": "e_my7i5927_mjvzt",
       "toId": "e_my7iixmp_2i48l",
       "label": "Works for",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -134,6 +138,8 @@
       "fromId": "__the_party__",
       "toId": "e_my7i5927_mjvzt",
       "label": "shares ship",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -142,6 +148,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "__the_party__",
       "label": "Part of",
+      "direction": "forward",
+      "color": "#14a92d",
       "summary": "",
       "playerSafe": true
     },
@@ -150,6 +158,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "__the_party__",
       "label": "Part of",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -158,6 +168,8 @@
       "fromId": "e_my7i4wwn_xmtld",
       "toId": "e_my7i5927_mjvzt",
       "label": "shares ship",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -166,6 +178,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9ngrzt_zfo2d",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -174,6 +188,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9nhs6g_jvp0f",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -182,6 +198,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9nikhm_nb03i",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -190,6 +208,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkri0_u6vjw",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -198,6 +218,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkkhh_4zu0g",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -206,6 +228,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkdke_zuad4",
       "label": "AKA",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     },
@@ -214,6 +238,8 @@
       "fromId": "__the_party__",
       "toId": "e_myarkg7l_zwpxv",
       "label": "Lives on",
+      "direction": "forward",
+      "color": "",
       "summary": "",
       "playerSafe": true
     }
@@ -274,8 +300,8 @@
       }
     },
     "viewBox": {
-      "x": -250.1,
-      "y": -12.4,
+      "x": -258.4,
+      "y": 9.1,
       "w": 891.3,
       "h": 495.2
     }

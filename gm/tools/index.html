@@ -61,9 +61,9 @@
     })();
   </script>
   <title>Table Tools — GM Reference</title>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v185-20261230">
-  <link rel="stylesheet" href="styles.css?v=gm-v185-20261230">
-  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v185-20261230">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v191-20261231">
+  <link rel="stylesheet" href="styles.css?v=gm-v191-20261231">
+  <link rel="stylesheet" href="initiative-portraits.css?v=gm-v191-20261231">
 </head>
 <body class="tool-tab-initiative" data-active-tool-panel="initiative">
   <header class="topbar">
@@ -346,12 +346,13 @@
           <button type="button" class="button button-secondary" data-clue-kind-filter="faction" aria-pressed="false">Factions</button>
           <button type="button" class="button button-secondary" data-clue-kind-filter="location" aria-pressed="false">Locations</button>
         </div>
-        <div class="clues-filter-group" role="group" aria-label="Filter by visibility">
-          <button type="button" class="button button-secondary active" data-clue-vis-filter="all" aria-pressed="true">GM view (All)</button>
-          <button type="button" class="button button-secondary" data-clue-vis-filter="player" aria-pressed="false">Player-safe</button>
-          <button type="button" class="button button-secondary" data-clue-vis-filter="gm" aria-pressed="false">GM secret</button>
-        </div>
+        <select id="cluesVisFilter" class="clues-vis-filter" aria-label="Filter by visibility">
+          <option value="all" selected>GM view (All)</option>
+          <option value="player">Player-safe</option>
+          <option value="gm">GM secret</option>
+        </select>
         <input id="cluesSearch" type="search" placeholder="Search names, notes, links…" aria-label="Search clues and NPCs">
+        <button type="button" class="button button-secondary" id="cluesUnlinkedToggle" aria-pressed="false" title="Show only entries with no connections">Unlinked</button>
         <button type="button" class="button button-secondary" id="cluesSortToggle" aria-pressed="false" title="Toggle between sorting by Type and Alphabetical (A–Z)">Sort: Type</button>
         <div class="clues-filter-group clues-view-toggle" role="group" aria-label="View mode">
           <button type="button" class="button button-secondary active" data-clue-view="list" aria-pressed="true">List</button>
@@ -430,7 +431,19 @@
               <label><span>From</span><select id="clueLinkFrom"></select></label>
               <label><span>To</span><select id="clueLinkTo"></select></label>
             </div>
-            <label><span>Relationship</span><input id="clueLinkLabel" maxlength="80" placeholder="e.g. works for, suspects, hides, located at" required></label>
+            <div class="clues-form-row">
+              <label><span>Relationship preset</span><select id="clueLinkTypeSelect"></select></label>
+              <label><span>Direction</span><select id="clueLinkDirection">
+                <option value="forward">→ One-way</option>
+                <option value="mutual">↔ Mutual</option>
+                <option value="none">— Undirected</option>
+              </select></label>
+            </div>
+            <label><span>Relationship label</span><input id="clueLinkLabel" maxlength="80" placeholder="e.g. works for, suspects, hides, located at" required></label>
+            <div class="clues-form-row clues-link-custom-row" id="clueLinkCustomRow" hidden>
+              <label class="clues-link-color-field"><span>Color</span><input id="clueLinkColor" type="color" value="#9ca3af" aria-label="Relationship color"></label>
+              <label class="clues-checkbox"><input id="clueLinkSavePreset" type="checkbox" checked> Save new type to presets</label>
+            </div>
             <label><span>Summary / notes <small>(optional)</small></span><textarea id="clueLinkSummary" rows="2" maxlength="2000" placeholder="Context or details… (supports [[book/page|Label]] links)"></textarea></label>
             <div class="clues-form-footer">
               <label class="clues-checkbox"><input id="clueLinkPlayerSafe" type="checkbox"> Player-safe connection</label>
@@ -488,8 +501,8 @@
       <form class="chat-compose" id="chatForm"><div class="chat-recipient-row"><div class="chat-recipient-select"><label for="chatRecipient">To</label><select id="chatRecipient"><option value="all">Everyone</option><option value="gm">GM</option></select></div></div><label class="sr-only" for="chatText">Message</label><textarea id="chatText" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><div class="chat-emoji-row" aria-label="Quick emoji"><button type="button" class="chat-link-open-button" id="chatInsertLink" aria-label="Open link picker" title="Open link picker" aria-expanded="false">Insert link</button><span>Emoji:</span><button type="button" data-chat-emoji="😀" aria-label="Insert smiling face">😀</button><button type="button" data-chat-emoji="👍" aria-label="Insert thumbs up">👍</button><button type="button" data-chat-emoji="❤️" aria-label="Insert heart">❤️</button><button type="button" data-chat-emoji="😂" aria-label="Insert laughing face">😂</button><button type="button" data-chat-emoji="🎲" aria-label="Insert dice">🎲</button><button type="button" id="chatEmojiPickerToggle" aria-expanded="false" aria-controls="chatEmojiPicker">More…</button></div><emoji-picker id="chatEmojiPicker" class="chat-emoji-picker" data-source="../libs/emoji-picker-element-data/en/emojibase/data.json" hidden></emoji-picker><div class="chat-link-picker" id="chatLinkPicker" hidden><label for="chatLinkType">Link type</label><select id="chatLinkType"><option value="document">Document</option><option value="pdf">PDF reference</option></select><div id="chatDocumentLinkFields"><label for="chatLinkDocument">Document</label><select id="chatLinkDocument"></select></div><div id="chatPdfLinkFields" hidden><label for="chatLinkBook">Rulebook</label><select id="chatLinkBook"></select><label for="chatLinkPage">Page</label><input id="chatLinkPage" type="number" min="1" value="1"></div><label for="chatLinkLabel">Link text</label><input id="chatLinkLabel" maxlength="100" placeholder="Optional display text"><div class="chat-link-picker-actions"><button type="button" class="button button-secondary" id="chatCancelLink">Cancel</button><button type="button" class="button button-secondary" id="chatInsertSelectedLink">Insert link</button></div></div><div class="chat-compose-footer"><div class="chat-compose-actions"><span id="chatStatus" role="status" aria-live="polite"></span></div><button class="button button-primary" type="submit">Send</button></div></form>
     </section>
   </main>
-  <script src="adventure-deck.js?v=gm-v185-20261230"></script>
-  <script src="app.js?v=gm-v185-20261230"></script>
-  <script src="clues.js?v=gm-v185-20261230"></script>
+  <script src="adventure-deck.js?v=gm-v191-20261231"></script>
+  <script src="app.js?v=gm-v191-20261231"></script>
+  <script src="clues.js?v=gm-v191-20261231"></script>
 </body>
 </html>

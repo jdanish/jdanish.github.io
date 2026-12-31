@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v185-20261230">
-  <link rel="stylesheet" href="map.css?v=gm-v185-20261230">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v191-20261231">
+  <link rel="stylesheet" href="map.css?v=gm-v191-20261231">
 </head>
 <body>
   <main class="map-app">
     <header class="map-toolbar">
       <div class="map-toolbar-heading">
-        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><span class="map-save-status scene-file-status" id="sceneFileStatus" data-state="unsaved" role="status" aria-live="polite" hidden>File: unsaved</span></div>
+        <div class="map-title"><span class="map-kicker">LOCAL TABLE MAP</span><h1>Map</h1><button type="button" class="map-save-status scene-file-status" id="sceneFileStatus" data-state="unsaved" aria-live="polite" hidden>File: unsaved</button></div>
         <div class="map-quick-bar" role="toolbar" aria-label="Active map tool and history">
           <button class="tool-button active" data-mode="select" type="button" aria-pressed="true" title="Select and move markers">↖ <span>Select</span></button>
           <button class="tool-button" data-mode="pan" type="button" aria-pressed="false" title="Drag to move around the map">✋ <span>Pan</span></button>
@@ -297,11 +297,13 @@
     <form method="dialog" id="markerEditForm">
       <header><div><span class="map-kicker" id="markerEditKicker">EDIT MARKER</span><h2 id="markerEditTitle">Edit marker</h2></div><button class="dialog-close" id="closeMarkerEditDialog" type="button" aria-label="Close">×</button></header>
       <label>Label<input id="editMarkerName" maxlength="48" placeholder="Optional label" autocomplete="off"></label>
+      <label class="grid-toggle" id="editMarkerShowLabelWrap" hidden><input id="editMarkerShowLabel" type="checkbox"> Show label on map</label>
       <div class="token-fields" id="editMarkerAppearanceRow">
         <label id="editMarkerShapeWrap" hidden>Shape<select id="editMarkerShape"><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="star">Star</option></select></label>
         <label id="editMarkerIconWrap" hidden>Icon<input id="editMarkerIcon" maxlength="8" placeholder="e.g. 🌲" autocomplete="off"></label>
         <label id="editMarkerColorWrap">Color<input id="editMarkerColor" type="color" value="#e3bd5b"></label>
       </div>
+      <label class="map-width edit-marker-opacity" id="editMarkerOpacityWrap" hidden><span>Opacity <output id="editMarkerOpacityValue">100%</output></span><input id="editMarkerOpacity" type="range" min="0" max="100" step="5" value="100"></label>
       <footer><button class="tool-button" id="cancelMarkerEditDialog" type="button">Cancel</button><button class="tool-button primary" id="saveMarkerEdit" type="submit" value="default">Save changes</button></footer>
     </form>
   </dialog>
@@ -430,6 +432,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v185-20261230"></script>
+  <script src="map.js?v=gm-v191-20261231"></script>
 </body>
 </html>

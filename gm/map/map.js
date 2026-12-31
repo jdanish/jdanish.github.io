@@ -1281,13 +1281,14 @@
     const isClean = !isSceneFileDirty();
     if (badge) {
       badge.hidden = false;
+      badge.disabled = isClean;
       badge.dataset.state = isClean ? 'saved' : 'unsaved';
       badge.textContent = isClean ? 'File: saved' : 'File: unsaved';
       badge.title = isClean
         ? `Current map matches ${loadedScenePath}`
         : hasFile
-          ? `Changes since last save to ${loadedScenePath} — click Save current to update the file`
-          : 'Not saved to a file in data/maps/ yet — click Save current';
+          ? `Changes since last save to ${loadedScenePath} — click to save`
+          : 'Not saved to a file in data/maps/ yet — click to save';
     }
     if (saveBtn) {
       if (isClean) delete saveBtn.dataset.dirty;
@@ -1766,6 +1767,7 @@
     clearMarkerShadow();
     ctx.globalAlpha = selectedId === marker.id ? Math.max(0.75, opacity) : opacity;
     ctx.stroke(); ctx.restore();
+    if (marker.showLabel && marker.name) drawLabel(marker, x, y + h / 2 + 6);
   }
   function drawObject(marker) {
     const base = marker.size || scene.grid.spacing;
@@ -1783,6 +1785,7 @@
     ctx.fillText(marker.icon || '•', 0, 0);
     clearMarkerShadow();
     ctx.restore();
+    if (marker.showLabel && marker.name) drawLabel(marker, marker.x, marker.y + h / 2 + 6);
   }
   function drawPin(marker) {
     const size = marker.size || scene.grid.spacing;
@@ -2999,6 +3002,9 @@
     const marker = scene.markers.find((m) => m.id === editingGenericMarkerId);
     if (marker) {
       marker.name = String($('editMarkerName')?.value || '').trim().slice(0, 48);
+      if ((marker.kind === 'shape' || marker.kind === 'object') && $('editMarkerShowLabel')) {
+        marker.showLabel = Boolean($('editMarkerShowLabel').checked);
+      }
       if (marker.kind === 'shape' && $('editMarkerShape')) marker.shape = $('editMarkerShape').value || marker.shape;
       if (marker.kind === 'object' && $('editMarkerIcon')) {
         const nextIcon = String($('editMarkerIcon').value || '').trim();
@@ -3007,11 +3013,18 @@
       if (['shape', 'object'].includes(marker.kind) && $('editMarkerColor')) {
         marker.color = $('editMarkerColor').value;
       }
+      if (['shape', 'object'].includes(marker.kind) && $('editMarkerOpacity')) {
+        marker.opacity = Math.max(0, Math.min(100, Number($('editMarkerOpacity').value))) / 100;
+      }
       render(); updateSelectedColorControl(); updateDeleteButton(); saveSoon();
       status(`Updated ${marker.kind}.`);
     }
     editingGenericMarkerId = null;
     markerEditDialog?.close();
+  });
+  $('editMarkerOpacity')?.addEventListener('input', (event) => {
+    const out = $('editMarkerOpacityValue');
+    if (out) out.textContent = `${Math.round(Number(event.target.value))}%`;
   });
   function openMarkerEditor(marker) {
     if (!marker || hostGM()?.lan?.me?.role === 'player') return;
@@ -3064,14 +3077,22 @@
     if ($('markerEditKicker')) $('markerEditKicker').textContent = `EDIT ${String(marker.kind || 'MARKER').toUpperCase()}`;
     if ($('markerEditTitle')) $('markerEditTitle').textContent = isShape ? 'Edit shape' : isObject ? 'Edit object' : 'Edit template';
     if ($('editMarkerName')) $('editMarkerName').value = marker.name || '';
+    if ($('editMarkerShowLabelWrap')) $('editMarkerShowLabelWrap').hidden = !(isShape || isObject);
+    if ($('editMarkerShowLabel')) $('editMarkerShowLabel').checked = Boolean(marker.showLabel);
     if ($('editMarkerShapeWrap')) $('editMarkerShapeWrap').hidden = !isShape;
     if ($('editMarkerIconWrap')) $('editMarkerIconWrap').hidden = !isObject;
     if ($('editMarkerColorWrap')) $('editMarkerColorWrap').hidden = !(isShape || isObject);
+    if ($('editMarkerOpacityWrap')) $('editMarkerOpacityWrap').hidden = !(isShape || isObject);
     if ($('editMarkerAppearanceRow')) $('editMarkerAppearanceRow').hidden = !(isShape || isObject);
     if (isShape && $('editMarkerShape')) $('editMarkerShape').value = marker.shape || 'circle';
     if (isObject && $('editMarkerIcon')) $('editMarkerIcon').value = marker.icon || '';
     if ((isShape || isObject) && $('editMarkerColor')) {
       $('editMarkerColor').value = normalizeTokenColor(marker.color, isShape ? '#e3bd5b' : '#ffffff');
+    }
+    if ((isShape || isObject) && $('editMarkerOpacity')) {
+      const pct = Math.round(markerOpacity(marker) * 100);
+      $('editMarkerOpacity').value = String(pct);
+      if ($('editMarkerOpacityValue')) $('editMarkerOpacityValue').textContent = `${pct}%`;
     }
     markerEditDialog.showModal();
     $('editMarkerName')?.focus();
@@ -3099,6 +3120,14 @@
       window.alert(`Could not open the linked document: ${error?.message || error}`);
     }
   }
+  const TOKEN_POPOVER_OFFSET_KEY = 'gm-map-token-popover-offset-v1';
+  let savedTokenPopoverOffset = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(TOKEN_POPOVER_OFFSET_KEY) || 'null');
+      if (parsed && Number.isFinite(parsed.dx) && Number.isFinite(parsed.dy)) return parsed;
+    } catch {}
+    return null;
+  })();
   let dismissedTokenPopoverId = null;
   let draggedTokenPopoverId = null;
   function positionTokenQuickPopover(selected, { force = false } = {}) {
@@ -3109,18 +3138,33 @@
     if (!rect.width || !rect.height) return;
     const screenX = rect.left + (Number(selected.x || 0) / W) * rect.width;
     const screenY = rect.top + (Number(selected.y || 0) / H) * rect.height;
-    const markerRadiusPx = ((Number(selected.size) || scene.grid.spacing || 40) * 0.55 / W) * rect.width;
-    const gap = Math.max(12, Math.min(28, markerRadiusPx + 8));
     const margin = 12;
     const popW = popover.offsetWidth || 210;
     const popH = popover.offsetHeight || 110;
-    let left = screenX + gap;
-    if (left + popW > window.innerWidth - margin) {
-      left = screenX - gap - popW;
+    let left, top;
+    if (!force && savedTokenPopoverOffset) {
+      const relLeft = screenX + savedTokenPopoverOffset.dx;
+      const relTop = screenY + savedTokenPopoverOffset.dy;
+      const fitsOnScreen =
+        relLeft >= margin &&
+        relTop >= margin &&
+        relLeft + popW <= window.innerWidth - margin &&
+        relTop + popH <= window.innerHeight - margin;
+      if (fitsOnScreen) {
+        left = relLeft;
+        top = relTop;
+      }
     }
-    left = Math.max(margin, Math.min(window.innerWidth - popW - margin, left));
-    let top = screenY - popH / 2;
-    top = Math.max(margin, Math.min(window.innerHeight - popH - margin, top));
+    if (left === undefined || top === undefined) {
+      const markerRadiusPx = ((Number(selected.size) || scene.grid.spacing || 40) * 0.55 / W) * rect.width;
+      const gap = Math.max(12, Math.min(28, markerRadiusPx + 8));
+      left = screenX + gap;
+      if (left + popW > window.innerWidth - margin) {
+        left = screenX - gap - popW;
+      }
+      left = Math.max(margin, Math.min(window.innerWidth - popW - margin, left));
+      top = Math.max(margin, Math.min(window.innerHeight - popH - margin, screenY - popH / 2));
+    }
     popover.style.left = `${Math.round(left)}px`;
     popover.style.top = `${Math.round(top)}px`;
     popover.style.bottom = 'auto';
@@ -3192,6 +3236,18 @@
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', endDrag, true);
       window.removeEventListener('pointercancel', endDrag, true);
+      const selected = scene.markers.find((marker) => marker.id === selectedId);
+      const rect = canvas?.getBoundingClientRect();
+      if (selected && rect?.width && rect?.height) {
+        const screenX = rect.left + (Number(selected.x || 0) / W) * rect.width;
+        const screenY = rect.top + (Number(selected.y || 0) / H) * rect.height;
+        const popRect = popover.getBoundingClientRect();
+        savedTokenPopoverOffset = {
+          dx: Math.round(popRect.left - screenX),
+          dy: Math.round(popRect.top - screenY),
+        };
+        try { localStorage.setItem(TOKEN_POPOVER_OFFSET_KEY, JSON.stringify(savedTokenPopoverOffset)); } catch {}
+      }
       dragging = null;
     };
     popover.addEventListener('pointerdown', (event) => {
@@ -3214,6 +3270,61 @@
       window.addEventListener('pointercancel', endDrag, true);
     });
   })();
+  // Make all map modal edit dialogs draggable by their header (resets on close or double-click).
+  function makeDialogDraggable(dialog) {
+    const header = dialog?.querySelector('header');
+    if (!dialog || !header) return;
+    let dragging = null;
+    const resetPos = () => {
+      dialog.classList.remove('is-dragged');
+      dialog.style.left = '';
+      dialog.style.top = '';
+    };
+    const onMove = (event) => {
+      if (!dragging || event.pointerId !== dragging.pointerId) return;
+      event.preventDefault();
+      const margin = 8;
+      const w = dialog.offsetWidth || 360;
+      const h = dialog.offsetHeight || 200;
+      const left = Math.max(margin, Math.min(window.innerWidth - w - margin, event.clientX - dragging.offsetX));
+      const top = Math.max(margin, Math.min(window.innerHeight - h - margin, event.clientY - dragging.offsetY));
+      dialog.style.left = `${Math.round(left)}px`;
+      dialog.style.top = `${Math.round(top)}px`;
+    };
+    const endDrag = (event) => {
+      if (!dragging || (event?.pointerId !== undefined && event.pointerId !== dragging.pointerId)) return;
+      try { header.releasePointerCapture?.(dragging.pointerId); } catch {}
+      document.documentElement.style.cursor = '';
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', endDrag, true);
+      window.removeEventListener('pointercancel', endDrag, true);
+      dragging = null;
+    };
+    header.addEventListener('dblclick', (event) => {
+      if (event.target.closest('button, input, select, a')) return;
+      resetPos();
+    });
+    header.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button, input, select, a')) return;
+      event.preventDefault();
+      const rect = dialog.getBoundingClientRect();
+      dialog.classList.add('is-dragged');
+      dialog.style.left = `${Math.round(rect.left)}px`;
+      dialog.style.top = `${Math.round(rect.top)}px`;
+      dragging = {
+        pointerId: event.pointerId,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+      };
+      document.documentElement.style.cursor = 'move';
+      try { header.setPointerCapture?.(event.pointerId); } catch {}
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', endDrag, true);
+      window.addEventListener('pointercancel', endDrag, true);
+    });
+    dialog.addEventListener('close', resetPos);
+  }
+  document.querySelectorAll('dialog.token-dialog').forEach(makeDialogDraggable);
   workspace?.addEventListener('scroll', () => {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     if (selected) positionTokenQuickPopover(selected);
@@ -4202,6 +4313,10 @@
     } catch (error) { syncSceneDataControls(`Could not load scene: ${error?.message || error}`); }
   }
   $('saveScene').addEventListener('click', saveSceneToDataFolder);
+  $('sceneFileStatus')?.addEventListener('click', () => {
+    if (!isSceneFileDirty()) return;
+    saveSceneToDataFolder();
+  });
   async function renameSavedScene() {
     const { data, connection, connected } = syncSceneDataControls();
     const path = $('savedSceneSelect').value;

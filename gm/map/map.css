@@ -157,6 +157,14 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 .selected-marker-opacity input{width:64px}
 .selected-marker-opacity output{min-width:30px;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)}
 .selected-marker-opacity:has(input:disabled){opacity:.55;cursor:not-allowed}
+button.map-save-status{font:inherit;cursor:pointer}
+button.map-save-status[data-state="unsaved"]:hover{filter:brightness(1.12)}
+button.map-save-status:disabled{cursor:default;opacity:1}
+.edit-marker-opacity{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:12px 0;color:var(--muted);font-size:12px}
+.edit-marker-opacity input[type="range"]{width:100%}
+.edit-marker-opacity output{font-variant-numeric:tabular-nums;color:var(--text);margin-left:4px}
+.token-dialog header{cursor:move;user-select:none;touch-action:none}
+.token-dialog.is-dragged{position:fixed;margin:0}
 @media(max-width:720px){
   .tokens-panel .control-divider{display:none}
   .tokens-popover{left:auto;right:0}

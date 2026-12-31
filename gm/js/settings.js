@@ -190,6 +190,141 @@
     });
   }
 
+  const CLUE_LINK_TYPES_KEY = 'wildcard-clues-link-types-v1';
+  const DEFAULT_CLUE_LINK_TYPES = [
+    { label: 'works for', color: '#60a5fa', direction: 'forward' },
+    { label: 'suspects', color: '#f59e0b', direction: 'forward' },
+    { label: 'hides', color: '#a78bfa', direction: 'forward' },
+    { label: 'located at', color: '#34d399', direction: 'forward' },
+    { label: 'points to', color: '#38bdf8', direction: 'forward' },
+    { label: 'leads to', color: '#22d3ee', direction: 'forward' },
+    { label: 'knows', color: '#94a3b8', direction: 'mutual' },
+    { label: 'allied with', color: '#4ade80', direction: 'mutual' },
+    { label: 'rival', color: '#f87171', direction: 'mutual' },
+    { label: 'owes', color: '#fb923c', direction: 'forward' },
+    { label: 'linked to', color: '#9ca3af', direction: 'none' },
+  ];
+  const LINK_DIRECTION_OPTIONS = [
+    ['forward', '→'],
+    ['mutual', '↔'],
+    ['none', '—'],
+  ];
+
+  function normalizeLinkDirection(dir) {
+    return dir === 'mutual' || dir === 'none' ? dir : 'forward';
+  }
+  function normalizeLinkColor(color, fallback = '#9ca3af') {
+    const raw = String(color || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback;
+  }
+  function normalizeClueLinkTypes(raw) {
+    const source = Array.isArray(raw) ? raw : DEFAULT_CLUE_LINK_TYPES;
+    const out = [];
+    const seen = new Set();
+    source.forEach((item) => {
+      const label = String(item?.label || '').trim();
+      if (!label || seen.has(label.toLowerCase())) return;
+      seen.add(label.toLowerCase());
+      out.push({
+        label,
+        color: normalizeLinkColor(item?.color),
+        direction: normalizeLinkDirection(item?.direction),
+      });
+    });
+    return out.length ? out : DEFAULT_CLUE_LINK_TYPES.map((item) => ({ ...item }));
+  }
+  function loadClueLinkTypes() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CLUE_LINK_TYPES_KEY) || 'null');
+      return normalizeClueLinkTypes(parsed);
+    } catch {
+      return normalizeClueLinkTypes(null);
+    }
+  }
+  function broadcastClueLinkTypes(linkTypes) {
+    const payload = { type: 'gm-clue-link-types', linkTypes };
+    try {
+      const toolsFrame = document.getElementById('toolsFrame');
+      toolsFrame?.contentWindow?.postMessage(payload, '*');
+    } catch {}
+    try {
+      window.GM?.tools?.sendMessage?.(payload);
+    } catch {}
+  }
+  function saveClueLinkTypes(raw) {
+    const normalized = normalizeClueLinkTypes(raw);
+    try {
+      localStorage.setItem(CLUE_LINK_TYPES_KEY, JSON.stringify(normalized));
+    } catch {}
+    broadcastClueLinkTypes(normalized);
+    return normalized;
+  }
+
+  const clueLinkTypesListEl = document.getElementById('settingsClueLinkTypesList');
+  const clueLinkTypesResetBtn = document.getElementById('settingsClueLinkTypesReset');
+  const clueLinkTypesAddBtn = document.getElementById('settingsClueLinkTypesAdd');
+  let currentClueLinkTypes = loadClueLinkTypes();
+
+  function renderClueLinkTypesList() {
+    if (!clueLinkTypesListEl) return;
+    clueLinkTypesListEl.replaceChildren();
+    currentClueLinkTypes.forEach((entry, index) => {
+      const row = document.createElement('div');
+      row.className = 'gm-settings-row';
+      row.style.cssText = 'gap:8px;align-items:center;';
+      const labelInput = document.createElement('input');
+      labelInput.type = 'text';
+      labelInput.value = entry.label;
+      labelInput.maxLength = 80;
+      labelInput.setAttribute('aria-label', 'Relationship label');
+      labelInput.style.cssText = 'flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--text);font:inherit;font-size:13px;';
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.value = normalizeLinkColor(entry.color);
+      colorInput.setAttribute('aria-label', `${entry.label} color`);
+      colorInput.style.cssText = 'width:32px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2, var(--panel));cursor:pointer;flex:0 0 auto;';
+      const dirSelect = document.createElement('select');
+      dirSelect.setAttribute('aria-label', `${entry.label} default direction`);
+      dirSelect.style.cssText = 'width:52px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--text);font:inherit;font-size:13px;flex:0 0 auto;';
+      LINK_DIRECTION_OPTIONS.forEach(([value, glyph]) => {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = glyph;
+        dirSelect.appendChild(opt);
+      });
+      dirSelect.value = normalizeLinkDirection(entry.direction);
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'gm-settings-reset-btn';
+      delBtn.textContent = '×';
+      delBtn.title = 'Remove relationship type';
+      delBtn.setAttribute('aria-label', `Remove ${entry.label}`);
+      delBtn.style.cssText = 'padding:3px 8px;min-width:28px;flex:0 0 auto;';
+      const commit = () => {
+        const next = currentClueLinkTypes.map((item, i) => (
+          i === index
+            ? { label: labelInput.value.trim() || item.label, color: colorInput.value, direction: dirSelect.value }
+            : item
+        ));
+        currentClueLinkTypes = saveClueLinkTypes(next);
+        renderClueLinkTypesList();
+      };
+      labelInput.addEventListener('change', commit);
+      colorInput.addEventListener('input', () => {
+        currentClueLinkTypes[index] = { ...currentClueLinkTypes[index], color: colorInput.value };
+        saveClueLinkTypes(currentClueLinkTypes);
+      });
+      dirSelect.addEventListener('change', commit);
+      delBtn.addEventListener('click', () => {
+        const next = currentClueLinkTypes.filter((_, i) => i !== index);
+        currentClueLinkTypes = saveClueLinkTypes(next);
+        renderClueLinkTypesList();
+      });
+      row.append(colorInput, labelInput, dirSelect, delBtn);
+      clueLinkTypesListEl.appendChild(row);
+    });
+  }
+
   function setActiveTab(tab) {
     const valid = ['general', 'tools', 'clues', 'data'].includes(tab) ? tab : 'general';
     activeTab = valid;
@@ -202,7 +337,11 @@
       panel.hidden = panel.dataset.settingsPanel !== valid;
     });
     if (valid === 'tools') renderToolsList();
-    if (valid === 'clues') renderClueStatusesList();
+    if (valid === 'clues') {
+      renderClueStatusesList();
+      currentClueLinkTypes = loadClueLinkTypes();
+      renderClueLinkTypesList();
+    }
     if (valid === 'data') renderDataTab();
   }
 
@@ -306,6 +445,23 @@
     renderClueStatusesList();
   });
 
+  clueLinkTypesResetBtn?.addEventListener('click', () => {
+    currentClueLinkTypes = saveClueLinkTypes(DEFAULT_CLUE_LINK_TYPES);
+    renderClueLinkTypesList();
+  });
+
+  clueLinkTypesAddBtn?.addEventListener('click', () => {
+    currentClueLinkTypes = saveClueLinkTypes([
+      ...currentClueLinkTypes,
+      { label: 'new relation', color: '#9ca3af', direction: 'forward' },
+    ]);
+    renderClueLinkTypesList();
+    const inputs = clueLinkTypesListEl?.querySelectorAll('input[type="text"]');
+    const last = inputs?.[inputs.length - 1];
+    last?.focus();
+    last?.select();
+  });
+
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY) {
       currentConfig = loadConfig();
@@ -315,6 +471,10 @@
       currentClueStatuses = loadClueStatuses();
       if (dialog?.open && activeTab === 'clues') renderClueStatusesList();
       broadcastClueStatuses(currentClueStatuses);
+    } else if (event.key === CLUE_LINK_TYPES_KEY) {
+      currentClueLinkTypes = loadClueLinkTypes();
+      if (dialog?.open && activeTab === 'clues') renderClueLinkTypesList();
+      broadcastClueLinkTypes(currentClueLinkTypes);
     }
   });
 
@@ -326,5 +486,7 @@
     saveToolsTabConfig: saveConfig,
     getClueStatusOptions: () => loadClueStatuses(),
     saveClueStatusOptions: saveClueStatuses,
+    getClueLinkTypes: () => loadClueLinkTypes(),
+    saveClueLinkTypes,
   };
 })();

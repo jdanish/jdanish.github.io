@@ -2,18 +2,21 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-29T16:50:10.925Z",
+  "savedAt": "2026-12-31T14:31:19.713Z",
   "scene": {
     "background": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundAssetPath": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundColor": "#ffffff",
+    "backgroundOffsetX": 0,
+    "backgroundOffsetY": 0,
     "sceneName": "Dungeon Demo",
-    "scenePath": "maps/dungeon-demo.json",
+    "scenePath": "maps/fantasy/dungeon-demo.json",
+    "savedFileHash": "19c37c1e",
     "markers": [
       {
         "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
-        "x": 280.1568502458645,
-        "y": 191.61788700674015,
+        "x": 244.15575844262057,
+        "y": 191.16452494874704,
         "size": 46.79285793146492,
         "kind": "token",
         "tokenKind": "person",
@@ -43,8 +46,41 @@
         "kind": "token",
         "tokenKind": "person",
         "name": "KC",
-        "color": "#b915f4",
+        "color": "#69387a",
         "image": "",
+        "imageAssetPath": ""
+      },
+      {
+        "id": "bc149618-0269-4636-8dce-9ce726059f2f",
+        "x": 948.6165682465653,
+        "y": 182.5705694814801,
+        "size": 175.94296306747557,
+        "kind": "shape",
+        "shape": "square",
+        "color": "#b02769",
+        "opacity": 0.55,
+        "width": 175.94296306747557,
+        "height": 175.94296306747557,
+        "userSized": true,
+        "name": "Poison",
+        "showLabel": true,
+        "imageAssetPath": ""
+      },
+      {
+        "id": "a2fedb50-be3d-47e2-b64a-50ace40ea3da",
+        "x": 706.5505594000188,
+        "y": 193.71105556352808,
+        "size": 61.26985964892611,
+        "kind": "object",
+        "icon": "🚪",
+        "name": "Locked door",
+        "objectName": "Door",
+        "opacity": 1,
+        "width": 61.26985964892611,
+        "height": 61.26985964892611,
+        "userSized": true,
+        "showLabel": true,
+        "color": "#ffffff",
         "imageAssetPath": ""
       }
     ],
@@ -91,8 +127,8 @@
       "particles": "none",
       "mood": "tavern",
       "audio": "none",
-      "volume": 0.35
+      "volume": 0.6
     },
-    "zoom": 0.8663090027591182
+    "zoom": 0.95
   }
 }
