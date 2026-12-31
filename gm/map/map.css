@@ -112,28 +112,51 @@ html[data-theme=light] .map-stage-wrap{background:#fff}
 #returnToMain[hidden]{display:none!important}
 .pin-dialog #pinDocumentStatus{display:block;color:var(--muted);font-size:11px;line-height:1.4}
 
-/* Two-row organized layout for Tokens & Objects sub-tab */
-.tokens-panel{flex-direction:column;align-items:stretch;gap:7px;padding:2px 0 4px}
-.tokens-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.tokens-row-objects{padding-top:7px;border-top:1px solid var(--line)}
-.tokens-group{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.tokens-selection-actions{margin-left:auto}
-.tokens-panel .delete-marker{margin-left:0}
-.tokens-panel .selected-marker-color{margin:0 0 0 4px}
-.tokens-panel .map-shapes-group{display:inline-flex;flex-direction:row;align-items:center;gap:6px;min-width:0}
-.tokens-panel .map-shapes-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
-.tokens-row-objects .object-palette-buttons{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0}
-.tokens-row-objects .manage-objects-btn{margin-left:2px}
-.tokens-panel .selected-marker-color{margin:0 2px 0 0}
-@media(max-width:720px){
-  .tokens-selection-actions,.tokens-row-objects .manage-objects-btn{margin-left:0}
-  .tokens-panel .control-divider{display:none}
+/* Single-row layout for Tokens & Objects sub-tab with dropdown popovers */
+.tokens-panel{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 0 4px}
+.tokens-dropdown-wrap{position:relative;display:inline-flex;align-items:center}
+.tokens-popover{
+  position:absolute;
+  top:calc(100% + 5px);
+  left:0;
+  z-index:40;
+  min-width:190px;
+  padding:9px 10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel-2, var(--panel));
+  box-shadow:0 12px 28px rgba(0,0,0,.42);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
 }
-@media(max-width:520px){
-  .tokens-row{gap:6px}
-  .tokens-group{gap:5px}
-  .tokens-panel .palette-caption{width:100%;margin-bottom:-2px}
-  .tokens-row-objects .manage-objects-btn{margin-left:0}
+.tokens-popover[hidden]{display:none !important}
+.tokens-popover-objects{min-width:240px;max-width:340px}
+.tokens-popover-title{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.tokens-popover .map-shapes-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tokens-popover .object-palette-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tokens-popover .manage-objects-btn{width:100%;justify-content:center}
+.tokens-popover-audio{min-width:210px}
+.tokens-popover-fx{min-width:230px;max-width:320px}
+.tokens-popover-sfx{min-width:280px;max-width:360px}
+.atmosphere-field-stacked{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.atmosphere-field-stacked select,.atmosphere-field-stacked input[type="range"]{width:100%}
+.sfx-popover-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sfx-popover-grid .sfx-button{justify-content:center;padding-inline:6px;white-space:nowrap}
+.token-quick-divider{height:1px;background:var(--line);margin:6px 0}
+.token-quick-divider[hidden],.token-quick-actions[hidden]{display:none !important}
+.token-quick-edit-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.token-quick-edit-actions .selected-marker-color{margin:0;padding:2px 6px}
+.token-quick-edit-actions .delete-marker{margin-left:auto}
+@media(max-width:720px){
+  .tokens-panel .control-divider{display:none}
+  .tokens-popover{left:auto;right:0}
 }
 
 /* Persistent quick bar keeps active tool mode and Undo/Redo visible on every sub-tab. */
@@ -252,7 +275,7 @@ body.lan-player .atmosphere-field {
   position: fixed;
   left: 18px;
   bottom: 18px;
-  z-index: 6;
+  z-index: 35;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -271,13 +294,20 @@ body.lan-player .atmosphere-field {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
+.token-quick-head.is-dragging,
+body.is-dragging-token-popover,
+body.is-dragging-token-popover * { cursor: grabbing !important; user-select: none !important; }
 .token-quick-name {
   font-size: 13px;
   line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
 }
 .token-quick-close {
   border: 0;

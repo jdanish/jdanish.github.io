@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v168-20261230">
-  <link rel="stylesheet" href="map.css?v=gm-v168-20261230">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v175-20261230">
+  <link rel="stylesheet" href="map.css?v=gm-v175-20261230">
 </head>
 <body>
   <main class="map-app">
@@ -72,14 +72,13 @@
           <button class="tool-button danger-action" id="clearDrawing" type="button" title="Clear all drawing strokes">Clear sketch</button>
         </section>
         <section class="map-control-panel tokens-panel" id="tokensControlsPanel" role="tabpanel" aria-labelledby="tokensControlsTab" hidden>
-          <div class="tokens-row tokens-row-primary">
-            <div class="tokens-group">
-              <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
-              <button class="tool-button" id="addPinButton" type="button" title="Add a labeled pin linked to a note, character, or monster">＋ Map pin</button>
-            </div>
-            <span class="control-divider" aria-hidden="true"></span>
-            <div class="tokens-group map-shapes-group">
-              <span class="palette-caption">SHAPES</span>
+          <button class="tool-button add-person" id="addTokenButton" type="button" title="Add a character, monster, or custom token">＋ Person / monster</button>
+          <button class="tool-button" id="addPinButton" type="button" title="Add a labeled pin linked to a note, character, or monster">＋ Map pin</button>
+          <span class="control-divider" aria-hidden="true"></span>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="tokenShapesDropdownBtn" type="button" aria-expanded="false" aria-controls="tokenShapesPopover">● Shapes ▾</button>
+            <div class="tokens-popover" id="tokenShapesPopover" hidden>
+              <div class="tokens-popover-title">Add shape</div>
               <div class="map-shapes-buttons">
                 <button class="marker-button" data-marker="circle" title="Add a circle" aria-label="Add circle">●</button>
                 <button class="marker-button" data-marker="square" title="Add a square" aria-label="Add square">■</button>
@@ -87,23 +86,23 @@
                 <button class="marker-button" data-marker="star" title="Add a star" aria-label="Add star">★</button>
               </div>
             </div>
-            <div class="tokens-group tokens-selection-actions">
-              <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
-              <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
-              <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete selected</button>
+          </div>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="tokenObjectsDropdownBtn" type="button" aria-expanded="false" aria-controls="tokenObjectsPopover">Objects ▾</button>
+            <div class="tokens-popover tokens-popover-objects" id="tokenObjectsPopover" hidden>
+              <div class="tokens-popover-title">Object icons</div>
+              <div id="objectPaletteButtons" class="object-palette-buttons"></div>
+              <button class="tool-button manage-objects-btn" id="manageObjects" type="button">Manage icons</button>
             </div>
           </div>
-          <div class="tokens-row tokens-row-objects">
-            <span class="palette-caption">OBJECTS</span>
-            <div id="objectPaletteButtons" class="object-palette-buttons"></div>
-            <button class="tool-button manage-objects-btn" id="manageObjects" type="button">Manage icons</button>
-          </div>
+          <span class="control-divider" aria-hidden="true"></span>
+          <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
         </section>
         <section class="map-control-panel" id="templatesControlsPanel" role="tabpanel" aria-labelledby="templatesControlsTab" hidden>
           <span class="palette-caption">BLAST TEMPLATES</span>
-          <button class="tool-button blast-template-button" data-template="small-blast" type="button">Small Blast · 2″</button>
-          <button class="tool-button blast-template-button" data-template="medium-blast" type="button">Medium Blast · 4″</button>
-          <button class="tool-button blast-template-button" data-template="large-blast" type="button">Large Blast · 6″</button>
+          <button class="tool-button blast-template-button" data-template="small-blast" type="button">Small · 2″</button>
+          <button class="tool-button blast-template-button" data-template="medium-blast" type="button">Medium · 4″</button>
+          <button class="tool-button blast-template-button" data-template="large-blast" type="button">Large · 6″</button>
           <button class="tool-button blast-template-button" data-template="cone" type="button">Cone · 9″</button>
           <span class="template-help">Templates fit the grid; drag to reposition.</span>
           <button class="tool-button" id="rotateSelectedTemplate" type="button" disabled>Rotate 45°</button>
@@ -134,36 +133,48 @@
             <option value="mist">Drifting Mist</option>
           </select></label>
           <span class="control-divider" aria-hidden="true"></span>
-          <label class="atmosphere-field"><span>Ambient</span><select id="atmosphereAudio" aria-label="Ambient audio track">
-            <option value="none">Off</option>
-            <option value="rain">Rain</option>
-            <option value="wind">Wind</option>
-            <option value="tavern">Tavern Murmur</option>
-            <option value="hum">Ship Hum</option>
-          </select></label>
-          <label class="map-width atmosphere-volume"><span>Vol</span><input id="atmosphereVolume" type="range" min="0" max="100" step="5" value="35" aria-label="Ambient audio volume"></label>
-          <button class="tool-button" id="ambientAudioToggle" type="button" aria-pressed="false" title="Play or mute ambient audio">🔇 <span>Audio off</span></button>
-          <span class="control-divider" aria-hidden="true"></span>
-          <div class="map-fx-group" role="group" aria-label="Whole-map visual effects">
-            <span class="palette-caption">MAP FX</span>
-            <div id="mapFxQuickButtons" class="map-fx-quick-buttons"></div>
-            <button class="tool-button" id="mapFxStopBtn" type="button" title="Stop active visual effect" hidden>■ Stop</button>
-            <button class="tool-button" id="manageMapFxBtn" type="button" title="Configure effects, sound, intensity, and custom presets">Manage FX</button>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="atmosphereAudioDropdownBtn" type="button" aria-expanded="false" aria-controls="atmosphereAudioPopover">Ambient ▾</button>
+            <div class="tokens-popover tokens-popover-audio" id="atmosphereAudioPopover" hidden>
+              <div class="tokens-popover-title">Ambient track</div>
+              <label class="atmosphere-field atmosphere-field-stacked"><span>Track</span><select id="atmosphereAudio" aria-label="Ambient audio track">
+                <option value="none">Off</option>
+                <option value="rain">Rain</option>
+                <option value="wind">Wind</option>
+                <option value="tavern">Tavern Murmur</option>
+                <option value="hum">Ship Hum</option>
+              </select></label>
+            </div>
           </div>
+          <label class="map-width atmosphere-volume" title="Ambient audio volume (0 = off)"><span id="atmosphereVolumeIcon" aria-hidden="true">🔊</span><input id="atmosphereVolume" type="range" min="0" max="100" step="5" value="35" aria-label="Ambient audio volume (0 to mute)"></label>
           <span class="control-divider" aria-hidden="true"></span>
-          <div class="soundboard-group" role="group" aria-label="One-shot sound effects">
-            <span class="palette-caption">SFX</span>
-            <button class="tool-button sfx-button" data-sfx="automatic_weapon" type="button" title="Play automatic weapon sound">🔫 Auto</button>
-            <button class="tool-button sfx-button" data-sfx="pistol" type="button" title="Play pistol sound">🔫 Pistol</button>
-            <button class="tool-button sfx-button" data-sfx="laser_retro" type="button" title="Play retro laser sound">⚡ Laser</button>
-            <button class="tool-button sfx-button" data-sfx="sword_slice" type="button" title="Play sword slice sound">🗡 Slash</button>
-            <button class="tool-button sfx-button" data-sfx="sword_multi" type="button" title="Play sword clash sound">⚔ Clash</button>
-            <button class="tool-button sfx-button" data-sfx="punch" type="button" title="Play punch sound">👊 Punch</button>
-            <button class="tool-button sfx-button" data-sfx="fireball" type="button" title="Play fireball sound">🔥 Fireball</button>
-            <button class="tool-button sfx-button" data-sfx="rock_break" type="button" title="Play rock break sound">🪨 Rock</button>
-            <button class="tool-button sfx-button" data-sfx="door_close" type="button" title="Play door close sound">🚪 Door</button>
-            <button class="tool-button sfx-button" data-sfx="slime" type="button" title="Play slime sound">🟢 Slime</button>
-            <button class="tool-button sfx-button" data-sfx="thruster" type="button" title="Play thruster sound">🚀 Thruster</button>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="mapFxDropdownBtn" type="button" aria-expanded="false" aria-controls="mapFxPopover">Map FX ▾</button>
+            <div class="tokens-popover tokens-popover-fx" id="mapFxPopover" hidden>
+              <div class="tokens-popover-title">Whole-map visual effects</div>
+              <div id="mapFxQuickButtons" class="map-fx-quick-buttons"></div>
+              <button class="tool-button manage-objects-btn" id="manageMapFxBtn" type="button" title="Configure effects, sound, intensity, and custom presets">Manage FX</button>
+            </div>
+          </div>
+          <button class="tool-button" id="mapFxStopBtn" type="button" title="Stop active visual effect" hidden>■ Stop</button>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="sfxDropdownBtn" type="button" aria-expanded="false" aria-controls="sfxPopover">SFX ▾</button>
+            <div class="tokens-popover tokens-popover-sfx" id="sfxPopover" hidden>
+              <div class="tokens-popover-title">One-shot sound effects</div>
+              <div class="sfx-popover-grid" role="group" aria-label="One-shot sound effects">
+                <button class="tool-button sfx-button" data-sfx="automatic_weapon" type="button" title="Play automatic weapon sound">🔫 Auto</button>
+                <button class="tool-button sfx-button" data-sfx="pistol" type="button" title="Play pistol sound">🔫 Pistol</button>
+                <button class="tool-button sfx-button" data-sfx="laser_retro" type="button" title="Play retro laser sound">⚡ Laser</button>
+                <button class="tool-button sfx-button" data-sfx="sword_slice" type="button" title="Play sword slice sound">🗡 Slash</button>
+                <button class="tool-button sfx-button" data-sfx="sword_multi" type="button" title="Play sword clash sound">⚔ Clash</button>
+                <button class="tool-button sfx-button" data-sfx="punch" type="button" title="Play punch sound">👊 Punch</button>
+                <button class="tool-button sfx-button" data-sfx="fireball" type="button" title="Play fireball sound">🔥 Fireball</button>
+                <button class="tool-button sfx-button" data-sfx="rock_break" type="button" title="Play rock break sound">🪨 Rock</button>
+                <button class="tool-button sfx-button" data-sfx="door_close" type="button" title="Play door close sound">🚪 Door</button>
+                <button class="tool-button sfx-button" data-sfx="slime" type="button" title="Play slime sound">🟢 Slime</button>
+                <button class="tool-button sfx-button" data-sfx="thruster" type="button" title="Play thruster sound">🚀 Thruster</button>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -184,9 +195,14 @@
           <strong class="token-quick-name" id="tokenQuickName"></strong>
           <button type="button" class="token-quick-close" id="tokenQuickClose" title="Close" aria-label="Close token quick actions">×</button>
         </div>
-        <div class="token-quick-actions">
+        <div class="token-quick-actions" id="tokenQuickLinkedActions">
           <button type="button" class="tool-button token-quick-shaken" id="tokenQuickShaken" aria-pressed="false">⚡ Shaken</button>
           <button type="button" class="tool-button token-quick-open" id="tokenQuickOpen">Open sheet ↗</button>
+        </div>
+        <div class="token-quick-divider" id="tokenQuickDivider"></div>
+        <div class="token-quick-actions token-quick-edit-actions">
+          <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
+          <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete</button>
         </div>
       </aside>
     </section>
@@ -412,6 +428,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v168-20261230"></script>
+  <script src="map.js?v=gm-v175-20261230"></script>
 </body>
 </html>

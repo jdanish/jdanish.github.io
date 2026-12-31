@@ -468,13 +468,11 @@
     activeAmbientTrack = track;
   }
   function updateAmbientAudioToggleUI() {
-    const btn = $('ambientAudioToggle');
-    if (!btn) return;
+    const icon = $('atmosphereVolumeIcon');
+    const vol = Number(scene.atmosphere?.volume ?? 0.35);
     const track = scene.atmosphere?.audio || 'none';
-    const active = ambientPlaying && track !== 'none';
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-    btn.innerHTML = active ? '🔊 <span>Audio on</span>' : '🔇 <span>Audio off</span>';
+    const muted = vol <= 0 || track === 'none';
+    if (icon) icon.textContent = muted ? '🔇' : '🔊';
   }
   const SFX_FILES = {
     automatic_weapon: 'audio/automatic_weapon.mp3',
@@ -3030,35 +3028,160 @@
     }
   }
   let dismissedTokenPopoverId = null;
+  let draggedTokenPopoverId = null;
+  function positionTokenQuickPopover(selected, { force = false } = {}) {
+    const popover = $('tokenQuickPopover');
+    if (!popover || popover.hidden || !selected || !canvas || !W || !H) return;
+    if (!force && draggedTokenPopoverId === selected.id) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const screenX = rect.left + (Number(selected.x || 0) / W) * rect.width;
+    const screenY = rect.top + (Number(selected.y || 0) / H) * rect.height;
+    const markerRadiusPx = ((Number(selected.size) || scene.grid.spacing || 40) * 0.55 / W) * rect.width;
+    const gap = Math.max(12, Math.min(28, markerRadiusPx + 8));
+    const margin = 12;
+    const popW = popover.offsetWidth || 210;
+    const popH = popover.offsetHeight || 110;
+    let left = screenX + gap;
+    if (left + popW > window.innerWidth - margin) {
+      left = screenX - gap - popW;
+    }
+    left = Math.max(margin, Math.min(window.innerWidth - popW - margin, left));
+    let top = screenY - popH / 2;
+    top = Math.max(margin, Math.min(window.innerHeight - popH - margin, top));
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+    popover.style.bottom = 'auto';
+  }
+
   function updateTokenQuickPopover() {
     const popover = $('tokenQuickPopover');
     if (!popover) return;
     if (dismissedTokenPopoverId && dismissedTokenPopoverId !== selectedId) dismissedTokenPopoverId = null;
+    if (draggedTokenPopoverId && draggedTokenPopoverId !== selectedId) draggedTokenPopoverId = null;
     const selected = scene.markers.find((marker) => marker.id === selectedId);
-    const isLinkedToken = !!(selected && selected.kind === 'token' && selected.sourcePath);
-    if (!isLinkedToken || dismissedTokenPopoverId === selected.id || document.documentElement.classList.contains('display-mode')) {
+    if (!selected || dismissedTokenPopoverId === selected.id || document.documentElement.classList.contains('display-mode')) {
       popover.hidden = true;
       return;
     }
+    const isLinkedToken = selected.kind === 'token' && Boolean(selected.sourcePath);
     const nameEl = $('tokenQuickName');
+    const linkedRow = $('tokenQuickLinkedActions');
+    const divider = $('tokenQuickDivider');
     const shakenBtn = $('tokenQuickShaken');
     const openBtn = $('tokenQuickOpen');
-    const isPlayer = hostGM()?.lan?.me?.role === 'player';
-    const statuses = getTokenStatuses(selected);
-    const isShaken = statuses.some((item) => String(item.id || '').toLowerCase() === 'shaken');
-    if (nameEl) nameEl.textContent = selected.name || selected.label || 'Token';
-    if (shakenBtn) {
-      shakenBtn.classList.toggle('is-active', isShaken);
-      shakenBtn.setAttribute('aria-pressed', String(isShaken));
-      shakenBtn.textContent = isShaken ? '⚡ Shaken ✓' : '⚡ Shaken';
-      shakenBtn.disabled = isPlayer;
-      shakenBtn.title = isPlayer ? 'Only the GM can toggle token status' : (isShaken ? 'Remove Shaken status' : 'Mark token as Shaken');
-    }
-    if (openBtn) {
-      openBtn.disabled = typeof hostGM()?.sidebarData?.openDocument !== 'function';
+    const fallbackName = selected.shape
+      ? `${String(selected.shape).charAt(0).toUpperCase()}${String(selected.shape).slice(1)}`
+      : (selected.kind === 'pin' ? 'Map pin' : (selected.kind === 'object' ? 'Object' : 'Token'));
+    if (nameEl) nameEl.textContent = selected.name || selected.label || fallbackName;
+    if (linkedRow) linkedRow.hidden = !isLinkedToken;
+    if (divider) divider.hidden = !isLinkedToken;
+    if (isLinkedToken) {
+      const isPlayer = hostGM()?.lan?.me?.role === 'player';
+      const statuses = getTokenStatuses(selected);
+      const isShaken = statuses.some((item) => String(item.id || '').toLowerCase() === 'shaken');
+      if (shakenBtn) {
+        shakenBtn.classList.toggle('is-active', isShaken);
+        shakenBtn.setAttribute('aria-pressed', String(isShaken));
+        shakenBtn.textContent = isShaken ? '⚡ Shaken ✓' : '⚡ Shaken';
+        shakenBtn.disabled = isPlayer;
+        shakenBtn.title = isPlayer ? 'Only the GM can toggle token status' : (isShaken ? 'Remove Shaken status' : 'Mark token as Shaken');
+      }
+      if (openBtn) {
+        openBtn.disabled = typeof hostGM()?.sidebarData?.openDocument !== 'function';
+      }
     }
     popover.hidden = false;
+    positionTokenQuickPopover(selected);
   }
+  (() => {
+    const popover = $('tokenQuickPopover');
+    const head = popover?.querySelector('.token-quick-head');
+    if (!popover || !head) return;
+    let dragging = null;
+    const onMove = (event) => {
+      if (!dragging || event.pointerId !== dragging.pointerId) return;
+      const margin = 12;
+      const popW = popover.offsetWidth || 210;
+      const popH = popover.offsetHeight || 110;
+      const left = Math.max(margin, Math.min(window.innerWidth - popW - margin, event.clientX - dragging.offsetX));
+      const top = Math.max(margin, Math.min(window.innerHeight - popH - margin, event.clientY - dragging.offsetY));
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
+      popover.style.bottom = 'auto';
+      draggedTokenPopoverId = selectedId;
+    };
+    const endDrag = (event) => {
+      if (!dragging || (event?.pointerId !== undefined && event.pointerId !== dragging.pointerId)) return;
+      head.classList.remove('is-dragging');
+      document.body.classList.remove('is-dragging-token-popover');
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', endDrag, true);
+      window.removeEventListener('pointercancel', endDrag, true);
+      dragging = null;
+    };
+    head.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = popover.getBoundingClientRect();
+      dragging = {
+        pointerId: event.pointerId,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+      };
+      head.classList.add('is-dragging');
+      document.body.classList.add('is-dragging-token-popover');
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', endDrag, true);
+      window.addEventListener('pointercancel', endDrag, true);
+    });
+  })();
+  workspace?.addEventListener('scroll', () => {
+    const selected = scene.markers.find((marker) => marker.id === selectedId);
+    if (selected) positionTokenQuickPopover(selected);
+  }, { passive: true });
+  window.addEventListener('resize', () => {
+    const selected = scene.markers.find((marker) => marker.id === selectedId);
+    if (selected) positionTokenQuickPopover(selected);
+  });
+
+  // Shared dropdown popover controller for single-row Tokens & Atmosphere bars.
+  const dropdownPopovers = [
+    { btn: $('tokenShapesDropdownBtn'), pop: $('tokenShapesPopover'), closeSelector: '[data-marker]' },
+    { btn: $('tokenObjectsDropdownBtn'), pop: $('tokenObjectsPopover'), closeSelector: 'button' },
+    { btn: $('atmosphereAudioDropdownBtn'), pop: $('atmosphereAudioPopover'), closeSelector: null },
+    { btn: $('mapFxDropdownBtn'), pop: $('mapFxPopover'), closeSelector: 'button' },
+    { btn: $('sfxDropdownBtn'), pop: $('sfxPopover'), closeSelector: null },
+  ].filter((entry) => entry.btn && entry.pop);
+
+  const closeAllDropdownPopovers = (exceptPop = null) => {
+    dropdownPopovers.forEach(({ btn, pop }) => {
+      if (pop === exceptPop) return;
+      pop.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    });
+  };
+  dropdownPopovers.forEach(({ btn, pop, closeSelector }) => {
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willOpen = pop.hidden;
+      closeAllDropdownPopovers(willOpen ? pop : null);
+      pop.hidden = !willOpen;
+      btn.setAttribute('aria-expanded', String(willOpen));
+    });
+    if (closeSelector) {
+      pop.addEventListener('click', (event) => {
+        if (event.target.closest(closeSelector)) closeAllDropdownPopovers();
+      });
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('.tokens-dropdown-wrap')) closeAllDropdownPopovers();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeAllDropdownPopovers();
+  });
   $('tokenQuickClose')?.addEventListener('click', () => {
     dismissedTokenPopoverId = selectedId;
     updateTokenQuickPopover();
@@ -4205,33 +4328,37 @@
     applyAtmosphereUI(); saveSoon();
   });
   $('atmosphereAudio')?.addEventListener('change', (event) => {
-    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), audio: event.target.value };
-    if (scene.atmosphere.audio !== 'none' && ambientPlaying) startAmbientBed(scene.atmosphere.audio);
-    else stopAmbientBed();
+    const nextTrack = event.target.value;
+    const vol = Number(scene.atmosphere?.volume ?? 0.35);
+    scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), audio: nextTrack };
+    if (nextTrack !== 'none' && vol > 0) {
+      ambientPlaying = true;
+      startAmbientBed(nextTrack);
+    } else {
+      ambientPlaying = false;
+      stopAmbientBed();
+    }
     updateAmbientAudioToggleUI(); saveSoon();
   });
   $('atmosphereVolume')?.addEventListener('input', (event) => {
     const vol = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+    const track = scene.atmosphere?.audio || 'none';
     scene.atmosphere = { ...normalizeAtmosphere(scene.atmosphere), volume: vol };
-    if (ambientGainNode) ambientGainNode.gain.value = vol * 0.45;
+    if (vol <= 0) {
+      ambientPlaying = false;
+      stopAmbientBed();
+    } else if (track !== 'none') {
+      if (!ambientPlaying || activeAmbientTrack !== track) {
+        ambientPlaying = true;
+        startAmbientBed(track);
+      } else if (ambientGainNode) {
+        ambientGainNode.gain.value = vol * 0.45;
+      }
+    }
+    updateAmbientAudioToggleUI();
   });
   $('atmosphereVolume')?.addEventListener('change', () => {
     if (hostGM()?.lan?.me?.role !== 'player') saveSoon();
-  });
-  $('ambientAudioToggle')?.addEventListener('click', () => {
-    ambientPlaying = !ambientPlaying;
-    if (ambientPlaying) {
-      const track = scene.atmosphere?.audio || 'none';
-      if (track === 'none') {
-        ambientPlaying = false;
-        status('Choose an ambient track first (Rain, Wind, Tavern Murmur, or Ship Hum).');
-      } else {
-        startAmbientBed(track);
-      }
-    } else {
-      stopAmbientBed();
-    }
-    updateAmbientAudioToggleUI();
   });
   document.querySelectorAll('[data-sfx]').forEach((button) => {
     button.addEventListener('click', () => playOneShotSfx(button.dataset.sfx));
