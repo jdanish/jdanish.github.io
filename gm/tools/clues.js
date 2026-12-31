@@ -166,6 +166,7 @@
   let selectedNetworkItem = null;
   let networkFocusMode = false;
   let networkViewBox = null;
+  let previousNetworkLayoutSnapshot = null;
   let persistNetworkLayoutTimer = null;
   let initialized = false;
   let playerPollTimer = null;
@@ -2412,6 +2413,13 @@ ${summary}` : `# ${noteName}`;
     });
 
     $('#cluesNetworkResetBtn')?.addEventListener('click', () => {
+      if (networkPositions.size) {
+        previousNetworkLayoutSnapshot = {
+          file: activeFile,
+          positions: Object.fromEntries([...networkPositions.entries()].map(([id, pos]) => [id, { x: pos.x, y: pos.y }])),
+          viewBox: networkViewBox ? { ...networkViewBox } : null,
+        };
+      }
       networkPositions.clear();
       resetNetworkViewBox();
       if (persistNetworkLayoutTimer) {
@@ -2420,7 +2428,24 @@ ${summary}` : `# ${noteName}`;
       }
       try { localStorage.removeItem(networkLayoutStorageKey(activeFile)); } catch {}
       store.networkLayout = { positions: {}, viewBox: null };
-      if (!isLanPlayer()) persistStore('Reset network layout.');
+      if (!isLanPlayer()) persistStore(previousNetworkLayoutSnapshot ? 'Reset network layout. Click Undo reset to restore it.' : 'Reset network layout.');
+      const undoBtn = $('#cluesNetworkUndoResetBtn');
+      if (undoBtn) undoBtn.hidden = !previousNetworkLayoutSnapshot;
+      render();
+    });
+
+    $('#cluesNetworkUndoResetBtn')?.addEventListener('click', () => {
+      const snap = previousNetworkLayoutSnapshot;
+      const undoBtn = $('#cluesNetworkUndoResetBtn');
+      previousNetworkLayoutSnapshot = null;
+      if (undoBtn) undoBtn.hidden = true;
+      if (!snap || snap.file !== activeFile) return;
+      networkPositions.clear();
+      Object.entries(snap.positions).forEach(([id, pos]) => networkPositions.set(id, { x: pos.x, y: pos.y }));
+      networkViewBox = snap.viewBox ? { ...snap.viewBox } : null;
+      store.networkLayout = { positions: snap.positions, viewBox: networkViewBox ? { ...networkViewBox } : null };
+      try { localStorage.setItem(networkLayoutStorageKey(activeFile), JSON.stringify(store.networkLayout)); } catch {}
+      if (!isLanPlayer()) persistStore('Restored previous network layout.');
       render();
     });
 
