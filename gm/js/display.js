@@ -102,6 +102,7 @@
     if (!publicRolls.length) {
       diceList.replaceChildren();
       diceOverlay.hidden = true;
+      resetPanelPosition(diceOverlay, DICE_PANEL_POS_KEY);
       return;
     }
 
@@ -183,6 +184,17 @@
       diceList.appendChild(li);
     });
     diceOverlay.hidden = false;
+    // Re-apply/clamp saved position now that the panel is visible and has its real rendered height.
+    if (diceOverlay.classList.contains('is-moved')) {
+      const saved = readSavedPanelPosition(DICE_PANEL_POS_KEY);
+      const next = saved
+        ? clampPanelPosition(diceOverlay, saved.left, saved.top)
+        : clampPanelPosition(diceOverlay, parseFloat(diceOverlay.style.left) || 16, parseFloat(diceOverlay.style.top) || 16);
+      diceOverlay.style.left = `${next.left}px`;
+      diceOverlay.style.top = `${next.top}px`;
+    } else {
+      applySavedPanelPosition(diceOverlay, DICE_PANEL_POS_KEY);
+    }
   }
 
   function sanitizeDocHtml(html) {
@@ -407,17 +419,38 @@
     };
   }
 
-  function applySavedPanelPosition(panel, storageKey) {
-    if (!panel) return;
+  const INIT_PANEL_POS_KEY = 'gm-display-panel-pos-init-v1';
+  const DICE_PANEL_POS_KEY = 'gm-display-panel-pos-dice-v1';
+
+  function readSavedPanelPosition(storageKey) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
-        const clamped = clampPanelPosition(panel, saved.left, saved.top);
-        panel.classList.add('is-moved');
-        panel.style.left = `${clamped.left}px`;
-        panel.style.top = `${clamped.top}px`;
-      }
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) return saved;
     } catch {}
+    return null;
+  }
+
+  function applySavedPanelPosition(panel, storageKey) {
+    if (!panel || panel.hidden) return;
+    const saved = readSavedPanelPosition(storageKey);
+    if (!saved) {
+      panel.classList.remove('is-moved');
+      panel.style.left = '';
+      panel.style.top = '';
+      return;
+    }
+    const clamped = clampPanelPosition(panel, saved.left, saved.top);
+    panel.classList.add('is-moved');
+    panel.style.left = `${clamped.left}px`;
+    panel.style.top = `${clamped.top}px`;
+  }
+
+  function resetPanelPosition(panel, storageKey) {
+    if (!panel) return;
+    panel.classList.remove('is-moved');
+    panel.style.left = '';
+    panel.style.top = '';
+    try { localStorage.removeItem(storageKey); } catch {}
   }
 
   // Makes overlay panels draggable by their header, clamped to the viewport, and persisted in localStorage;
@@ -427,10 +460,7 @@
     let dragging = null;
     handle.addEventListener('dblclick', (event) => {
       if (event.target.closest('button')) return;
-      panel.classList.remove('is-moved');
-      panel.style.left = '';
-      panel.style.top = '';
-      try { localStorage.removeItem(storageKey); } catch {}
+      resetPanelPosition(panel, storageKey);
     });
     handle.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || event.target.closest('button')) return;
@@ -671,6 +701,7 @@
   window.addEventListener('storage', (event) => {
     if (!event.newValue) {
       if (event.key === STORAGE_KEYS.doc) hideDoc();
+      else if (event.key === STORAGE_KEYS.dice) renderDiceRolls([]);
       return;
     }
     try {
@@ -734,8 +765,8 @@
     }
   });
 
-  makePanelDraggable(initPanel, initPanel?.querySelector('.display-drag-handle'), 'gm-display-panel-pos-init-v1');
-  makePanelDraggable(diceOverlay, diceOverlay?.querySelector('.display-drag-handle'), 'gm-display-panel-pos-dice-v1');
+  makePanelDraggable(initPanel, initPanel?.querySelector('.display-drag-handle'), INIT_PANEL_POS_KEY);
+  makePanelDraggable(diceOverlay, diceOverlay?.querySelector('.display-drag-handle'), DICE_PANEL_POS_KEY);
   hydrateFromStorage();
   channel?.postMessage({ type: 'request-sync' });
   if (location.protocol === 'http:' || location.protocol === 'https:') {
