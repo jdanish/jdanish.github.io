@@ -33,7 +33,7 @@
       volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
     };
   }
-  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', backgroundOffsetX: 0, backgroundOffsetY: 0, sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', backgroundOffsetX: 0, backgroundOffsetY: 0, sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, movementTrailEnabled: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
   function normalizeSceneState(raw, overrides = {}) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const grid = { ...initial.grid, ...(src.grid || {}), angle: 0 };
@@ -57,6 +57,7 @@
       strokes: Array.isArray(src.strokes) ? src.strokes : [],
       fogStrokes: Array.isArray(src.fogStrokes) ? src.fogStrokes : [],
       gridVisible: src.gridVisible !== false,
+      movementTrailEnabled: src.movementTrailEnabled !== false,
       zoom,
     };
   }
@@ -66,6 +67,7 @@
   let fogPolyDraft = null;
   let movementTrail = null;
   let movementTrailTimer = 0;
+  const seenRemoteTrailIds = new Set();
   let pointer = null, calibration = null, saveTimer = 0, db = null, mapSavePending = false;
   let mapPings = [];
   let pingRipples = [];
@@ -1260,7 +1262,7 @@
     return (hash >>> 0).toString(16).padStart(8, '0');
   }
   function sceneFileHash() {
-    const { zoom, lastFx, savedFileHash, ...rest } = scene;
+    const { zoom, lastFx, lastTrail, savedFileHash, ...rest } = scene;
     return hashSceneString(JSON.stringify(rest));
   }
   function isSceneFileWritable() {
@@ -1423,6 +1425,7 @@
             scene = normalizeSceneState(latest.scene, { zoom: scene.zoom });
             resetHistory(); setZoom(scene.zoom || 0.7, false); loadingMap = false; syncSceneUI(); if (ambientPlaying && activeAmbientTrack !== scene.atmosphere.audio) startAmbientBed(scene.atmosphere.audio); render(); updateEmptyHint(); refreshTokenStatuses();
             if (scene.lastFx) maybePlaySyncedFx(scene.lastFx);
+            if (scene.lastTrail) maybeShowSyncedTrail(scene.lastTrail);
           }
           lanSyncTick++;
           if (lanSyncTick % 2 === 0) refreshTokenStatuses();
@@ -1492,6 +1495,7 @@
       fogStrokes: (scene.fogStrokes || []).map((stroke) => stroke.kind === 'rect' ? { ...stroke } : { ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) }),
     };
     delete copy.lastFx;
+    delete copy.lastTrail;
     return copy;
   }
   function updateHistoryButtons() {
@@ -1561,8 +1565,11 @@
   }
   function restoreHistorySnapshot(saved) {
     scene = normalizeSceneState(saved);
+    delete scene.lastTrail;
+    clearMovementTrail(true);
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null;
     $('gridVisible').checked = scene.gridVisible !== false;
+    if ($('movementTrailVisible')) $('movementTrailVisible').checked = scene.movementTrailEnabled !== false;
     fitMarkersToGrid(); syncSceneUI(); setMode('select'); setZoom(scene.zoom, false); renderObjectPalette(); updateEmptyHint(); updateDeleteButton(); render();
     lastHistorySnapshot = cloneSceneForHistory(); updateHistoryButtons(); saveSoon();
   }
@@ -2119,7 +2126,35 @@
     ctx.fillStyle = '#fff'; ctx.fillText(label, midX, midY - 17);
     ctx.restore();
   }
+  function publishMovementTrail(trail) {
+    if (isDisplayMode) return;
+    try { displayChannel?.postMessage({ type: 'map-trail-update', trail: trail || null }); } catch {}
+  }
+  function clearMovementTrail(broadcast = false) {
+    clearTimeout(movementTrailTimer);
+    movementTrailTimer = 0;
+    movementTrail = null;
+    if (broadcast) publishMovementTrail(null);
+  }
+  function maybeShowSyncedTrail(trail) {
+    if (!trail || !trail.id || !trail.start || !trail.end) return;
+    if (scene.movementTrailEnabled === false) return;
+    if (seenRemoteTrailIds.has(trail.id)) return;
+    const now = Date.now();
+    const expiresAt = Number(trail.expiresAt) || (now + 4000);
+    if (expiresAt <= now) { seenRemoteTrailIds.add(trail.id); return; }
+    seenRemoteTrailIds.add(trail.id);
+    if (seenRemoteTrailIds.size > 100) {
+      const oldest = seenRemoteTrailIds.values().next().value;
+      seenRemoteTrailIds.delete(oldest);
+    }
+    clearTimeout(movementTrailTimer);
+    movementTrail = { id: trail.id, start: { x: Number(trail.start.x) || 0, y: Number(trail.start.y) || 0 }, end: { x: Number(trail.end.x) || 0, y: Number(trail.end.y) || 0 }, expiresAt };
+    movementTrailTimer = window.setTimeout(() => { movementTrail = null; render(); }, Math.max(50, expiresAt - now + 50));
+    render();
+  }
   function drawMovementTrail() {
+    if (scene.movementTrailEnabled === false) { movementTrail = null; return; }
     if (!movementTrail) return;
     if (movementTrail.expiresAt && Date.now() > movementTrail.expiresAt) { movementTrail = null; return; }
     drawDistanceLine(movementTrail.start, movementTrail.end, { color: '#60a5fa', alpha: 0.92 });
@@ -2264,10 +2299,10 @@
     updateSelectedColorControl();
     if (marker) {
       clearTimeout(movementTrailTimer);
-      if (marker.kind === 'token') {
-        movementTrail = { start: { x: marker.x, y: marker.y }, end: { x: marker.x, y: marker.y }, expiresAt: 0 };
+      if (marker.kind === 'token' && scene.movementTrailEnabled !== false) {
+        movementTrail = { id: `trail-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, start: { x: marker.x, y: marker.y }, end: { x: marker.x, y: marker.y }, expiresAt: 0 };
       } else {
-        movementTrail = null;
+        clearMovementTrail(true);
       }
       pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false, longPressTimer: 0 };
       if (event.pointerType === 'touch' && mode === 'select' && hostGM()?.lan?.me?.role !== 'player') {
@@ -2306,8 +2341,9 @@
         if (pointer.longPressTimer) { clearTimeout(pointer.longPressTimer); pointer.longPressTimer = 0; }
       }
       pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy;
-      if (pointer.marker.kind === 'token' && movementTrail) {
+      if (pointer.marker.kind === 'token' && movementTrail && scene.movementTrailEnabled !== false) {
         movementTrail.end = { x: pointer.marker.x, y: pointer.marker.y };
+        if (pointer.didMove) publishMovementTrail(movementTrail);
       }
       render();
     }
@@ -2364,12 +2400,15 @@
       render();
     }
     const completedPointer = pointer;
-    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'token' && completedPointer.didMove && movementTrail) {
+    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'token' && completedPointer.didMove && movementTrail && scene.movementTrailEnabled !== false) {
       movementTrail.expiresAt = Date.now() + 4000;
+      seenRemoteTrailIds.add(movementTrail.id);
+      scene.lastTrail = { ...movementTrail, start: { ...movementTrail.start }, end: { ...movementTrail.end } };
+      publishMovementTrail(scene.lastTrail);
       clearTimeout(movementTrailTimer);
       movementTrailTimer = window.setTimeout(() => { movementTrail = null; render(); }, 4050);
     } else if (completedPointer?.kind === 'marker' && !completedPointer.didMove) {
-      movementTrail = null;
+      clearMovementTrail(true);
     }
     if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
@@ -4579,6 +4618,7 @@
       scene.savedFileHash = movedSummary ? '' : sceneFileHash();
       selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; resetHistory(); setMode('select');
       $('gridVisible').checked = scene.gridVisible;
+      if ($('movementTrailVisible')) $('movementTrailVisible').checked = scene.movementTrailEnabled !== false;
       setZoom(scene.zoom, false); syncSceneUI(); render(); renderObjectPalette(); updateScale(); updateEmptyHint(); updateDeleteButton(); refreshTokenStatuses();
       const lan = hostGM()?.lan;
       if (lan?.me?.role === 'gm') {
@@ -4690,6 +4730,7 @@
     $('scaleReadout').textContent = '1 in grid = 2 yd';
   }
   $('gridVisible').addEventListener('change', (event) => { scene.gridVisible = event.target.checked; render(); saveSoon(); });
+  $('movementTrailVisible')?.addEventListener('change', (event) => { scene.movementTrailEnabled = event.target.checked; if (!scene.movementTrailEnabled) { delete scene.lastTrail; clearMovementTrail(true); } render(); saveSoon(); });
   const returnToMainButton = $('returnToMain');
   const query = new URLSearchParams(location.search);
   const isDisplayMode = query.get('display') === '1';
@@ -4786,6 +4827,7 @@
         mapFxCanvas.style.height = stage.style.height;
       }
       if (payload.scene?.lastFx) maybePlaySyncedFx(payload.scene.lastFx);
+      if (payload.scene?.lastTrail) maybeShowSyncedTrail(payload.scene.lastTrail);
       updateScale();
       render();
       if (payload.view && workspace.clientWidth) {
@@ -4924,6 +4966,25 @@
       mapPings = mapPings.filter((p) => p.id !== ping.id);
       mapPings.push(ping);
       ensureAnimationLoop();
+      render();
+    }
+    if (isDisplayMode && event.data?.type === 'map-trail-update') {
+      const trail = event.data.trail;
+      clearTimeout(movementTrailTimer);
+      if (!trail || scene.movementTrailEnabled === false) {
+        movementTrail = null;
+      } else {
+        movementTrail = {
+          id: trail.id || 'live-trail',
+          start: { x: Number(trail.start?.x) || 0, y: Number(trail.start?.y) || 0 },
+          end: { x: Number(trail.end?.x) || 0, y: Number(trail.end?.y) || 0 },
+          expiresAt: Number(trail.expiresAt) || 0,
+        };
+        if (movementTrail.expiresAt > 0) {
+          const delay = Math.max(50, movementTrail.expiresAt - Date.now() + 50);
+          movementTrailTimer = window.setTimeout(() => { movementTrail = null; render(); }, delay);
+        }
+      }
       render();
     }
     if (isDisplayMode && event.data?.type === 'map-ping-clear' && event.data.id) {

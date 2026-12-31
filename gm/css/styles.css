@@ -5255,7 +5255,7 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
   margin-right: 4px;
 }
 .gm-settings-dialog {
-  width: min(540px, calc(100vw - 28px));
+  width: min(640px, calc(100vw - 28px));
   height: auto;
   max-height: min(760px, calc(100dvh - 28px));
 }
@@ -5314,8 +5314,9 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
 }
 .gm-settings-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
-  padding: 12px 20px 10px;
+  padding: 12px 18px 10px;
   border-bottom: 1px solid var(--line);
   background: rgba(0, 0, 0, .06);
   overflow-x: auto;
@@ -5326,7 +5327,7 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
   align-items: center;
   justify-content: center;
   min-height: 34px;
-  padding: 7px 14px;
+  padding: 7px 12px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: var(--panel-2);
@@ -5353,6 +5354,7 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
   gap: 18px;
   padding: 18px 20px 22px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 #settingsDataContainer .sidebar-data-panel {
   max-height: none;

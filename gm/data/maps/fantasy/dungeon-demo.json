@@ -2,7 +2,7 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-31T15:49:38.663Z",
+  "savedAt": "2026-12-31T16:00:51.117Z",
   "scene": {
     "background": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundAssetPath": "images/map-backgrounds/dungeon-test-background.webp",
@@ -11,7 +11,7 @@
     "backgroundOffsetY": 0,
     "sceneName": "Dungeon Demo",
     "scenePath": "maps/fantasy/dungeon-demo.json",
-    "savedFileHash": "6d8cdd5b",
+    "savedFileHash": "65b67f78",
     "markers": [
       {
         "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
@@ -37,7 +37,8 @@
         "name": "Red Death Notes",
         "linkPath": "notes/red-death.md",
         "color": "#d85b52",
-        "imageAssetPath": ""
+        "imageAssetPath": "",
+        "hidden": false
       },
       {
         "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",

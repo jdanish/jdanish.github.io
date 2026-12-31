@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v202-20261231">
-  <link rel="stylesheet" href="map.css?v=gm-v202-20261231">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v204-20261231">
+  <link rel="stylesheet" href="map.css?v=gm-v204-20261231">
 </head>
 <body>
   <main class="map-app">
@@ -45,6 +45,7 @@
           <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
           <span id="scaleReadout" class="scale-readout" aria-live="polite">1 in grid = 2 yd</span>
           <label class="grid-toggle"><input id="gridVisible" type="checkbox" checked> Grid</label>
+          <label class="grid-toggle" title="Show a temporary line when tokens move (synced to Display and LAN players)"><input id="movementTrailVisible" type="checkbox" checked> Trail</label>
           <span class="control-divider" aria-hidden="true"></span>
           <button class="tool-button zoom-button" id="zoomOut" type="button" aria-label="Zoom out">−</button>
           <input id="zoomRange" type="range" min="25" max="200" step="5" value="70" aria-label="Map zoom">
@@ -439,6 +440,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v202-20261231"></script>
+  <script src="map.js?v=gm-v204-20261231"></script>
 </body>
 </html>
