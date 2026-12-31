@@ -1125,7 +1125,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "dice",
+  "activeToolPanel": "clues",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1824,5 +1824,5 @@
     "players": [],
     "discard": []
   },
-  "updatedAt": 1798729590529
+  "updatedAt": 1798731823521
 }
