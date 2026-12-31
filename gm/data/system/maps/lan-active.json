@@ -1,7 +1,9 @@
 {
   "background": "",
   "backgroundAssetPath": "",
-  "backgroundColor": "#0f0f0f",
+  "backgroundColor": "#ffffff",
+  "backgroundOffsetX": 0,
+  "backgroundOffsetY": 0,
   "sceneName": "",
   "scenePath": "",
   "savedFileHash": "",
@@ -18,7 +20,7 @@
     "originY": 0,
     "angle": 0
   },
-  "gridVisible": false,
+  "gridVisible": true,
   "objectIcons": [
     {
       "icon": "🌲",
@@ -51,5 +53,5 @@
     "audio": "none",
     "volume": 0.35
   },
-  "zoom": 0.8663090027591182
+  "zoom": 1.4702742736804908
 }
