@@ -6,12 +6,12 @@
   "backgroundOffsetY": 0,
   "sceneName": "Dungeon Demo",
   "scenePath": "maps/fantasy/dungeon-demo.json",
-  "savedFileHash": "7981bde4",
+  "savedFileHash": "0124b001",
   "markers": [
     {
       "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
-      "x": 397.8446682170566,
-      "y": 118.6610005126568,
+      "x": 307.2196682170566,
+      "y": 160.98947795626583,
       "size": 46.79285793146492,
       "kind": "token",
       "tokenKind": "person",
@@ -32,12 +32,13 @@
       "name": "Red Death Notes",
       "linkPath": "notes/red-death.md",
       "color": "#d85b52",
-      "imageAssetPath": ""
+      "imageAssetPath": "",
+      "hidden": false
     },
     {
       "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
-      "x": 611.8687826570996,
-      "y": 275.71820486465924,
+      "x": 614.500361604468,
+      "y": 270.1026033608998,
       "size": 46.59174747880865,
       "kind": "token",
       "tokenKind": "person",
@@ -61,8 +62,7 @@
       "userSized": true,
       "name": "Poison",
       "showLabel": true,
-      "imageAssetPath": "",
-      "hidden": false
+      "imageAssetPath": ""
     },
     {
       "id": "a2fedb50-be3d-47e2-b64a-50ace40ea3da",
@@ -95,6 +95,7 @@
     "angle": 0
   },
   "gridVisible": true,
+  "movementTrailEnabled": true,
   "objectIcons": [
     {
       "icon": "🌲",
@@ -127,5 +128,17 @@
     "audio": "none",
     "volume": 0.6
   },
-  "zoom": 0.95
+  "zoom": 0.95,
+  "lastTrail": {
+    "id": "trail-1798737300054-za5t5",
+    "start": {
+      "x": 623.5730516757033,
+      "y": 176.77307758032597
+    },
+    "end": {
+      "x": 307.2196682170566,
+      "y": 160.98947795626583
+    },
+    "expiresAt": 1798737305191
+  }
 }

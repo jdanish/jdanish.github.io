@@ -1325,8 +1325,32 @@ class Handler(SimpleHTTPRequestHandler):
                         return math.isfinite(x) and -400 <= x <= 2200 and math.isfinite(y) and -400 <= y <= 1600 and math.isfinite(angle)
                     templates_valid = len(new_templates) <= 200 and all(valid_template(marker) for marker in new_templates)
                     template_ids = [marker.get("id") for marker in new_templates]
-                    allowed = (set(scene) == set(previous)
-                        and all(scene.get(key) == previous.get(key) for key in scene if key not in {"markers", "strokes", "zoom"})
+                    def valid_trail(trail):
+                        if trail is None:
+                            return True
+                        if not isinstance(trail, dict):
+                            return False
+                        start = trail.get("start")
+                        end = trail.get("end")
+                        if not isinstance(start, dict) or not isinstance(end, dict):
+                            return False
+                        try:
+                            sx, sy = float(start.get("x")), float(start.get("y"))
+                            ex, ey = float(end.get("x")), float(end.get("y"))
+                        except (TypeError, ValueError):
+                            return False
+                        return all(math.isfinite(v) and -400 <= v <= 2200 for v in (sx, sy, ex, ey))
+                    optional_keys = {"lastTrail", "movementTrailEnabled"}
+                    mutable_keys = {"markers", "strokes", "zoom", "lastTrail"}
+                    keys_match = (set(scene) - optional_keys) == (set(previous) - optional_keys)
+                    trail_setting_ok = (
+                        "movementTrailEnabled" not in scene
+                        or scene.get("movementTrailEnabled") == previous.get("movementTrailEnabled", True)
+                    )
+                    allowed = (keys_match
+                        and trail_setting_ok
+                        and valid_trail(scene.get("lastTrail"))
+                        and all(scene.get(key) == previous.get(key) for key in scene if key not in mutable_keys and key not in optional_keys)
                         and isinstance(scene.get("strokes"), list)
                         and isinstance(old_markers, list) and isinstance(new_markers, list)
                         and all(isinstance(marker, dict) for marker in old_markers + new_markers)
@@ -1344,6 +1368,8 @@ class Handler(SimpleHTTPRequestHandler):
                         merged_markers.append(merged)
                     merged_markers.extend(new_templates)
                     scene = {**previous, "markers": merged_markers, "strokes": scene["strokes"]}
+                    if previous.get("movementTrailEnabled", True) is not False and isinstance(body.get("scene", {}).get("lastTrail"), dict):
+                        scene["lastTrail"] = body["scene"]["lastTrail"]
                 atomic_write_text(target, json.dumps(scene, ensure_ascii=False, indent=2) + "\n")
                 data_path("maps/lan-active.json").unlink(missing_ok=True)
                 write_manifest()
