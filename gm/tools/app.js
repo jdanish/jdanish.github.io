@@ -1907,6 +1907,7 @@
         isRed: Boolean(c.card && !c.card.joker && c.card.suit?.red),
         isJoker: Boolean(c.card?.joker),
         isShaken: Boolean(c.shaken),
+        isHeld: Boolean(c.onHold),
         isMonster: c.entityType === 'monster',
         isWildCard: Boolean(c.wildcard),
         portraitUrl: getResolvedPortraitUrl(c.portraitPath),
@@ -1936,14 +1937,43 @@
     const pinned = dealt
       .filter(c => c.card?.joker && typeof c.jokerSlot === 'number' && Number.isFinite(c.jokerSlot))
       .sort((a, b) => a.jokerSlot - b.jokerSlot);
-    if (!pinned.length) return base;
-    const pinnedIds = new Set(pinned.map(c => c.id));
-    const placed = dealt.filter(c => !pinnedIds.has(c.id));
-    pinned.forEach(c => {
-      const slot = Math.max(0, Math.min(placed.length, Math.trunc(c.jokerSlot)));
-      placed.splice(slot, 0, c);
-    });
-    return [...placed, ...undealt];
+    let orderedDealt = dealt;
+    if (pinned.length) {
+      const pinnedIds = new Set(pinned.map(c => c.id));
+      const placed = dealt.filter(c => !pinnedIds.has(c.id));
+      pinned.forEach(c => {
+        const slot = Math.max(0, Math.min(placed.length, Math.trunc(c.jokerSlot)));
+        placed.splice(slot, 0, c);
+      });
+      orderedDealt = placed;
+    }
+    const held = orderedDealt.filter(c => c.onHold);
+    if (!held.length) return [...orderedDealt, ...undealt];
+    const activeDealt = orderedDealt.filter(c => !c.onHold);
+    const activeIdx = activeDealt.findIndex(c => c.id === state.activeId);
+    if (activeIdx >= 0) {
+      activeDealt.splice(activeIdx + 1, 0, ...held);
+      return [...activeDealt, ...undealt];
+    }
+    return [...activeDealt, ...held, ...undealt];
+  }
+  function toggleHold(id) {
+    const combatant = state.combatants.find(c => c.id === id);
+    if (!combatant || !combatant.card) return;
+    if (combatant.onHold) {
+      combatant.onHold = false;
+    } else {
+      const wasActive = state.activeId === id;
+      const before = initiativeOrder().filter(c => c.card && !c.onHold);
+      combatant.onHold = true;
+      if (wasActive) {
+        const idx = before.findIndex(c => c.id === id);
+        const nextActive = before[idx + 1] || before[idx - 1] || null;
+        state.activeId = nextActive ? nextActive.id : null;
+      }
+    }
+    save();
+    render();
   }
   function moveJoker(id, delta) {
     const dealt = initiativeOrder().filter(c => c.card);
@@ -1974,7 +2004,7 @@
     sorted.forEach((combatant, index) => {
       const row = document.createElement('div');
       const isDealing = cardDealAnimationIds.has(combatant.id);
-      row.className = `combatant-row${combatant.card?.joker ? ' is-joker' : ''}${isDealing ? ' is-dealing' : ''}${activeJokerRevealIds.includes(combatant.id) ? ' joker-reveal-row' : ''}`;
+      row.className = `combatant-row${combatant.card?.joker ? ' is-joker' : ''}${combatant.onHold ? ' is-on-hold' : ''}${isDealing ? ' is-dealing' : ''}${activeJokerRevealIds.includes(combatant.id) ? ' joker-reveal-row' : ''}`;
       if (isDealing) row.style.setProperty('--deal-delay', `${Math.min((cardDealAnimationOrder.get(combatant.id) || 0) * 55, 850)}ms`);
       const card = combatant.card ? cardFace(combatant.card) : document.createElement('div');
       if (!combatant.card) { card.className='card-face pending'; card.textContent='···'; }
@@ -2053,7 +2083,7 @@
         name.textContent = combatant.name;
       }
       const status = document.createElement('span'); status.className='row-status';
-      status.textContent = combatant.card ? (combatant.card.joker ? 'WILD' : `#${String(index+1).padStart(2,'0')}`) : 'WAITING';
+      status.textContent = combatant.card ? (combatant.onHold ? 'HOLD' : (combatant.card.joker ? 'WILD' : `#${String(index+1).padStart(2,'0')}`)) : 'WAITING';
       if (combatant.card?.joker) status.className='joker-tag';
       const jokerMoveControls=document.createElement('span');
       jokerMoveControls.className='joker-move-controls';
@@ -2108,7 +2138,15 @@
         }
         state.combatants=state.combatants.filter(x=>x.id!==combatant.id);save();render();
       });
-      row.append(portrait,card,name,marker,turnArrows,jokerMoveControls,status,redraw,wildCardBadge,trackerToggle,remove);
+      const holdBtn = document.createElement('button');
+      holdBtn.type = 'button';
+      holdBtn.className = `row-hold${combatant.onHold ? ' is-active' : ''}`;
+      holdBtn.textContent = combatant.onHold ? 'On Hold' : 'Hold';
+      holdBtn.title = combatant.onHold ? `Take ${combatant.name} off Hold` : `Put ${combatant.name} on Hold (moves below current turn)`;
+      holdBtn.setAttribute('aria-pressed', String(Boolean(combatant.onHold)));
+      holdBtn.hidden = !combatant.card;
+      holdBtn.addEventListener('click', () => toggleHold(combatant.id));
+      row.append(portrait,card,name,marker,turnArrows,jokerMoveControls,status,holdBtn,redraw,wildCardBadge,trackerToggle,remove);
       if(combatant.trackResources){
         const resources=document.createElement('div');resources.className='resource-trackers';
         resources.classList.add(combatant.entityType==='monster'?(combatant.wildcard?'is-wild-card':'is-extra'):'is-character');
@@ -3479,7 +3517,7 @@
     if(!state.combatants.length){ui.name.focus();return;}
     state.round+=1;
     state.initiativeDeck={draw:shuffledDeck(),discard:[]};
-    state.combatants.forEach(combatant=>{combatant.card=state.initiativeDeck.draw.shift()||null;combatant.cardOptions=null;delete combatant.jokerSlot;});
+    state.combatants.forEach(combatant=>{combatant.card=state.initiativeDeck.draw.shift()||null;combatant.cardOptions=null;delete combatant.jokerSlot;delete combatant.onHold;});
     state.activeId=initiativeOrder().find(c=>c.card)?.id||null;
     if(state.combatants.some(c=>c.card?.joker))shuffleInitiativeUndealt();
     const order=initiativeOrder();
@@ -3489,7 +3527,7 @@
   function reshuffleInitiative() {
     playSound('card-fan');
     state.initiativeDeck={draw:shuffledDeck(),discard:[]};
-    state.combatants.forEach(combatant=>{combatant.card=null;combatant.cardOptions=null;delete combatant.jokerSlot;});
+    state.combatants.forEach(combatant=>{combatant.card=null;combatant.cardOptions=null;delete combatant.jokerSlot;delete combatant.onHold;});
     state.activeId=null;
     save();render();
   }
@@ -3518,7 +3556,7 @@
     const chosen=optionIndex===0?current:replacement;
     const returned=optionIndex===0?replacement:current;
     if(returned?.card&&state.initiativeDeck)state.initiativeDeck.discard.push(returned.card);
-    combatant.card=chosen.card;combatant.cardOptions=null;delete combatant.jokerSlot;
+    combatant.card=chosen.card;combatant.cardOptions=null;delete combatant.jokerSlot;delete combatant.onHold;
     state.activeId=initiativeOrder().find(item=>item.card)?.id||null;
     beginCardDealAnimation([id],[chosen.card?.joker?id:null].filter(Boolean));
     save();render();
@@ -3738,6 +3776,10 @@
     }
     if(event.data?.type==='gm-clue-link-types'){
       window.WildCardClues?.applyLinkTypes?.(event.data.linkTypes);
+      return;
+    }
+    if(event.data?.type==='gm-dice-mod-pills'){
+      renderDiceModPills(event.data.pills);
       return;
     }
     if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
@@ -4893,6 +4935,49 @@
     if(!$('#quickRoll').checked&&document.body.dataset.activeToolPanel==='dice')ensureDicePhysics().catch(showDicePhysicsError);
   });
   $('#resetDiceTray').addEventListener('click',resetDicePool);
+  const dicePillsApi = window.DiceModPills;
+  const DICE_MOD_PILLS_KEY = dicePillsApi?.STORAGE_KEY || 'wildcard-dice-mod-pills-v1';
+  function renderDiceModPills(raw) {
+    const container = document.getElementById('diceModPills');
+    if (!container) return;
+    const pills = raw === undefined
+      ? (dicePillsApi ? dicePillsApi.loadPills() : [])
+      : (dicePillsApi ? dicePillsApi.normalizePills(raw) : []);
+    container.replaceChildren();
+    pills.forEach((pill) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dice-mod-pill has-custom-color' + (pill.delta > 0 ? ' is-pos' : '');
+      btn.dataset.modDelta = String(pill.delta);
+      btn.style.setProperty('--pill-color', pill.color);
+      btn.textContent = pill.label;
+      btn.title = pill.tooltip || (dicePillsApi ? dicePillsApi.defaultTooltip(pill) : pill.label);
+      container.appendChild(btn);
+    });
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'dice-mod-pill is-clear';
+    clearBtn.dataset.modReset = '1';
+    clearBtn.title = 'Reset modifier to 0';
+    clearBtn.textContent = 'Clear';
+    container.appendChild(clearBtn);
+  }
+  renderDiceModPills();
+  document.getElementById('diceModPills')?.addEventListener('click', (event) => {
+    const btn = event.target.closest?.('button.dice-mod-pill');
+    if (!btn) return;
+    const modInput = document.getElementById('modifier');
+    if (!modInput) return;
+    if (btn.dataset.modReset) {
+      modInput.value = '0';
+    } else {
+      const delta = Number(btn.dataset.modDelta) || 0;
+      const cur = Number(modInput.value) || 0;
+      modInput.value = String(Math.max(-99, Math.min(99, Math.trunc(cur + delta))));
+    }
+    modInput.dispatchEvent(new Event('input', { bubbles: true }));
+    modInput.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   $('#clearDiceHistory').addEventListener('click',clearDiceHistory);
   setupDiceColorControls();
   setupDiceThemeControl();
@@ -4907,6 +4992,7 @@
     if(event.key===DISPLAY_INITIATIVE_VISIBLE_KEY){initiativeDisplayVisible=event.newValue==='true';syncInitiativeDisplayToggle();}
     if(event.key===DISPLAY_DECK_VISIBLE_KEY){deckDisplayVisible=event.newValue==='true';syncDeckDisplayToggle();}
     if(event.key===DISPLAY_DRAMATIC_VISIBLE_KEY){dramaticDisplayVisible=event.newValue==='true';syncDramaticDisplayToggle();}
+    if(event.key===DICE_MOD_PILLS_KEY){renderDiceModPills();}
   });
   async function executeDiceRoll({ isPrivate = false } = {}){
     const rollOpts={isPrivate};

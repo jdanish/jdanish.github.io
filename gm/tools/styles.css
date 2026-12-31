@@ -1966,3 +1966,94 @@ html[data-theme="light"] .clues-net-node.is-party .clues-net-node-shape { fill: 
 .clues-only .clues-panel { display: block !important; min-height: calc(100vh - 64px); border: 0; border-radius: 0; padding: 20px clamp(16px, 3vw, 36px); }
 .clues-only.popout #cluesPopoutBtn { display: none !important; }
 .clues-only.popout .clues-network-stage { height: calc(100vh - 300px); min-height: 460px; }
+
+/* Initiative On Hold */
+.combatant-row.is-on-hold {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(100deg, rgba(245, 158, 11, 0.14), rgba(29, 32, 36, 0.96));
+}
+.row-hold {
+  border: 1px solid #383d46;
+  background: #22262c;
+  color: #cbd5e1;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 11px var(--mono);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.row-hold:hover { border-color: #f59e0b; color: #fde68a; }
+.row-hold.is-active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  font-weight: 700;
+}
+.row-hold[hidden] { display: none; }
+html[data-theme="light"] .combatant-row.is-on-hold {
+  background: #fffbeb;
+  border-color: #f59e0b;
+}
+html[data-theme="light"] .row-hold {
+  background: #edf2f7;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .row-hold.is-active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+/* Dice Quick-Modifier Pills */
+.dice-mod-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dice-mod-pill {
+  border: 1px solid #353940;
+  background: #1b1f26;
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: 600 11px var(--mono);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dice-mod-pill:hover { border-color: var(--acid); color: var(--acid); }
+.dice-mod-pill.is-pos { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+.dice-mod-pill.is-pos:hover { border-color: #34d399; color: #a7f3d0; }
+.dice-mod-pill.is-clear { border-style: dashed; color: var(--muted); }
+.dice-mod-pill.has-custom-color {
+  border-color: color-mix(in srgb, var(--pill-color) 55%, transparent);
+  background: color-mix(in srgb, var(--pill-color) 16%, transparent);
+  color: color-mix(in srgb, var(--pill-color) 85%, #ffffff);
+}
+.dice-mod-pill.has-custom-color:hover {
+  border-color: var(--pill-color);
+  background: color-mix(in srgb, var(--pill-color) 26%, transparent);
+  color: #ffffff;
+}
+html[data-theme="light"] .dice-mod-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .dice-mod-pill.is-pos {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+html[data-theme="light"] .dice-mod-pill.has-custom-color {
+  border-color: color-mix(in srgb, var(--pill-color) 55%, transparent);
+  background: color-mix(in srgb, var(--pill-color) 14%, #ffffff);
+  color: color-mix(in srgb, var(--pill-color) 80%, #0f172a);
+}
+html[data-theme="light"] .dice-mod-pill.has-custom-color:hover {
+  border-color: var(--pill-color);
+  background: color-mix(in srgb, var(--pill-color) 24%, #ffffff);
+  color: #0f172a;
+}

@@ -492,6 +492,11 @@ html[data-theme="light"] .display-doc-body pre {
   background: rgba(242, 95, 92, 0.16);
 }
 
+.display-init-flag.is-hold {
+  color: var(--disp-ace);
+  background: rgba(245, 197, 66, 0.18);
+}
+
 .display-init-now {
   flex: 0 0 7px;
   width: 7px;

@@ -5259,6 +5259,59 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
   height: auto;
   max-height: min(760px, calc(100dvh - 28px));
 }
+.gm-settings-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gm-settings-save-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2, rgba(255, 255, 255, 0.04));
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gm-settings-save-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+.gm-settings-save-badge[data-state="saved"] {
+  color: var(--save-saved-fg, #86d7a2);
+  border-color: var(--save-saved-border, #398253);
+}
+.gm-settings-save-badge[data-state="saved"]::before {
+  background: var(--save-saved-dot, #4ade80);
+}
+.gm-settings-save-badge[data-state="pending"] {
+  color: var(--save-pending-fg, #f0ce77);
+  border-color: var(--save-pending-border, #8e7134);
+}
+.gm-settings-save-badge[data-state="pending"]::before {
+  background: var(--save-pending-dot, #f59e0b);
+}
+.gm-settings-save-badge[data-state="local"] {
+  color: var(--muted);
+  border-color: var(--line);
+}
+.gm-settings-save-badge[data-state="error"] {
+  color: var(--save-error-fg, #ffaaa4);
+  border-color: var(--save-error-border, #a54848);
+}
+.gm-settings-save-badge[data-state="error"]::before {
+  background: var(--save-error-dot, #ef4444);
+}
 .gm-settings-tabs {
   display: flex;
   gap: 8px;

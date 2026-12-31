@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798727736686,
+  "updatedAt": 1798728910553,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -178,8 +178,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9ngrzt_zfo2d",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },
@@ -188,8 +188,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9nhs6g_jvp0f",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },
@@ -198,8 +198,8 @@
       "fromId": "e_my7i43k1_7kl4y",
       "toId": "e_my9nikhm_nb03i",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },
@@ -208,8 +208,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkri0_u6vjw",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },
@@ -218,8 +218,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkkhh_4zu0g",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },
@@ -228,8 +228,8 @@
       "fromId": "e_my7i4diq_li03x",
       "toId": "e_my9nkdke_zuad4",
       "label": "AKA",
-      "direction": "forward",
-      "color": "",
+      "direction": "mutual",
+      "color": "#9ca3af",
       "summary": "",
       "playerSafe": true
     },

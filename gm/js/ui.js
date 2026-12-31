@@ -3476,14 +3476,18 @@
         const matchedIds = new Set(matchedEntries.map((e) => e.id));
         const byId = new Map(raw.entries.map((e) => [e.id, e]));
         byId.set('__the_party__', { id: '__the_party__', kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '' });
+        const normalizeDir = (dir) => (dir === 'mutual' || dir === 'none' ? dir : 'forward');
         const linkTypeColors = new Map();
+        const linkTypeDirections = new Map();
         try {
           const savedTypes = JSON.parse(localStorage.getItem('wildcard-clues-link-types-v1') || 'null');
           if (Array.isArray(savedTypes)) {
             savedTypes.forEach((item) => {
               const lbl = String(item?.label || '').trim().toLowerCase();
+              if (!lbl) return;
               const clr = normalizeHexColor(item?.color);
-              if (lbl && clr) linkTypeColors.set(lbl, clr);
+              if (clr) linkTypeColors.set(lbl, clr);
+              linkTypeDirections.set(lbl, normalizeDir(item?.direction));
             });
           }
         } catch {}
@@ -3498,10 +3502,14 @@
           if (!other) return;
           const label = String(link.label || 'linked to').trim();
           const color = normalizeHexColor(link.color) || linkTypeColors.get(label.toLowerCase()) || '';
+          const linkDirection = link.direction
+            ? normalizeDir(link.direction)
+            : (linkTypeDirections.get(label.toLowerCase()) || 'forward');
           connections.push({
             id: String(link.id || ''),
             label,
             direction: fromMatches ? 'out' : 'in',
+            linkDirection,
             color,
             otherId: String(other.id || ''),
             otherName: String(other.name || 'Unknown'),
@@ -3559,11 +3567,21 @@
         const connColor = normalizeHexColor(conn.color);
         chip.className = `doc-adventure-card-chip${isSelected ? ' is-selected' : ''}${connColor ? ' has-conn-color' : ''}`;
         if (connColor) chip.style.setProperty('--conn-color', connColor);
-        chip.textContent = conn.direction === 'out'
-          ? `${conn.label} → ${conn.otherName}`
-          : `${conn.otherName} (${conn.label})`;
+        const linkDir = conn.linkDirection === 'mutual' || conn.linkDirection === 'none'
+          ? conn.linkDirection
+          : 'forward';
+        const dirLabel = linkDir === 'mutual' ? 'mutual' : (linkDir === 'none' ? 'undirected' : 'one-way');
+        if (linkDir === 'mutual') {
+          chip.textContent = `${conn.label} ↔ ${conn.otherName}`;
+        } else if (linkDir === 'none') {
+          chip.textContent = `${conn.label} — ${conn.otherName}`;
+        } else {
+          chip.textContent = conn.direction === 'out'
+            ? `${conn.label} → ${conn.otherName}`
+            : `${conn.otherName} ${conn.label} → this`;
+        }
         chip.setAttribute('aria-expanded', String(isSelected));
-        chip.title = isSelected ? 'Hide connection summary' : 'Show connection summary';
+        chip.title = `${isSelected ? 'Hide' : 'Show'} connection summary (${dirLabel})`;
         chip.addEventListener('click', () => {
           selectedKey = isSelected ? '' : key;
           renderContents();

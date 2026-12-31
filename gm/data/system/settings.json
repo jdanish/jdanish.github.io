@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "toolsTabConfig": {
+    "order": [
+      "initiative",
+      "dice",
+      "deck",
+      "adventure-deck",
+      "chase",
+      "dramatic",
+      "clues",
+      "external-links"
+    ],
+    "hidden": []
+  },
+  "diceModPills": [
+    {
+      "label": "Mod +1",
+      "delta": 1,
+      "color": "#34d399",
+      "tooltip": "Minor bonus"
+    },
+    {
+      "label": "Mod -1",
+      "delta": -1,
+      "color": "#34d399",
+      "tooltip": "Minor penalty"
+    },
+    {
+      "label": "Wound −1",
+      "delta": -1,
+      "color": "#ef4444",
+      "tooltip": "Add -1 for a Wound"
+    },
+    {
+      "label": "Fatigue −1",
+      "delta": -1,
+      "color": "#f59e0b",
+      "tooltip": "Add -1 for Fatigue"
+    },
+    {
+      "label": "MAP −2",
+      "delta": -2,
+      "color": "#fb923c",
+      "tooltip": "Add -2 (e.g. 2 actions / light cover)"
+    },
+    {
+      "label": "MAP −4",
+      "delta": -4,
+      "color": "#f87171",
+      "tooltip": "Add -4 (e.g. 3 actions / heavy cover)"
+    },
+    {
+      "label": "Cover −2",
+      "delta": -2,
+      "color": "#94a3b8",
+      "tooltip": "Add -2 for cover or dim light"
+    },
+    {
+      "label": "Cover −4",
+      "delta": -4,
+      "color": "#64748b",
+      "tooltip": "Add -4 for heavy cover or darkness"
+    },
+    {
+      "label": "Wild +2",
+      "delta": 2,
+      "color": "#34d399",
+      "tooltip": "Add +2 (e.g. Wild Attack / The Drop)"
+    }
+  ],
+  "clueStatusOptions": {
+    "pc": [
+      "Active",
+      "Injured",
+      "Missing",
+      "Retired",
+      "Dead"
+    ],
+    "npc": [
+      "Unknown",
+      "Neutral",
+      "Ally",
+      "Suspect",
+      "Hostile",
+      "Missing",
+      "Dead"
+    ],
+    "monster": [
+      "Unknown",
+      "Active",
+      "Hostile",
+      "Injured",
+      "Fled",
+      "Defeated"
+    ],
+    "clue": [
+      "Hidden",
+      "Found",
+      "Verified",
+      "Red Herring",
+      "Resolved"
+    ],
+    "faction": [
+      "Unknown",
+      "Neutral",
+      "Allied",
+      "Rival",
+      "Hostile"
+    ],
+    "location": [
+      "Unvisited",
+      "Discovered",
+      "Safe",
+      "Dangerous",
+      "Cleared"
+    ]
+  },
+  "clueLinkTypes": [
+    {
+      "label": "works for",
+      "color": "#60a5fa",
+      "direction": "forward"
+    },
+    {
+      "label": "suspects",
+      "color": "#f59e0b",
+      "direction": "forward"
+    },
+    {
+      "label": "hides",
+      "color": "#a78bfa",
+      "direction": "forward"
+    },
+    {
+      "label": "located at",
+      "color": "#34d399",
+      "direction": "forward"
+    },
+    {
+      "label": "points to",
+      "color": "#38bdf8",
+      "direction": "forward"
+    },
+    {
+      "label": "leads to",
+      "color": "#22d3ee",
+      "direction": "forward"
+    },
+    {
+      "label": "knows",
+      "color": "#8cb5ee",
+      "direction": "mutual"
+    },
+    {
+      "label": "allied with",
+      "color": "#4ade80",
+      "direction": "mutual"
+    },
+    {
+      "label": "rival",
+      "color": "#f87171",
+      "direction": "mutual"
+    },
+    {
+      "label": "owes",
+      "color": "#fb923c",
+      "direction": "forward"
+    },
+    {
+      "label": "linked to",
+      "color": "#9ca3af",
+      "direction": "none"
+    },
+    {
+      "label": "Part of",
+      "color": "#14a92d",
+      "direction": "forward"
+    },
+    {
+      "label": "AKA",
+      "color": "#9ca3af",
+      "direction": "mutual"
+    }
+  ]
+}

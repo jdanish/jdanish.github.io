@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v195-20261231">
-  <link rel="stylesheet" href="map.css?v=gm-v195-20261231">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v202-20261231">
+  <link rel="stylesheet" href="map.css?v=gm-v202-20261231">
 </head>
 <body>
   <main class="map-app">
@@ -114,6 +114,11 @@
           <button class="tool-button active" data-mode="fog-paint" type="button" aria-pressed="true" title="Paint opaque darkness over the map">◼ <span>Paint fog</span></button>
           <button class="tool-button" data-mode="fog-erase" type="button" aria-pressed="false" title="Erase painted fog to reveal the map">⌫ <span>Erase fog</span></button>
           <label class="map-width fog-brush-control"><span>Brush</span><input id="fogWidth" type="range" min="12" max="240" step="4" value="84" aria-label="Fog brush size"><output id="fogWidthValue">84 px</output></label>
+          <span class="control-divider" aria-hidden="true"></span>
+          <button class="tool-button" data-mode="fog-rect" type="button" aria-pressed="false" title="Drag a rectangle to hide or reveal a room">▭ <span>Rect</span></button>
+          <button class="tool-button" data-mode="fog-poly" type="button" aria-pressed="false" title="Click vertices to hide or reveal a polygon (double-click or Enter to finish, Esc to cancel)">⬠ <span>Polygon</span></button>
+          <label class="atmosphere-field fog-shape-action" title="Action for Rect and Polygon fog tools"><span>Shape</span><select id="fogShapeAction" aria-label="Shape fog action"><option value="paint">Hide</option><option value="erase">Reveal</option></select></label>
+          <span class="control-divider" aria-hidden="true"></span>
           <label class="map-width fog-brush-control"><span>Darkness</span><input id="fogOpacity" type="range" min="20" max="100" step="5" value="100" aria-label="Fog darkness"><output id="fogOpacityValue">100%</output></label>
           <button class="tool-button danger-action" id="clearFog" type="button" title="Remove all fog from this scene">Clear fog</button>
         </section>
@@ -204,6 +209,7 @@
       </div>
       <div class="token-quick-divider" id="tokenQuickDivider"></div>
       <div class="token-quick-actions token-quick-edit-actions">
+        <button class="tool-button" id="tokenQuickHidden" type="button" disabled aria-pressed="false" title="Hide or show this token for players and Display">👁 Hide</button>
         <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
         <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete</button>
       </div>
@@ -225,6 +231,7 @@
         </div>
         <label>Label<input id="tokenName" maxlength="32" placeholder="e.g. Jean Grayson" required></label>
         <div class="token-fields"><label>Kind<select id="tokenKind"><option value="person">Character</option><option value="monster">Monster</option><option value="custom">Other</option></select></label><label>Token color<input id="tokenColor" type="color" value="#497fb9"></label></div>
+        <label class="grid-toggle token-hidden-toggle"><input id="tokenHidden" type="checkbox"> Hide from players &amp; Display</label>
         <div class="token-portrait-field">
           <span class="token-portrait-label">Portrait or icon <span class="optional">optional</span></span>
           <div class="token-portrait-row">
@@ -432,6 +439,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v195-20261231"></script>
+  <script src="map.js?v=gm-v202-20261231"></script>
 </body>
 </html>

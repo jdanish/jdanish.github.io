@@ -841,6 +841,7 @@
         id: String(link.id || ''),
         label: String(link.label || 'linked to').trim(),
         direction,
+        linkDirection: appearance.direction,
         color: appearance.color,
         otherId: String(other.id || ''),
         otherName: String(other.name || 'Unknown'),

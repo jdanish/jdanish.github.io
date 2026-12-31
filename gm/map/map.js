@@ -62,10 +62,17 @@
   }
   let scene = normalizeSceneState(initial), mode = 'select', selectedId = null, currentStroke = null;
   let currentFogStroke = null;
+  let fogRectDraft = null;
+  let fogPolyDraft = null;
+  let movementTrail = null;
+  let movementTrailTimer = 0;
   let pointer = null, calibration = null, saveTimer = 0, db = null, mapSavePending = false;
   let mapPings = [];
+  let pingRipples = [];
   let mapPingActive = false, mapPingId = '', mapPingPreviewId = '', mapPingPendingPoint = null, mapPingLastPoint = null, mapPingLastSentAt = 0, mapPingTimer = 0;
   let mapPingQueue = Promise.resolve();
+  const seenRemotePingIds = new Set();
+  let displayWindowOpen = false, displayWindowExpiryTimer = 0;
   let openTokenCandidates = [], pendingPin = null, rulerMeasure = null, loadedScenePath = '', loadedSceneName = '';
   const undoStack = [], redoStack = [];
   let lastHistorySnapshot = null;
@@ -358,8 +365,16 @@
     updateAmbientAudioToggleUI();
     ensureAnimationLoop();
   }
+  function hasActivePingRipples() {
+    const now = Date.now();
+    return pingRipples.some((r) => Number(r.rippleUntil) > now);
+  }
+  function hasActiveMapPings() {
+    const now = Date.now();
+    return mapPings.some((p) => Number(p.expiresAt) > now);
+  }
   function needsAnimation() {
-    return (scene.atmosphere?.particles && scene.atmosphere.particles !== 'none') || hasPulsingTokens();
+    return (scene.atmosphere?.particles && scene.atmosphere.particles !== 'none') || hasPulsingTokens() || hasActivePingRipples() || hasActiveMapPings();
   }
   function animationStep(now) {
     if (!needsAnimation()) { animationRafId = 0; lastAnimTime = 0; return; }
@@ -368,7 +383,7 @@
     if (scene.atmosphere?.particles && scene.atmosphere.particles !== 'none') {
       drawAtmosphereParticles(dt, now);
     }
-    if (hasPulsingTokens()) render();
+    if (hasPulsingTokens() || hasActivePingRipples() || hasActiveMapPings()) render();
     animationRafId = requestAnimationFrame(animationStep);
   }
   function ensureAnimationLoop() {
@@ -1340,12 +1355,14 @@
     let lan = hostGM()?.lan;
     if (!lan?.me && await waitForLanUser()) lan = hostGM()?.lan;
     if (lan?.me) {
-      $('mapPingButton').hidden = false;
+      updateMapPingButtonVisibility();
       let seedSharedMap = false;
       try {
         const result = await lan.api('/api/map');
         const pingResult = await lan.api('/api/map-pings');
         mapPings = Array.isArray(pingResult.pings) ? pingResult.pings : [];
+        seenRemotePingIds.clear();
+        mapPings.forEach((p) => { if (p?.id) seenRemotePingIds.add(p.id); });
         const stored = result.scene;
         if (stored && Object.keys(stored).length) scene = normalizeSceneState(stored);
         else if (lan.me.role === 'gm') {
@@ -1381,7 +1398,7 @@
         if ($('ambientAudioToggle')) $('ambientAudioToggle').disabled = false;
         if ($('atmosphereVolume')) $('atmosphereVolume').disabled = false;
         document.querySelectorAll('.soundboard-group [data-sfx]').forEach((control) => { control.disabled = false; });
-        $('mapPingButton').disabled = false;
+        updateMapPingButtonVisibility();
         $('undoButton').disabled = true; $('redoButton').disabled = true; $('clearAll').disabled = true;
         document.querySelectorAll('#templatesControlsPanel button').forEach((control) => { control.disabled = false; });
         document.querySelectorAll('#drawControlsPanel [data-mode="draw"], #drawControlsPanel [data-mode="erase"], #drawControlsPanel #inkColor, #drawControlsPanel #inkWidth, #drawControlsPanel #clearDrawing').forEach((control) => { control.disabled = false; });
@@ -1416,6 +1433,16 @@
         try {
           const result = await lan.api('/api/map-pings');
           let nextPings = Array.isArray(result.pings) ? result.pings : [];
+          const nextRemoteIds = new Set();
+          nextPings.forEach((p) => {
+            if (!p?.id) return;
+            nextRemoteIds.add(p.id);
+            if (p.id !== mapPingId && p.id !== mapPingPreviewId && !seenRemotePingIds.has(p.id)) {
+              spawnPingRipple({ x: Number(p.x), y: Number(p.y) }, p.role || 'player', p.name || 'Player', false);
+            }
+          });
+          seenRemotePingIds.forEach((id) => { if (!nextRemoteIds.has(id)) seenRemotePingIds.delete(id); });
+          nextRemoteIds.forEach((id) => seenRemotePingIds.add(id));
           const localPreview = mapPingActive ? mapPings.find((ping) => ping.id === mapPingPreviewId) : null;
           if (localPreview) {
             if (mapPingId) nextPings = nextPings.filter((ping) => ping.id !== mapPingId);
@@ -1449,6 +1476,7 @@
     scene = normalizeSceneState(scene);
     resetHistory();
     setZoom(scene.zoom || 0.7, false); fitMarkersToGrid(); syncSceneUI(); render(); $('gridVisible').checked = scene.gridVisible !== false; renderObjectPalette(); updateEmptyHint(); refreshTokenStatuses();
+    updateMapPingButtonVisibility();
     syncSceneDataControls(); refreshSavedScenes();
   }
   function serializeScene() { return JSON.stringify(scene); }
@@ -1461,7 +1489,7 @@
       objectIcons: (scene.objectIcons || []).map((item) => ({ ...item })),
       markers: (scene.markers || []).map((marker) => ({ ...marker })),
       strokes: (scene.strokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
-      fogStrokes: (scene.fogStrokes || []).map((stroke) => ({ ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) })),
+      fogStrokes: (scene.fogStrokes || []).map((stroke) => stroke.kind === 'rect' ? { ...stroke } : { ...stroke, points: (stroke.points || []).map((point) => ({ ...point })) }),
     };
     delete copy.lastFx;
     return copy;
@@ -1616,17 +1644,64 @@
     const strokes = currentFogStroke ? [...(scene.fogStrokes || []), currentFogStroke] : (scene.fogStrokes || []);
     fogCtx.clearRect(0, 0, W, H);
     strokes.forEach((stroke) => {
+      fogCtx.globalCompositeOperation = stroke.tool === 'erase' ? 'destination-out' : 'source-over';
+      fogCtx.globalAlpha = stroke.tool === 'erase' ? 1 : Math.max(.2, Math.min(1, Number(stroke.opacity) || .9));
+      fogCtx.fillStyle = '#101318';
+      fogCtx.strokeStyle = '#101318';
+      if (stroke.kind === 'rect') {
+        fogCtx.fillRect(Number(stroke.x) || 0, Number(stroke.y) || 0, Number(stroke.w) || 0, Number(stroke.h) || 0);
+        return;
+      }
+      if (stroke.kind === 'poly') {
+        if (!stroke.points || stroke.points.length < 3) return;
+        fogCtx.beginPath();
+        fogCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
+        stroke.points.slice(1).forEach((point) => fogCtx.lineTo(point.x, point.y));
+        fogCtx.closePath();
+        fogCtx.fill();
+        return;
+      }
       if (!stroke.points?.length) return;
       fogCtx.beginPath(); fogCtx.moveTo(stroke.points[0].x, stroke.points[0].y);
       stroke.points.slice(1).forEach((point) => fogCtx.lineTo(point.x, point.y));
       if (stroke.points.length === 1) fogCtx.lineTo(stroke.points[0].x + .1, stroke.points[0].y + .1);
-      fogCtx.globalCompositeOperation = stroke.tool === 'erase' ? 'destination-out' : 'source-over';
-      fogCtx.globalAlpha = stroke.tool === 'erase' ? 1 : Math.max(.2, Math.min(1, Number(stroke.opacity) || .9));
-      fogCtx.strokeStyle = '#101318'; fogCtx.lineWidth = Math.max(8, Number(stroke.width) || 84);
+      fogCtx.lineWidth = Math.max(8, Number(stroke.width) || 84);
       fogCtx.lineCap = 'round'; fogCtx.lineJoin = 'round'; fogCtx.stroke();
     });
     fogCtx.globalCompositeOperation = 'source-over'; fogCtx.globalAlpha = 1;
     ctx.drawImage(fogCanvas, 0, 0);
+    if (fogRectDraft) {
+      const { start, end, tool } = fogRectDraft;
+      const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x), h = Math.abs(end.y - start.y);
+      ctx.save();
+      ctx.fillStyle = tool === 'erase' ? 'rgba(96, 165, 250, 0.22)' : 'rgba(16, 19, 24, 0.42)';
+      ctx.strokeStyle = tool === 'erase' ? '#60a5fa' : '#f59e0b';
+      ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]);
+      ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
+    if (fogPolyDraft && fogPolyDraft.points.length) {
+      const { points, hover, tool } = fogPolyDraft;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      points.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
+      if (hover) ctx.lineTo(hover.x, hover.y);
+      if (points.length >= 2) {
+        ctx.fillStyle = tool === 'erase' ? 'rgba(96, 165, 250, 0.18)' : 'rgba(16, 19, 24, 0.35)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = tool === 'erase' ? '#60a5fa' : '#f59e0b';
+      ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]);
+      ctx.stroke(); ctx.setLineDash([]);
+      points.forEach((p, idx) => {
+        ctx.beginPath(); ctx.arc(p.x, p.y, idx === 0 ? 7 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 0 ? '#ffd36a' : '#fff'; ctx.fill();
+        ctx.strokeStyle = '#101318'; ctx.lineWidth = 1.5; ctx.stroke();
+      });
+      ctx.restore();
+    }
   }
   function applyMarkerShadow(blur = 10, offsetY = 4) {
     ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
@@ -1829,13 +1904,42 @@
       }
     });
   }
+  function isPlayerFacingView() {
+    return isDisplayMode || hostGM()?.lan?.me?.role === 'player';
+  }
+  function isMarkerHiddenFromView(marker) {
+    return Boolean(marker?.hidden && isPlayerFacingView());
+  }
+  function drawHiddenBadge(marker) {
+    const { w, h } = markerDimensions(marker);
+    const bx = marker.x - w / 2 + 6;
+    const by = marker.y - h / 2 + 6;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.arc(marker.x, marker.y, Math.max(w, h) / 2 + 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#0f172ae8';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = '13px "Apple Color Emoji","Segoe UI Emoji",system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🙈', bx, by + 0.5);
+    ctx.restore();
+  }
   function drawMarkers() {
     scene.markers.forEach((marker) => {
+      if (isMarkerHiddenFromView(marker)) return;
+      const showGmHidden = Boolean(marker.hidden && !isPlayerFacingView());
+      if (showGmHidden) { ctx.save(); ctx.globalAlpha = 0.45; }
       if (marker.kind === 'template') drawTemplate(marker);
       else if (marker.kind === 'token') drawToken(marker);
       else if (marker.kind === 'shape') drawShape(marker);
       else if (marker.kind === 'pin') drawPin(marker);
       else drawObject(marker);
+      if (showGmHidden) { ctx.restore(); drawHiddenBadge(marker); }
       if (selectedId === marker.id && marker.kind !== 'template') drawResizeHandle(marker);
     });
   }
@@ -1850,17 +1954,36 @@
     ctx.restore();
   }
   function render() {
-    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawRuler();
+    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawMovementTrail(); drawRuler();
     if (calibration?.points?.length === 1) { const point = calibration.points[0]; ctx.save(); ctx.fillStyle = '#ffedac'; ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   }
   function drawMapPings() {
     const now = Date.now();
+    pingRipples = pingRipples.filter((r) => Number(r.rippleUntil) > now);
+    pingRipples.forEach((ripple) => {
+      const color = ripple.role === 'gm' ? '#ffd36a' : '#62b5ff';
+      const dur = Math.max(1, Number(ripple.rippleDuration) || 1050);
+      const rippleAge = Math.max(0, now - Number(ripple.rippleStartedAt || (ripple.rippleUntil - dur)));
+      const t = Math.min(1, rippleAge / dur);
+      ctx.save();
+      [0, 0.22].forEach((delay) => {
+        const lt = (t - delay) / (1 - delay);
+        if (lt <= 0 || lt >= 1) return;
+        ctx.globalAlpha = (1 - lt) * 0.9;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.5, 4.5 * (1 - lt));
+        ctx.beginPath();
+        ctx.arc(ripple.x, ripple.y, 10 + lt * 78, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.restore();
+    });
     const visible = mapPings.filter((ping) => Number(ping.expiresAt) > now);
     visible.forEach((ping, index) => {
+      const color = ping.role === 'gm' ? '#ffd36a' : '#62b5ff';
       const age = Math.max(0, now - Number(ping.createdAt || now));
       const remaining = Math.max(0, Math.min(1, (Number(ping.expiresAt) - now) / 1800));
       const pulse = 13 + ((age % 900) / 900) * 14;
-      const color = ping.role === 'gm' ? '#ffd36a' : '#62b5ff';
       const label = String(ping.name || 'Player').slice(0, 50);
       const labelX = Math.min(W - 12, Math.max(12, Number(ping.x) + 22));
       const labelY = Math.max(20, Number(ping.y) - 20 - (index % 3) * 22);
@@ -1878,11 +2001,25 @@
   }
   function renderLocalMapPing(point) {
     const lan = hostGM()?.lan;
-    if (!lan?.me) return;
     const localId = mapPingPreviewId;
-    mapPings = mapPings.filter((ping) => ping.id !== localId && ping.id !== mapPingId);
-    mapPings.push({ id: localId, x: point.x, y: point.y, name: lan.me.name, role: lan.me.role, createdAt: Date.now(), expiresAt: Date.now() + 1800 });
+    const now = Date.now();
+    const existing = mapPings.find((ping) => ping.id === localId);
+    const ping = {
+      id: localId,
+      x: point.x,
+      y: point.y,
+      name: lan?.me?.name || 'GM',
+      role: lan?.me?.role || 'gm',
+      createdAt: existing?.createdAt || now,
+      expiresAt: now + 1800,
+    };
+    mapPings = mapPings.filter((p) => p.id !== localId && p.id !== mapPingId);
+    mapPings.push(ping);
+    ensureAnimationLoop();
     render();
+    if (!isDisplayMode && !lan?.me) {
+      try { displayChannel?.postMessage({ type: 'map-ping-update', ping }); } catch {}
+    }
   }
   function flushMapPingUpdate(point) {
     const lan = hostGM()?.lan;
@@ -1900,19 +2037,40 @@
       }
     }).catch((error) => { if (mapPingActive) status(`Map ping update failed: ${error.message || error}`); });
   }
+  function spawnPingRipple(point, role = 'gm', name = 'GM', broadcast = true) {
+    const now = Date.now();
+    const duration = 1050;
+    pingRipples = pingRipples.filter((r) => Number(r.rippleUntil) > now);
+    pingRipples.push({
+      id: `ripple-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      x: point.x,
+      y: point.y,
+      role,
+      name,
+      rippleStartedAt: now,
+      rippleDuration: duration,
+      rippleUntil: now + duration,
+    });
+    ensureAnimationLoop();
+    render();
+    if (broadcast && !isDisplayMode) {
+      try { displayChannel?.postMessage({ type: 'map-ping-ripple', x: point.x, y: point.y, role, name }); } catch {}
+    }
+  }
   function startMapPing(point) {
     const lan = hostGM()?.lan;
-    if (!lan?.me) return;
+    spawnPingRipple(point, lan?.me?.role || 'gm', lan?.me?.name || 'GM', true);
     mapPingActive = true; mapPingId = '';
     mapPingLastPoint = point;
     mapPingPreviewId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     renderLocalMapPing(point);
-    flushMapPingUpdate(point);
+    if (lan?.me) flushMapPingUpdate(point);
   }
   function moveMapPing(point) {
     if (!mapPingActive) return;
     mapPingLastPoint = point;
     renderLocalMapPing(point);
+    if (!hostGM()?.lan?.me) return;
     mapPingPendingPoint = point;
     if (mapPingTimer) return;
     mapPingTimer = window.setTimeout(() => {
@@ -1927,9 +2085,13 @@
     mapPingActive = false;
     clearTimeout(mapPingTimer); mapPingTimer = 0; mapPingPendingPoint = null;
     mapPingLastPoint = null;
-    mapPings = mapPings.filter((ping) => ping.id !== mapPingPreviewId && ping.id !== mapPingId);
+    const previewId = mapPingPreviewId;
+    mapPings = mapPings.filter((ping) => ping.id !== previewId && ping.id !== mapPingId);
     render();
     const lan = hostGM()?.lan;
+    if (!isDisplayMode && !lan?.me && previewId) {
+      try { displayChannel?.postMessage({ type: 'map-ping-clear', id: previewId }); } catch {}
+    }
     mapPingQueue = mapPingQueue.catch(() => {}).then(async () => {
       const id = mapPingId;
       mapPingId = ''; mapPingPreviewId = '';
@@ -1937,24 +2099,34 @@
     }).catch(() => {});
   }
   function formatMeasure(value) { return Number(value.toFixed(1)).toString(); }
-  function drawRuler() {
-    if (!rulerMeasure) return;
-    const { start, end } = rulerMeasure, distance = Math.hypot(end.x - start.x, end.y - start.y);
+  function drawDistanceLine(start, end, { color = '#ffd36a', alpha = 1 } = {}) {
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    if (distance < 4) return;
     const inches = distance / Math.max(8, Number(scene.grid.spacing) || 60);
     const yards = inches * (Number(scene.scale?.yardsPerSquare) || 2);
     const label = `${formatMeasure(inches)} in · ${formatMeasure(yards)} yd`;
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([10, 7]);
     ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y);
     ctx.strokeStyle = '#111820'; ctx.lineWidth = 8; ctx.stroke();
-    ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]);
-    [start, end].forEach((point) => { ctx.beginPath(); ctx.arc(point.x, point.y, 7, 0, Math.PI * 2); ctx.fillStyle = '#ffd36a'; ctx.fill(); ctx.strokeStyle = '#111820'; ctx.lineWidth = 2; ctx.stroke(); });
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]);
+    [start, end].forEach((point) => { ctx.beginPath(); ctx.arc(point.x, point.y, 7, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#111820'; ctx.lineWidth = 2; ctx.stroke(); });
     const midX = (start.x + end.x) / 2, midY = (start.y + end.y) / 2;
     ctx.font = '700 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const labelWidth = ctx.measureText(label).width + 18;
     ctx.fillStyle = '#101216ed'; ctx.beginPath(); ctx.roundRect(midX - labelWidth / 2, midY - 30, labelWidth, 25, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, midX, midY - 17);
     ctx.restore();
+  }
+  function drawMovementTrail() {
+    if (!movementTrail) return;
+    if (movementTrail.expiresAt && Date.now() > movementTrail.expiresAt) { movementTrail = null; return; }
+    drawDistanceLine(movementTrail.start, movementTrail.end, { color: '#60a5fa', alpha: 0.92 });
+  }
+  function drawRuler() {
+    if (!rulerMeasure) return;
+    drawDistanceLine(rulerMeasure.start, rulerMeasure.end, { color: '#ffd36a', alpha: 1 });
   }
   function canvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
@@ -1963,6 +2135,7 @@
   function nearestMarker(point, tokensOnly = false) {
     for (let index = scene.markers.length - 1; index >= 0; index--) {
       const marker = scene.markers[index];
+      if (isMarkerHiddenFromView(marker)) continue;
       if (tokensOnly && !['token', 'template'].includes(marker.kind)) continue;
       if (marker.kind === 'template') { if (templateContains(marker, point)) return marker; else continue; }
       if (marker.kind === 'shape' || marker.kind === 'object') {
@@ -2047,6 +2220,27 @@
       currentFogStroke = { tool: mode === 'fog-erase' ? 'erase' : 'paint', width: Number($('fogWidth').value) || 84, opacity: (Number($('fogOpacity').value) || 100) / 100, points: [point] };
       updateEmptyHint(); canvas.setPointerCapture(event.pointerId); render(); event.preventDefault(); return;
     }
+    if (mode === 'fog-rect') {
+      const tool = $('fogShapeAction')?.value === 'erase' ? 'erase' : 'paint';
+      fogRectDraft = { start: point, end: point, tool, opacity: (Number($('fogOpacity').value) || 100) / 100 };
+      pointer = { kind: 'fog-rect' };
+      render(); event.preventDefault(); return;
+    }
+    if (mode === 'fog-poly') {
+      const tool = $('fogShapeAction')?.value === 'erase' ? 'erase' : 'paint';
+      if (!fogPolyDraft) {
+        fogPolyDraft = { points: [point], hover: point, tool, opacity: (Number($('fogOpacity').value) || 100) / 100 };
+      } else {
+        const first = fogPolyDraft.points[0];
+        if (fogPolyDraft.points.length >= 3 && Math.hypot(point.x - first.x, point.y - first.y) <= 22) {
+          finishFogPoly();
+          event.preventDefault(); return;
+        }
+        fogPolyDraft.points.push(point);
+        fogPolyDraft.hover = point;
+      }
+      render(); event.preventDefault(); return;
+    }
     const selected = scene.markers.find((item) => item.id === selectedId);
     if (selected && selected.kind !== 'template' && hostGM()?.lan?.me?.role !== 'player') {
       const { w, h } = markerDimensions(selected);
@@ -2069,6 +2263,12 @@
     selectedId = marker?.id || null;
     updateSelectedColorControl();
     if (marker) {
+      clearTimeout(movementTrailTimer);
+      if (marker.kind === 'token') {
+        movementTrail = { start: { x: marker.x, y: marker.y }, end: { x: marker.x, y: marker.y }, expiresAt: 0 };
+      } else {
+        movementTrail = null;
+      }
       pointer = { kind: 'marker', marker, dx: point.x - marker.x, dy: point.y - marker.y, startX: point.x, startY: point.y, didMove: false, longPressTimer: 0 };
       if (event.pointerType === 'touch' && mode === 'select' && hostGM()?.lan?.me?.role !== 'player') {
         const targetMarker = marker;
@@ -2093,15 +2293,23 @@
       setZoom(pinchStart.zoom * distance / pinchStart.distance, true, anchor); return;
     }
     if (pointer?.kind === 'ping') { moveMapPing(canvasPoint(event)); return; }
+    if (mode === 'fog-poly' && fogPolyDraft && !pointer) {
+      fogPolyDraft.hover = canvasPoint(event); render(); return;
+    }
     if (!pointer && !currentStroke && !currentFogStroke) return;
     const point = canvasPoint(event);
+    if (pointer?.kind === 'fog-rect' && fogRectDraft) { fogRectDraft.end = point; render(); return; }
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
     else if (pointer?.kind === 'marker') {
       if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 6) {
         pointer.didMove = true;
         if (pointer.longPressTimer) { clearTimeout(pointer.longPressTimer); pointer.longPressTimer = 0; }
       }
-      pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render();
+      pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy;
+      if (pointer.marker.kind === 'token' && movementTrail) {
+        movementTrail.end = { x: pointer.marker.x, y: pointer.marker.y };
+      }
+      render();
     }
     else if (pointer?.kind === 'resize') {
       const maxDim = scene.grid.spacing * (pointer.marker.kind === 'shape' || pointer.marker.kind === 'object' ? 12 : 4);
@@ -2143,29 +2351,67 @@
     workspace.classList.remove('panning');
     if (currentStroke) { scene.strokes.push(currentStroke); currentStroke = null; updateEmptyHint(); saveSoon(); }
     if (currentFogStroke) { scene.fogStrokes ||= []; scene.fogStrokes.push(currentFogStroke); currentFogStroke = null; updateEmptyHint(); saveSoon(); }
+    if (pointer?.kind === 'fog-rect' && fogRectDraft) {
+      const { start, end, tool, opacity } = fogRectDraft;
+      const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x), h = Math.abs(end.y - start.y);
+      fogRectDraft = null;
+      if (w >= 6 && h >= 6) {
+        scene.fogStrokes ||= [];
+        scene.fogStrokes.push({ kind: 'rect', tool, opacity, x, y, w, h });
+        updateEmptyHint(); saveSoon();
+      }
+      render();
+    }
     const completedPointer = pointer;
+    if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'token' && completedPointer.didMove && movementTrail) {
+      movementTrail.expiresAt = Date.now() + 4000;
+      clearTimeout(movementTrailTimer);
+      movementTrailTimer = window.setTimeout(() => { movementTrail = null; render(); }, 4050);
+    } else if (completedPointer?.kind === 'marker' && !completedPointer.didMove) {
+      movementTrail = null;
+    }
     if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
     if (completedPointer?.kind === 'ping') releaseMapPing();
     if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && !completedPointer.longPressed && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
     if (completedPointer?.kind === 'ruler') render();
   }
+  function finishFogPoly() {
+    if (!fogPolyDraft || fogPolyDraft.points.length < 3) { fogPolyDraft = null; render(); return; }
+    scene.fogStrokes ||= [];
+    scene.fogStrokes.push({ kind: 'poly', tool: fogPolyDraft.tool, opacity: fogPolyDraft.opacity, points: fogPolyDraft.points.map((p) => ({ ...p })) });
+    fogPolyDraft = null;
+    updateEmptyHint(); render(); saveSoon();
+  }
   canvas.addEventListener('pointerup', stopPointer); canvas.addEventListener('pointercancel', stopPointer);
-  canvas.addEventListener('dblclick', (event) => { if (hostGM()?.lan?.me?.role === 'player') return; if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) openMarkerEditor(marker); } });
+  canvas.addEventListener('dblclick', (event) => {
+    if (hostGM()?.lan?.me?.role === 'player') return;
+    if (mode === 'fog-poly' && fogPolyDraft) { event.preventDefault(); finishFogPoly(); return; }
+    if (mode === 'select') { const marker = nearestMarker(canvasPoint(event)); if (marker) openMarkerEditor(marker); }
+  });
 
   function setMode(next) {
     if (next !== 'place-pin') pendingPin = null;
     if (next !== 'ruler') rulerMeasure = null;
     if (!['fog-paint', 'fog-erase'].includes(next)) currentFogStroke = null;
+    if (next !== 'fog-rect') fogRectDraft = null;
+    if (next !== 'fog-poly') fogPolyDraft = null;
     mode = next; workspace.dataset.mode = next;
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
     $('addPinButton').classList.toggle('active', next === 'place-pin');
     updateEmptyHint(); render();
-    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Hold and move on the map to show everyone your pointer.' : next === 'shift-bg' ? 'Use arrow keys to shift the background image (hold Shift for 10 px steps). Press Esc when done.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog to reveal areas.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
+    status(next === 'draw' ? 'Draw on the map. Change ink color and width above.' : next === 'erase' ? 'Erase removes drawing strokes near the pointer.' : next === 'pan' ? 'Drag the map to move around. Use zoom controls to change its size.' : next === 'ruler' ? 'Drag between two points to measure distance. The ruler shows grid inches and Savage Worlds yards.' : next === 'ping' ? 'Click for a ripple ping, or hold and move on the map to show everyone your pointer.' : next === 'shift-bg' ? 'Use arrow keys to shift the background image (hold Shift for 10 px steps). Press Esc when done.' : next === 'fog-paint' ? 'Paint darkness over the map. Switch to Erase fog, Rect, or Polygon to hide or reveal rooms.' : next === 'fog-erase' ? 'Erase fog to reveal the map beneath it.' : next === 'fog-rect' ? 'Drag a rectangle to hide or reveal a room using the Shape action.' : next === 'fog-poly' ? 'Click vertices to outline a polygon; double-click, press Enter, or click the first point to finish (Esc cancels).' : next === 'place-pin' ? 'Tap the map to place your pin.' : 'Drag a marker to move it; drag its lower-right handle to resize. Double-click a marker to edit its label.');
   }
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
   // Shift-bg mode nudges the background image for grid alignment (1 px steps, 10 px with Shift, Esc exits).
   document.addEventListener('keydown', (event) => {
+    if (mode === 'fog-poly' && fogPolyDraft) {
+      const target = event.target;
+      if (target && (target.matches?.('input, textarea, select') || target.isContentEditable)) return;
+      if (event.key === 'Enter') { event.preventDefault(); finishFogPoly(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); fogPolyDraft = null; render(); return; }
+    }
     if (mode !== 'shift-bg') return;
     const target = event.target;
     if (target && (target.matches?.('input, textarea, select') || target.isContentEditable)) return;
@@ -2260,7 +2506,17 @@
   $('clearDrawing').addEventListener('click', () => { if (!scene.strokes.length || !confirm('Clear all sketch strokes from this map?')) return; scene.strokes = []; updateEmptyHint(); render(); saveSoon(); });
   $('fogWidth').addEventListener('input', (event) => { $('fogWidthValue').value = `${event.target.value} px`; });
   $('fogOpacity').addEventListener('input', (event) => { $('fogOpacityValue').value = `${event.target.value}%`; });
-  $('clearFog').addEventListener('click', () => { if (!scene.fogStrokes?.length || !confirm('Clear all fog from this scene?')) return; scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately(); });
+  $('clearFog').addEventListener('click', async () => {
+    if (!scene.fogStrokes?.length) return;
+    const confirmed = await confirmMapAction({
+      title: 'Clear fog',
+      message: 'Clear all fog from this scene?',
+      confirmLabel: 'Clear fog',
+      danger: true,
+    });
+    if (!confirmed) return;
+    scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately();
+  });
   function resetToBlankMap(message = 'Map cleared. The white one-inch grid is ready.') {
     scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     stopAmbientBed(); ambientPlaying = false;
@@ -2811,6 +3067,7 @@
     editingTokenId = null;
     $('tokenForm').reset();
     $('tokenColor').value = '#497fb9';
+    if ($('tokenHidden')) $('tokenHidden').checked = false;
     selectedTokenImage = null;
     updateTokenPortraitPreview();
     if ($('tokenSourceSelect')) $('tokenSourceSelect').value = '';
@@ -2863,6 +3120,7 @@
     const normalizedAsset = String(selectedTokenImage?.assetPath || '').trim().replace(/^data\//i, '');
     const imageAssetPath = /^images\//i.test(normalizedAsset) ? normalizedAsset : '';
     const sourcePath = $('tokenSourceSelect')?.value || '';
+    const hidden = Boolean($('tokenHidden')?.checked);
     if (editingTokenId) {
       const existing = scene.markers.find((m) => m.id === editingTokenId);
       if (existing) {
@@ -2872,6 +3130,7 @@
         existing.image = image;
         existing.imageAssetPath = imageAssetPath;
         existing.sourcePath = sourcePath;
+        existing.hidden = hidden;
         refreshTokenStatuses();
         render(); updateDeleteButton(); updateTokenQuickPopover(); saveSoon();
         status(`Updated ${existing.name}.`);
@@ -2881,7 +3140,7 @@
       tokenDialog.close();
       return;
     }
-    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image, imageAssetPath, sourcePath });
+    addMarker({ kind: 'token', tokenKind: kind, name, color: $('tokenColor').value, image, imageAssetPath, sourcePath, hidden });
     refreshTokenStatuses();
     selectedTokenImage = null;
     tokenDialog.close(); status(`${kind === 'monster' ? 'Monster' : kind === 'person' ? 'Character' : 'Token'} added. Drag to move; double-click or long-press to edit.`);
@@ -3037,6 +3296,7 @@
       $('tokenName').value = marker.name || '';
       $('tokenKind').value = ['person', 'monster', 'custom'].includes(marker.tokenKind) ? marker.tokenKind : 'person';
       $('tokenColor').value = normalizeTokenColor(marker.color);
+      if ($('tokenHidden')) $('tokenHidden').checked = Boolean(marker.hidden);
       if (marker.image || marker.imageAssetPath) {
         const assetPath = String(marker.imageAssetPath || '').trim().replace(/^data\//i, '');
         selectedTokenImage = {
@@ -3434,8 +3694,18 @@
   function updateDeleteButton() {
     const selected = scene.markers.find((marker) => marker.id === selectedId);
     $('deleteMarker').disabled = !selected;
+    const isPlayer = hostGM()?.lan?.me?.role === 'player';
+    const hiddenBtn = $('tokenQuickHidden');
+    if (hiddenBtn) {
+      const isHidden = Boolean(selected?.hidden);
+      hiddenBtn.disabled = !selected || isPlayer;
+      hiddenBtn.classList.toggle('is-active', isHidden);
+      hiddenBtn.setAttribute('aria-pressed', String(isHidden));
+      hiddenBtn.textContent = isHidden ? '🙈 Show' : '👁 Hide';
+      hiddenBtn.title = isPlayer ? 'Only the GM can hide or show tokens' : (isHidden ? 'Show this token to players and Display' : 'Hide this token from players and Display');
+    }
     const renameBtn = $('renameMarker');
-    if (renameBtn) renameBtn.disabled = !selected || hostGM()?.lan?.me?.role === 'player';
+    if (renameBtn) renameBtn.disabled = !selected || isPlayer;
     updateSelectedColorControl();
     $('rotateSelectedTemplate').disabled = selected?.kind !== 'template' || selected.templateType !== 'cone';
     $('removeSelectedTemplate').disabled = selected?.kind !== 'template';
@@ -3494,6 +3764,13 @@
   function removeSelectedMarker() {
     scene.markers = scene.markers.filter((marker) => marker.id !== selectedId); selectedId = null; render(); updateDeleteButton(); updateEmptyHint(); saveImmediately();
   }
+  $('tokenQuickHidden')?.addEventListener('click', () => {
+    const marker = scene.markers.find((item) => item.id === selectedId);
+    if (!marker || hostGM()?.lan?.me?.role === 'player') return;
+    marker.hidden = !marker.hidden;
+    render(); updateDeleteButton(); saveSoon();
+    status(`${marker.name || 'Marker'} is now ${marker.hidden ? 'hidden from players and Display' : 'visible to players and Display'}.`);
+  });
   $('renameMarker')?.addEventListener('click', () => {
     const marker = scene.markers.find((item) => item.id === selectedId);
     if (!marker || hostGM()?.lan?.me?.role === 'player') return;
@@ -4534,7 +4811,7 @@
     draw: 'Choose Draw or Erase, adjust Ink color and Width, or use Clear sketch.',
     tokens: 'Add people, monsters, pins, Shapes, or Objects, set Color, and click a marker to open its draggable edit popover.',
     templates: 'Place Small (2″), Medium (4″), Large (6″), or Cone (9″) templates, drag to reposition, or use Rotate 45° on cones.',
-    fog: 'Paint fog to hide areas, switch to Erase fog to reveal them, and adjust Brush size or Darkness.',
+    fog: 'Paint or erase fog freehand, or use Rect and Polygon with Hide/Reveal to cover whole rooms.',
     atmosphere: 'Set Mood tint and Overlay particles, pick an Ambient track (volume 0 turns it off), or trigger Map FX and SFX.',
   };
   function setControlTab(next, persist = true) {
@@ -4605,9 +4882,33 @@
   document.querySelectorAll('[data-sfx]').forEach((button) => {
     button.addEventListener('click', () => playOneShotSfx(button.dataset.sfx));
   });
+  function updateMapPingButtonVisibility() {
+    const btn = $('mapPingButton');
+    if (!btn) return;
+    const show = !isDisplayMode && (Boolean(hostGM()?.lan?.me) || displayWindowOpen);
+    btn.hidden = !show;
+    if (show) btn.disabled = false;
+  }
+  function markDisplayWindowOpen() {
+    if (isDisplayMode) return;
+    displayWindowOpen = true;
+    updateMapPingButtonVisibility();
+    clearTimeout(displayWindowExpiryTimer);
+    displayWindowExpiryTimer = window.setTimeout(() => {
+      displayWindowOpen = false;
+      updateMapPingButtonVisibility();
+    }, 6500);
+  }
+  function markDisplayWindowClosed() {
+    if (isDisplayMode) return;
+    clearTimeout(displayWindowExpiryTimer);
+    displayWindowExpiryTimer = 0;
+    displayWindowOpen = false;
+    updateMapPingButtonVisibility();
+  }
   try {
     const host = window.parent !== window ? window.parent : window.opener;
-    host?.addEventListener?.('gm-lan-changed', refreshTokenStatuses);
+    host?.addEventListener?.('gm-lan-changed', () => { refreshTokenStatuses(); updateMapPingButtonVisibility(); });
     host?.addEventListener?.('gm-active-document-statuses-changed', refreshTokenStatuses);
     host?.addEventListener?.('gm-status-catalog-updated', () => { render(); refreshTokenStatuses(); });
   } catch {}
@@ -4615,7 +4916,23 @@
   displayChannel?.addEventListener('message', (event) => {
     if (isDisplayMode && event.data?.type === 'map-state') applyDisplayMapState(event.data);
     if (isDisplayMode && event.data?.type === 'map-fx' && event.data.fx) maybePlaySyncedFx(event.data.fx);
-    if (!isDisplayMode && event.data?.type === 'request-sync') broadcastDisplayMapState(true);
+    if (isDisplayMode && event.data?.type === 'map-ping-ripple' && Number.isFinite(Number(event.data.x))) {
+      spawnPingRipple({ x: Number(event.data.x), y: Number(event.data.y) }, event.data.role || 'gm', event.data.name || 'GM', false);
+    }
+    if (isDisplayMode && event.data?.type === 'map-ping-update' && event.data.ping?.id) {
+      const ping = event.data.ping;
+      mapPings = mapPings.filter((p) => p.id !== ping.id);
+      mapPings.push(ping);
+      ensureAnimationLoop();
+      render();
+    }
+    if (isDisplayMode && event.data?.type === 'map-ping-clear' && event.data.id) {
+      mapPings = mapPings.filter((p) => p.id !== event.data.id);
+      render();
+    }
+    if (!isDisplayMode && event.data?.type === 'request-sync') { markDisplayWindowOpen(); broadcastDisplayMapState(true); }
+    if (!isDisplayMode && event.data?.type === 'display-alive') markDisplayWindowOpen();
+    if (!isDisplayMode && event.data?.type === 'display-closed') markDisplayWindowClosed();
     if (event.data?.type === 'theme') document.documentElement.dataset.theme = event.data.theme === 'light' ? 'light' : 'dark';
   });
   window.addEventListener('message', (event) => {
@@ -4633,6 +4950,15 @@
         if (cached?.scene) applyDisplayMapState(cached);
       } catch {}
       displayChannel?.postMessage({ type: 'request-sync' });
+      displayChannel?.postMessage({ type: 'display-alive' });
+      window.setInterval(() => {
+        try { displayChannel?.postMessage({ type: 'display-alive' }); } catch {}
+      }, 2500);
+      const notifyDisplayClosed = () => {
+        try { displayChannel?.postMessage({ type: 'display-closed' }); } catch {}
+      };
+      window.addEventListener('pagehide', notifyDisplayClosed);
+      window.addEventListener('beforeunload', notifyDisplayClosed);
     } else {
       broadcastDisplayMapState(true);
     }

@@ -575,6 +575,12 @@
 
       li.append(avatar, card, name);
 
+      if (item.isHeld) {
+        const hFlag = document.createElement('span');
+        hFlag.className = 'display-init-flag is-hold';
+        hFlag.textContent = 'HLD';
+        li.appendChild(hFlag);
+      }
       if (item.isShaken) {
         const flag = document.createElement('span');
         flag.className = 'display-init-flag';

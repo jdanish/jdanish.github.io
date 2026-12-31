@@ -60,12 +60,145 @@
     } catch {}
   }
 
+  const SETTINGS_FILE_PATH = 'system/settings.json';
+  const saveBadgeEl = document.getElementById('settingsSaveBadge');
+  let diskSaveTimer = null;
+  let diskLoadStarted = false;
+  let lastDiskSaveState = 'local';
+
+  function isDataFolderConnected() {
+    const status = window.GM?.data?.getStatus?.();
+    return Boolean(status?.connected);
+  }
+
+  function isDataFolderWritable() {
+    const status = window.GM?.data?.getStatus?.();
+    return Boolean(status?.connected && !status?.readOnly && typeof window.GM?.data?.writeFile === 'function');
+  }
+
+  function setSaveBadge(state, label, title) {
+    lastDiskSaveState = state;
+    if (!saveBadgeEl) return;
+    saveBadgeEl.dataset.state = state;
+    saveBadgeEl.textContent = label;
+    if (title) saveBadgeEl.title = title;
+    else saveBadgeEl.removeAttribute('title');
+  }
+
+  function refreshSaveBadgeIdle() {
+    if (isDataFolderWritable()) {
+      setSaveBadge('saved', 'Saved to disk', `Saved to ${SETTINGS_FILE_PATH} in your connected data folder.`);
+    } else if (isDataFolderConnected()) {
+      setSaveBadge('local', 'Local only', 'Data folder is read-only. Changes are saved in this browser only.');
+    } else {
+      setSaveBadge('local', 'Local only', 'No data folder connected. Changes are saved in this browser only.');
+    }
+  }
+
+  function buildDiskPayload() {
+    return {
+      version: 1,
+      toolsTabConfig: loadConfig(),
+      diceModPills: loadDiceModPills(),
+      clueStatusOptions: loadClueStatuses(),
+      clueLinkTypes: loadClueLinkTypes(),
+    };
+  }
+
+  function syncSettingsToDisk() {
+    if (diskSaveTimer) {
+      clearTimeout(diskSaveTimer);
+      diskSaveTimer = null;
+    }
+    if (!isDataFolderWritable()) {
+      refreshSaveBadgeIdle();
+      return;
+    }
+    setSaveBadge('pending', 'Saving…', `Writing settings to ${SETTINGS_FILE_PATH}…`);
+    diskSaveTimer = setTimeout(async () => {
+      diskSaveTimer = null;
+      if (!isDataFolderWritable()) {
+        refreshSaveBadgeIdle();
+        return;
+      }
+      try {
+        const text = JSON.stringify(buildDiskPayload(), null, 2);
+        await window.GM.data.writeFile(SETTINGS_FILE_PATH, text);
+        setSaveBadge('saved', 'Saved to disk', `Saved to ${SETTINGS_FILE_PATH} in your connected data folder.`);
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Unable to write settings file.';
+        setSaveBadge('error', 'Save error', msg);
+      }
+    }, 180);
+  }
+
+  function applyDiskPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object') return false;
+    let changed = false;
+    if (parsed.toolsTabConfig) {
+      const normalized = normalizeConfig(parsed.toolsTabConfig);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); } catch {}
+      currentConfig = normalized;
+      broadcastConfig(normalized);
+      changed = true;
+    }
+    if (Array.isArray(parsed.diceModPills) && dicePillsApi) {
+      const normalized = dicePillsApi.normalizePills(parsed.diceModPills);
+      try { localStorage.setItem(DICE_MOD_PILLS_KEY, JSON.stringify(normalized)); } catch {}
+      currentDiceModPills = normalized;
+      broadcastDiceModPills(normalized);
+      changed = true;
+    }
+    if (parsed.clueStatusOptions && typeof parsed.clueStatusOptions === 'object') {
+      const normalized = normalizeClueStatuses(parsed.clueStatusOptions);
+      try { localStorage.setItem(CLUE_STATUS_KEY, JSON.stringify(normalized)); } catch {}
+      currentClueStatuses = normalized;
+      broadcastClueStatuses(normalized);
+      changed = true;
+    }
+    if (Array.isArray(parsed.clueLinkTypes)) {
+      const normalized = normalizeClueLinkTypes(parsed.clueLinkTypes);
+      try { localStorage.setItem(CLUE_LINK_TYPES_KEY, JSON.stringify(normalized)); } catch {}
+      currentClueLinkTypes = normalized;
+      broadcastClueLinkTypes(normalized);
+      changed = true;
+    }
+    if (changed && dialog?.open) {
+      if (activeTab === 'tools') renderToolsList();
+      if (activeTab === 'dice') renderDiceModPillsList();
+      if (activeTab === 'clues') {
+        renderClueStatusesList();
+        renderClueLinkTypesList();
+      }
+    }
+    return changed;
+  }
+
+  async function loadSettingsFromDisk() {
+    if (!isDataFolderConnected() || typeof window.GM?.data?.readFile !== 'function') {
+      refreshSaveBadgeIdle();
+      return;
+    }
+    try {
+      const raw = await window.GM.data.readFile(SETTINGS_FILE_PATH);
+      if (typeof raw === 'string' && raw.trim()) {
+        const parsed = JSON.parse(raw);
+        applyDiskPayload(parsed);
+      }
+      if (lastDiskSaveState !== 'pending') refreshSaveBadgeIdle();
+    } catch {
+      // File may not exist yet; keep current localStorage values.
+      if (lastDiskSaveState !== 'pending') refreshSaveBadgeIdle();
+    }
+  }
+
   function saveConfig(config) {
     const normalized = normalizeConfig(config);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
     } catch {}
     broadcastConfig(normalized);
+    syncSettingsToDisk();
     return normalized;
   }
 
@@ -156,6 +289,7 @@
       localStorage.setItem(CLUE_STATUS_KEY, JSON.stringify(normalized));
     } catch {}
     broadcastClueStatuses(normalized);
+    syncSettingsToDisk();
     return normalized;
   }
 
@@ -257,6 +391,7 @@
       localStorage.setItem(CLUE_LINK_TYPES_KEY, JSON.stringify(normalized));
     } catch {}
     broadcastClueLinkTypes(normalized);
+    syncSettingsToDisk();
     return normalized;
   }
 
@@ -325,8 +460,163 @@
     });
   }
 
+  const dicePillsApi = window.DiceModPills;
+  const DICE_MOD_PILLS_KEY = dicePillsApi?.STORAGE_KEY || 'wildcard-dice-mod-pills-v1';
+
+  function loadDiceModPills() {
+    return dicePillsApi ? dicePillsApi.loadPills() : [];
+  }
+
+  function broadcastDiceModPills(pills) {
+    const payload = { type: 'gm-dice-mod-pills', pills };
+    try {
+      const toolsFrame = document.getElementById('toolsFrame');
+      toolsFrame?.contentWindow?.postMessage(payload, '*');
+    } catch {}
+    try {
+      window.GM?.tools?.sendMessage?.(payload);
+    } catch {}
+  }
+
+  function saveDiceModPills(raw) {
+    const normalized = dicePillsApi ? dicePillsApi.normalizePills(raw) : [];
+    try {
+      localStorage.setItem(DICE_MOD_PILLS_KEY, JSON.stringify(normalized));
+    } catch {}
+    broadcastDiceModPills(normalized);
+    syncSettingsToDisk();
+    return normalized;
+  }
+
+  const diceModPillsListEl = document.getElementById('settingsDiceModPillsList');
+  const diceModPillsResetBtn = document.getElementById('settingsDiceModPillsReset');
+  const diceModPillsAddBtn = document.getElementById('settingsDiceModPillsAdd');
+  let currentDiceModPills = loadDiceModPills();
+
+  function renderDiceModPillsList() {
+    if (!diceModPillsListEl) return;
+    diceModPillsListEl.replaceChildren();
+    if (!currentDiceModPills.length) {
+      const empty = document.createElement('p');
+      empty.className = 'gm-settings-hint';
+      empty.textContent = 'No quick-modifier pills configured. Click "＋ Add pill" or "Reset defaults".';
+      diceModPillsListEl.appendChild(empty);
+      return;
+    }
+    currentDiceModPills.forEach((entry, index) => {
+      const row = document.createElement('div');
+      row.className = 'gm-settings-row';
+      row.style.cssText = 'flex-wrap:wrap;gap:8px;align-items:center;';
+
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.value = dicePillsApi
+        ? dicePillsApi.normalizeColor(entry.color, entry.delta > 0 ? '#34d399' : '#94a3b8')
+        : (entry.color || '#94a3b8');
+      colorInput.setAttribute('aria-label', `${entry.label} color`);
+      colorInput.style.cssText = 'width:32px;height:28px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2, var(--panel));cursor:pointer;flex:0 0 auto;';
+
+      const labelInput = document.createElement('input');
+      labelInput.type = 'text';
+      labelInput.value = entry.label;
+      labelInput.maxLength = 40;
+      labelInput.placeholder = 'Label';
+      labelInput.setAttribute('aria-label', 'Pill label');
+      labelInput.style.cssText = 'flex:1;min-width:110px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--text);font:inherit;font-size:13px;';
+
+      const deltaInput = document.createElement('input');
+      deltaInput.type = 'number';
+      deltaInput.min = '-99';
+      deltaInput.max = '99';
+      deltaInput.step = '1';
+      deltaInput.value = String(entry.delta);
+      deltaInput.setAttribute('aria-label', `${entry.label} modifier amount`);
+      deltaInput.title = 'Modifier amount';
+      deltaInput.style.cssText = 'width:62px;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--text);font:inherit;font-size:13px;flex:0 0 auto;text-align:center;';
+
+      const moveGroup = document.createElement('div');
+      moveGroup.className = 'gm-settings-tool-move';
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'gm-settings-move-btn';
+      upBtn.textContent = '↑';
+      upBtn.title = `Move ${entry.label} up`;
+      upBtn.setAttribute('aria-label', upBtn.title);
+      upBtn.disabled = index === 0;
+      upBtn.addEventListener('click', () => {
+        if (index <= 0) return;
+        const next = [...currentDiceModPills];
+        [next[index - 1], next[index]] = [next[index], next[index - 1]];
+        currentDiceModPills = saveDiceModPills(next);
+        renderDiceModPillsList();
+      });
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'gm-settings-move-btn';
+      downBtn.textContent = '↓';
+      downBtn.title = `Move ${entry.label} down`;
+      downBtn.setAttribute('aria-label', downBtn.title);
+      downBtn.disabled = index === currentDiceModPills.length - 1;
+      downBtn.addEventListener('click', () => {
+        if (index >= currentDiceModPills.length - 1) return;
+        const next = [...currentDiceModPills];
+        [next[index], next[index + 1]] = [next[index + 1], next[index]];
+        currentDiceModPills = saveDiceModPills(next);
+        renderDiceModPillsList();
+      });
+      moveGroup.append(upBtn, downBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'gm-settings-reset-btn';
+      delBtn.textContent = '×';
+      delBtn.title = 'Remove pill';
+      delBtn.setAttribute('aria-label', `Remove ${entry.label}`);
+      delBtn.style.cssText = 'padding:3px 8px;min-width:28px;flex:0 0 auto;';
+
+      const tooltipInput = document.createElement('input');
+      tooltipInput.type = 'text';
+      tooltipInput.value = entry.tooltip || '';
+      tooltipInput.maxLength = 120;
+      tooltipInput.placeholder = dicePillsApi ? dicePillsApi.defaultTooltip(entry) : 'Tooltip summary';
+      tooltipInput.setAttribute('aria-label', `${entry.label} tooltip summary`);
+      tooltipInput.title = 'Tooltip summary shown on hover';
+      tooltipInput.style.cssText = 'flex:1 0 100%;min-width:0;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--muted, var(--text));font:inherit;font-size:12px;';
+
+      const commit = () => {
+        const next = currentDiceModPills.map((item, i) => (
+          i === index
+            ? {
+                label: labelInput.value.trim() || item.label,
+                delta: Number(deltaInput.value),
+                color: colorInput.value,
+                tooltip: tooltipInput.value.trim(),
+              }
+            : item
+        ));
+        currentDiceModPills = saveDiceModPills(next);
+        renderDiceModPillsList();
+      };
+      labelInput.addEventListener('change', commit);
+      deltaInput.addEventListener('change', commit);
+      tooltipInput.addEventListener('change', commit);
+      colorInput.addEventListener('input', () => {
+        currentDiceModPills[index] = { ...currentDiceModPills[index], color: colorInput.value };
+        saveDiceModPills(currentDiceModPills);
+      });
+      delBtn.addEventListener('click', () => {
+        const next = currentDiceModPills.filter((_, i) => i !== index);
+        currentDiceModPills = saveDiceModPills(next);
+        renderDiceModPillsList();
+      });
+
+      row.append(colorInput, labelInput, deltaInput, moveGroup, delBtn, tooltipInput);
+      diceModPillsListEl.appendChild(row);
+    });
+  }
+
   function setActiveTab(tab) {
-    const valid = ['general', 'tools', 'clues', 'data'].includes(tab) ? tab : 'general';
+    const valid = ['general', 'tools', 'dice', 'clues', 'data'].includes(tab) ? tab : 'general';
     activeTab = valid;
     tabButtons.forEach((btn) => {
       const selected = btn.dataset.settingsTab === valid;
@@ -337,6 +627,10 @@
       panel.hidden = panel.dataset.settingsPanel !== valid;
     });
     if (valid === 'tools') renderToolsList();
+    if (valid === 'dice') {
+      currentDiceModPills = loadDiceModPills();
+      renderDiceModPillsList();
+    }
     if (valid === 'clues') {
       renderClueStatusesList();
       currentClueLinkTypes = loadClueLinkTypes();
@@ -420,6 +714,11 @@
     if (!dialog) return;
     currentConfig = loadConfig();
     setActiveTab(tab);
+    refreshSaveBadgeIdle();
+    if (!diskLoadStarted && isDataFolderConnected()) {
+      diskLoadStarted = true;
+      loadSettingsFromDisk();
+    }
     if (!dialog.open) dialog.showModal();
   }
 
@@ -438,6 +737,23 @@
   resetButton?.addEventListener('click', () => {
     currentConfig = saveConfig({ order: [...TOOL_IDS], hidden: [] });
     renderToolsList();
+  });
+
+  diceModPillsResetBtn?.addEventListener('click', () => {
+    currentDiceModPills = saveDiceModPills(dicePillsApi ? dicePillsApi.DEFAULT_PILLS : []);
+    renderDiceModPillsList();
+  });
+
+  diceModPillsAddBtn?.addEventListener('click', () => {
+    currentDiceModPills = saveDiceModPills([
+      ...currentDiceModPills,
+      { label: 'Mod +1', delta: 1, color: '#34d399', tooltip: '' },
+    ]);
+    renderDiceModPillsList();
+    const inputs = diceModPillsListEl?.querySelectorAll('input[type="text"]');
+    const last = inputs?.[inputs.length - 1];
+    last?.focus();
+    last?.select();
   });
 
   clueStatusesResetBtn?.addEventListener('click', () => {
@@ -467,6 +783,10 @@
       currentConfig = loadConfig();
       if (dialog?.open && activeTab === 'tools') renderToolsList();
       broadcastConfig(currentConfig);
+    } else if (event.key === DICE_MOD_PILLS_KEY) {
+      currentDiceModPills = loadDiceModPills();
+      if (dialog?.open && activeTab === 'dice') renderDiceModPillsList();
+      broadcastDiceModPills(currentDiceModPills);
     } else if (event.key === CLUE_STATUS_KEY) {
       currentClueStatuses = loadClueStatuses();
       if (dialog?.open && activeTab === 'clues') renderClueStatusesList();
@@ -478,12 +798,22 @@
     }
   });
 
+  setTimeout(() => {
+    refreshSaveBadgeIdle();
+    if (!diskLoadStarted && isDataFolderConnected()) {
+      diskLoadStarted = true;
+      loadSettingsFromDisk();
+    }
+  }, 800);
+
   window.GM = window.GM || {};
   window.GM.settings = {
     open: openSettings,
     setTab: setActiveTab,
     getToolsTabConfig: () => loadConfig(),
     saveToolsTabConfig: saveConfig,
+    getDiceModPills: () => loadDiceModPills(),
+    saveDiceModPills,
     getClueStatusOptions: () => loadClueStatuses(),
     saveClueStatusOptions: saveClueStatuses,
     getClueLinkTypes: () => loadClueLinkTypes(),
