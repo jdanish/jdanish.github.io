@@ -551,6 +551,7 @@
   function searchReferenceIndex(query) {
     const q = normalizeSearchQuery(query);
     if (q.length < 2) return [];
+    const includeHiddenBooks = getSearchIncludeHiddenBooks();
     const index = window.GM.referenceIndex?.getIndex?.() || {};
     const results = [];
     Object.entries(index).forEach(([category, bucket]) => {
@@ -558,6 +559,8 @@
         const aliases = Array.isArray(entry?.aliases) ? entry.aliases : [];
         const source = String(entry?.source || '');
         const bookKey = source.split('/')[0];
+        if (!includeHiddenBooks && bookKey && window.GM.ui?.isBookVisible?.(bookKey) === false) return;
+        const pageNum = parseInt((source.split('/')[1] || '').split('?')[0], 10);
         const bookTitle = window.BOOKS?.[bookKey]?.title || bookKey;
         const label = String(entry?.label || key);
         const labelScore = textMatchScore(q, label, 1000, 900, 800);
@@ -588,6 +591,8 @@
           key,
           label,
           source: String(entry?.source || ''),
+          bookKey,
+          displayPage: Number.isFinite(pageNum) ? pageNum : 999999,
           aliases,
           snippet: '',
           score: idx,
@@ -598,7 +603,13 @@
         });
       });
     });
-    results.sort((a, b) => a.score - b.score || a.category.localeCompare(b.category) || a.label.localeCompare(b.label));
+    results.sort((a, b) => {
+      const orderA = getBookOrder(a.bookKey);
+      const orderB = getBookOrder(b.bookKey);
+      if (orderA !== orderB) return orderA - orderB;
+      if (a.displayPage !== b.displayPage) return a.displayPage - b.displayPage;
+      return a.score - b.score || a.category.localeCompare(b.category) || a.label.localeCompare(b.label);
+    });
     return results;
   }
 
