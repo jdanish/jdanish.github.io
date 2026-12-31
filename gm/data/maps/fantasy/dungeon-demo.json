@@ -2,7 +2,7 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-31T17:15:08.254Z",
+  "savedAt": "2026-12-31T17:36:05.531Z",
   "scene": {
     "background": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundAssetPath": "images/map-backgrounds/dungeon-test-background.webp",
@@ -11,96 +11,77 @@
     "backgroundOffsetY": 0,
     "sceneName": "Dungeon Demo",
     "scenePath": "maps/fantasy/dungeon-demo.json",
-    "savedFileHash": "90415403",
+    "savedFileHash": "ca9eed0d",
     "markers": [
-      {
-        "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
-        "x": 307.2196682170566,
-        "y": 160.98947795626583,
-        "size": 46.79285793146492,
-        "kind": "token",
-        "tokenKind": "person",
-        "name": "Darq Night",
-        "color": "#fcfcfd",
-        "image": "images/character-images/darq-night-token.png",
-        "imageAssetPath": "images/character-images/darq-night-token.png",
-        "sourcePath": "characters/darq-night.md",
-        "userSized": true,
-        "hidden": false
-      },
       {
         "id": "197652fa-74d3-4f24-93bc-f23e45c4b562",
         "x": 101.89760367848616,
         "y": 125.39095141458756,
-        "size": 35.87275184530617,
+        "size": 39.553571428571445,
         "kind": "pin",
         "name": "Red Death Notes",
         "linkPath": "notes/red-death.md",
         "color": "#d85b52",
+        "imageAssetPath": ""
+      },
+      {
+        "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
+        "x": 404.4437997080894,
+        "y": 193.13939626158776,
+        "size": 39.553571428571445,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "KC",
+        "color": "#b915f4",
+        "image": "",
         "imageAssetPath": "",
         "hidden": false
       },
       {
-        "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
-        "x": 614.500361604468,
-        "y": 270.1026033608998,
-        "size": 46.59174747880865,
-        "kind": "token",
-        "tokenKind": "person",
-        "name": "KC",
-        "color": "#69387a",
-        "image": "",
-        "imageAssetPath": "",
-        "userSized": true
-      },
-      {
-        "id": "bc149618-0269-4636-8dce-9ce726059f2f",
-        "x": 947.6473483217534,
-        "y": 186.0186427897508,
-        "size": 175.94296306747557,
+        "id": "0c5352f1-135f-4fd2-be16-cdda198361ee",
+        "x": 942.167930370635,
+        "y": 187.7906350768744,
+        "size": 213.76456896091366,
         "kind": "shape",
         "shape": "square",
-        "color": "#b02769",
-        "opacity": 0.55,
-        "width": 175.94296306747557,
-        "height": 175.94296306747557,
+        "color": "#b915f4",
+        "opacity": 0.4,
+        "width": 213.76456896091366,
+        "height": 188.4159014473463,
         "userSized": true,
         "name": "Poison",
-        "showLabel": true,
+        "hidden": false,
         "imageAssetPath": ""
       },
       {
-        "id": "a2fedb50-be3d-47e2-b64a-50ace40ea3da",
-        "x": 717.5174297007707,
-        "y": 198.0049935334529,
-        "size": 61.26985964892611,
-        "kind": "object",
-        "icon": "🚪",
-        "name": "Locked door",
-        "objectName": "Door",
-        "opacity": 1,
-        "width": 61.26985964892611,
-        "height": 61.26985964892611,
-        "userSized": true,
-        "showLabel": true,
-        "color": "#ffffff",
-        "imageAssetPath": ""
+        "id": "b76b8f40-cb1e-43f9-8e33-78032025432c",
+        "x": 239.32198660714283,
+        "y": 148.47377232142856,
+        "size": 39.553571428571445,
+        "kind": "token",
+        "tokenKind": "person",
+        "name": "Darq Night",
+        "color": "#111212",
+        "image": "images/character-images/darq-night-token.png",
+        "imageAssetPath": "images/character-images/darq-night-token.png",
+        "sourcePath": "characters/darq-night.md",
+        "hidden": false
       }
     ],
     "strokes": [],
     "fogStrokes": [],
     "scale": {
-      "pixelsPerInch": 35.87275184530617,
+      "pixelsPerInch": 39.553571428571445,
       "yardsPerSquare": 2
     },
     "grid": {
-      "spacing": 35.87275184530617,
-      "originX": 224.81754860172575,
-      "originY": 215.9762344740474,
+      "spacing": 39.553571428571445,
+      "originX": 261.2193080357143,
+      "originY": 214.50613839285714,
       "angle": 0
     },
     "gridVisible": true,
-    "movementTrailEnabled": true,
+    "movementTrailEnabled": false,
     "objectIcons": [
       {
         "icon": "🌲",
@@ -131,20 +112,8 @@
       "particles": "none",
       "mood": "tavern",
       "audio": "none",
-      "volume": 0.6
+      "volume": 0.35
     },
-    "zoom": 0.95,
-    "lastTrail": {
-      "id": "trail-1798737300054-za5t5",
-      "start": {
-        "x": 623.5730516757033,
-        "y": 176.77307758032597
-      },
-      "end": {
-        "x": 307.2196682170566,
-        "y": 160.98947795626583
-      },
-      "expiresAt": 1798737305191
-    }
+    "zoom": 2
   }
 }
