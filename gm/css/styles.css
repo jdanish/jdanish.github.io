@@ -5494,6 +5494,27 @@ button.workspace-help-button:hover { border-color: var(--accent-strong); backgro
   border-radius: 9px;
   background: var(--panel-2);
 }
+.gm-settings-tool-row.is-dragging,
+.gm-settings-row.is-dragging { opacity: .45; }
+.gm-settings-tool-row.drag-over-top,
+.gm-settings-row.drag-over-top { box-shadow: inset 0 2px 0 var(--accent-strong, var(--accent)); }
+.gm-settings-tool-row.drag-over-bottom,
+.gm-settings-row.drag-over-bottom { box-shadow: inset 0 -2px 0 var(--accent-strong, var(--accent)); }
+.gm-settings-drag-handle {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: grab;
+}
+.gm-settings-drag-handle:hover { color: var(--text); }
+.gm-settings-drag-handle:active { cursor: grabbing; }
+@media (pointer: coarse) {
+  .gm-settings-drag-handle { display: none; }
+}
 .gm-settings-tool-toggle {
   display: flex;
   align-items: center;

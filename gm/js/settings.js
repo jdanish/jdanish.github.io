@@ -517,6 +517,26 @@
       row.className = 'gm-settings-row';
       row.style.cssText = 'flex-wrap:wrap;gap:8px;align-items:center;';
 
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'gm-settings-drag-handle';
+      handle.textContent = '⠿';
+      handle.title = `Drag to reorder ${entry.label}`;
+      handle.setAttribute('aria-label', handle.title);
+
+      attachDragReorder({
+        list: diceModPillsListEl,
+        row,
+        handle,
+        id: String(index),
+        getOrder: () => currentDiceModPills.map((_, i) => String(i)),
+        onReorder: (nextOrder) => {
+          const next = nextOrder.map((idx) => currentDiceModPills[Number(idx)]);
+          currentDiceModPills = saveDiceModPills(next);
+          renderDiceModPillsList();
+        },
+      });
+
       const colorInput = document.createElement('input');
       colorInput.type = 'color';
       colorInput.value = dicePillsApi
@@ -619,7 +639,7 @@
         renderDiceModPillsList();
       });
 
-      row.append(colorInput, labelInput, deltaInput, moveGroup, delBtn, tooltipInput);
+      row.append(handle, colorInput, labelInput, deltaInput, moveGroup, delBtn, tooltipInput);
       diceModPillsListEl.appendChild(row);
     });
   }
@@ -648,6 +668,61 @@
     if (valid === 'data') renderDataTab();
   }
 
+  function attachDragReorder({ list, row, handle, id, getOrder, onReorder }) {
+    if (!list || !row || !handle) return;
+    handle.draggable = window.matchMedia?.('(pointer:fine)').matches ?? true;
+    const clearDropMarkers = () => {
+      list.querySelectorAll('.drag-over-top, .drag-over-bottom').forEach((item) => {
+        item.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+    };
+    handle.addEventListener('dragstart', (event) => {
+      if (!handle.draggable) return;
+      row.classList.add('is-dragging');
+      list.dataset.draggedItemId = id;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', id);
+      }
+    });
+    handle.addEventListener('dragend', () => {
+      row.classList.remove('is-dragging');
+      list.dataset.draggedItemId = '';
+      clearDropMarkers();
+    });
+    row.addEventListener('dragover', (event) => {
+      const draggedId = list.dataset.draggedItemId;
+      if (!draggedId || draggedId === id) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const rect = row.getBoundingClientRect();
+      const after = event.clientY >= rect.top + rect.height / 2;
+      row.classList.toggle('drag-over-bottom', after);
+      row.classList.toggle('drag-over-top', !after);
+    });
+    row.addEventListener('dragleave', (event) => {
+      if (!row.contains(event.relatedTarget)) {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      }
+    });
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      clearDropMarkers();
+      const draggedId = event.dataTransfer?.getData('text/plain') || list.dataset.draggedItemId;
+      const order = [...getOrder()];
+      const from = order.indexOf(draggedId);
+      const to = order.indexOf(id);
+      if (from < 0 || to < 0 || from === to) return;
+      const [moved] = order.splice(from, 1);
+      const rect = row.getBoundingClientRect();
+      const insertAt = event.clientY >= rect.top + rect.height / 2
+        ? to + (from < to ? 0 : 1)
+        : to - (from < to ? 1 : 0);
+      order.splice(Math.max(0, Math.min(order.length, insertAt)), 0, moved);
+      onReorder(order);
+    });
+  }
+
   function renderToolsList() {
     if (!listEl) return;
     listEl.replaceChildren();
@@ -655,9 +730,17 @@
     const visibleCount = currentConfig.order.filter((id) => !hiddenSet.has(id)).length;
 
     currentConfig.order.forEach((id, index) => {
+      const toolLabel = TOOL_LABELS.get(id) || id;
       const row = document.createElement('div');
       row.className = 'gm-settings-tool-row';
       row.dataset.toolId = id;
+
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'gm-settings-drag-handle';
+      handle.textContent = '⠿';
+      handle.title = `Drag to reorder ${toolLabel}`;
+      handle.setAttribute('aria-label', handle.title);
 
       const label = document.createElement('label');
       label.className = 'gm-settings-tool-toggle';
@@ -677,7 +760,7 @@
       });
 
       const name = document.createElement('span');
-      name.textContent = TOOL_LABELS.get(id) || id;
+      name.textContent = toolLabel;
       label.append(checkbox, name);
 
       const moveGroup = document.createElement('div');
@@ -687,7 +770,7 @@
       upBtn.type = 'button';
       upBtn.className = 'gm-settings-move-btn';
       upBtn.textContent = '↑';
-      upBtn.title = `Move ${TOOL_LABELS.get(id) || id} up`;
+      upBtn.title = `Move ${toolLabel} up`;
       upBtn.setAttribute('aria-label', upBtn.title);
       upBtn.disabled = index === 0;
       upBtn.addEventListener('click', () => {
@@ -702,7 +785,7 @@
       downBtn.type = 'button';
       downBtn.className = 'gm-settings-move-btn';
       downBtn.textContent = '↓';
-      downBtn.title = `Move ${TOOL_LABELS.get(id) || id} down`;
+      downBtn.title = `Move ${toolLabel} down`;
       downBtn.setAttribute('aria-label', downBtn.title);
       downBtn.disabled = index === currentConfig.order.length - 1;
       downBtn.addEventListener('click', () => {
@@ -713,8 +796,20 @@
         renderToolsList();
       });
 
+      attachDragReorder({
+        list: listEl,
+        row,
+        handle,
+        id,
+        getOrder: () => currentConfig.order,
+        onReorder: (nextOrder) => {
+          currentConfig = saveConfig({ order: nextOrder, hidden: currentConfig.hidden });
+          renderToolsList();
+        },
+      });
+
       moveGroup.append(upBtn, downBtn);
-      row.append(label, moveGroup);
+      row.append(handle, label, moveGroup);
       listEl.appendChild(row);
     });
   }
