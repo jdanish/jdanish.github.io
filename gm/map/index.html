@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v176-20261230">
-  <link rel="stylesheet" href="map.css?v=gm-v176-20261230">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v179-20261230">
+  <link rel="stylesheet" href="map.css?v=gm-v179-20261230">
 </head>
 <body>
   <main class="map-app">
@@ -190,22 +190,23 @@
       <div class="map-fx-flash" id="mapFxFlash" aria-hidden="true"></div>
       <div class="map-scale-overlay" id="scaleOverlay" hidden><span class="scale-bar"></span><span class="scale-label"></span></div>
       <div class="map-empty-hint" id="emptyHint"><strong>Your map starts here</strong><span>Load a map image, add markers, or sketch on the blank canvas.</span></div>
-      <aside class="token-quick-popover" id="tokenQuickPopover" role="region" aria-label="Selected token actions" hidden>
-        <div class="token-quick-head">
-          <strong class="token-quick-name" id="tokenQuickName"></strong>
-          <button type="button" class="token-quick-close" id="tokenQuickClose" title="Close" aria-label="Close token quick actions">×</button>
-        </div>
-        <div class="token-quick-actions" id="tokenQuickLinkedActions">
-          <button type="button" class="tool-button token-quick-shaken" id="tokenQuickShaken" aria-pressed="false">⚡ Shaken</button>
-          <button type="button" class="tool-button token-quick-open" id="tokenQuickOpen">Open sheet ↗</button>
-        </div>
-        <div class="token-quick-divider" id="tokenQuickDivider"></div>
-        <div class="token-quick-actions token-quick-edit-actions">
-          <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
-          <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete</button>
-        </div>
-      </aside>
     </section>
+    <aside class="token-quick-popover" id="tokenQuickPopover" role="region" aria-label="Selected token actions" hidden>
+      <div class="token-quick-head" title="Drag to move">
+        <span class="token-quick-grip" aria-hidden="true">⋮⋮</span>
+        <strong class="token-quick-name" id="tokenQuickName"></strong>
+        <button type="button" class="token-quick-close" id="tokenQuickClose" title="Close" aria-label="Close token quick actions">×</button>
+      </div>
+      <div class="token-quick-actions" id="tokenQuickLinkedActions">
+        <button type="button" class="tool-button token-quick-shaken" id="tokenQuickShaken" aria-pressed="false">⚡ Shaken</button>
+        <button type="button" class="tool-button token-quick-open" id="tokenQuickOpen">Open sheet ↗</button>
+      </div>
+      <div class="token-quick-divider" id="tokenQuickDivider"></div>
+      <div class="token-quick-actions token-quick-edit-actions">
+        <button class="tool-button" id="renameMarker" type="button" disabled title="Edit the selected marker">Edit</button>
+        <button class="tool-button delete-marker danger-action" id="deleteMarker" type="button" disabled title="Delete selected marker">Delete</button>
+      </div>
+    </aside>
   </main>
 
   <dialog id="tokenDialog" class="token-dialog">
@@ -428,6 +429,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v176-20261230"></script>
+  <script src="map.js?v=gm-v179-20261230"></script>
 </body>
 </html>

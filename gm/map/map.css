@@ -287,7 +287,7 @@ body.lan-player .atmosphere-field {
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--shadow, 0 10px 24px rgba(0, 0, 0, 0.32));
-  cursor: grab;
+  cursor: move;
   user-select: none;
   touch-action: none;
 }
@@ -297,12 +297,22 @@ body.lan-player .atmosphere-field {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  cursor: inherit;
+  cursor: move;
+}
+.token-quick-grip {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -1px;
+  pointer-events: none;
+  flex: 0 0 auto;
 }
 .token-quick-popover.is-dragging,
 body.is-dragging-token-popover,
-body.is-dragging-token-popover * { cursor: grabbing !important; user-select: none !important; }
+body.is-dragging-token-popover * { cursor: move !important; user-select: none !important; }
 .token-quick-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 13px;
   line-height: 1.25;
   overflow: hidden;

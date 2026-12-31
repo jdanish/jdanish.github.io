@@ -3113,8 +3113,10 @@
     };
     const endDrag = (event) => {
       if (!dragging || (event?.pointerId !== undefined && event.pointerId !== dragging.pointerId)) return;
+      try { popover.releasePointerCapture?.(dragging.pointerId); } catch {}
       popover.classList.remove('is-dragging');
       document.body.classList.remove('is-dragging-token-popover');
+      document.documentElement.style.cursor = '';
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', endDrag, true);
       window.removeEventListener('pointercancel', endDrag, true);
@@ -3133,6 +3135,8 @@
       draggedTokenPopoverId = selectedId;
       popover.classList.add('is-dragging');
       document.body.classList.add('is-dragging-token-popover');
+      document.documentElement.style.cursor = 'move';
+      try { popover.setPointerCapture?.(event.pointerId); } catch {}
       window.addEventListener('pointermove', onMove, true);
       window.addEventListener('pointerup', endDrag, true);
       window.addEventListener('pointercancel', endDrag, true);
@@ -4297,6 +4301,14 @@
   returnToMainButton.style.display = isMapPopout ? 'inline-flex' : 'none';
   if (isMapPopout) returnToMainButton.addEventListener('click', () => window.close());
   const controlTabIds = { map: ['mapControlsTab', 'mapControlsPanel'], draw: ['drawControlsTab', 'drawControlsPanel'], tokens: ['tokensControlsTab', 'tokensControlsPanel'], templates: ['templatesControlsTab', 'templatesControlsPanel'], fog: ['fogControlsTab', 'fogControlsPanel'], atmosphere: ['atmosphereControlsTab', 'atmosphereControlsPanel'] };
+  const controlTabHelp = {
+    map: 'Load, shift, or clear a background image, set the 1-inch grid scale, zoom, or save and open maps.',
+    draw: 'Choose Draw or Erase, adjust Ink color and Width, or use Clear sketch.',
+    tokens: 'Add people, monsters, pins, Shapes, or Objects, set Color, and click a marker to open its draggable edit popover.',
+    templates: 'Place Small (2″), Medium (4″), Large (6″), or Cone (9″) templates, drag to reposition, or use Rotate 45° on cones.',
+    fog: 'Paint fog to hide areas, switch to Erase fog to reveal them, and adjust Brush size or Darkness.',
+    atmosphere: 'Set Mood tint and Overlay particles, pick an Ambient track (volume 0 turns it off), or trigger Map FX and SFX.',
+  };
   function setControlTab(next, persist = true) {
     const selected = Object.prototype.hasOwnProperty.call(controlTabIds, next) ? next : 'map';
     Object.entries(controlTabIds).forEach(([key, ids]) => {
@@ -4306,6 +4318,7 @@
     });
     if (selected === 'fog' && !mode.startsWith('fog-')) setMode('fog-paint');
     else if (selected !== 'fog' && mode.startsWith('fog-')) setMode('select');
+    if (controlTabHelp[selected]) status(controlTabHelp[selected]);
     if (persist) { try { localStorage.setItem('gm-map-control-tab-v1', selected); } catch {} }
   }
   Object.entries(controlTabIds).forEach(([key, ids]) => $(ids[0]).addEventListener('click', () => setControlTab(key)));
