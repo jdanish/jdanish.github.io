@@ -195,9 +195,9 @@
       window.GM.ui?.openDocumentBrowser?.({
         mode: 'capture-monster',
         type: 'monster',
-        initialFolder: 'monsters',
-        allowedRoot: 'monsters',
-        title: 'Choose a Monster Folder',
+        initialFolder: 'NPCs and Monsters',
+        allowedRoot: 'NPCs and Monsters',
+        title: 'Choose a Folder',
         pendingMonsterSelection: { text, context },
       });
       return { ...parsed, pendingFolderSelection: true };
@@ -251,7 +251,7 @@
   function openImporter(options = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'monster-importer';
-    const destination = `monsters${options.subfolder ? `/${options.subfolder}` : ''}/`;
+    const destination = `NPCs and Monsters${options.subfolder ? `/${options.subfolder}` : ''}/`;
     wrap.innerHTML = `
       <p class="monster-import-destination">Save imported monster to <strong data-monster-destination></strong></p>
       <label class="monster-import-label">Paste a monster stat block</label>

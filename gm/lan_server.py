@@ -132,7 +132,7 @@ def load_config() -> dict:
         try:
             value = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             if isinstance(value, dict) and isinstance(value.get("players"), dict):
-                value.setdefault("visibilityDefaults", {"characters": True, "notes": True, "monsters": True})
+                value.setdefault("visibilityDefaults", {"characters": True, "notes": True, "NPCs and Monsters": True})
                 value.setdefault("documentVisibilityDefaults", {})
                 value.setdefault("visibilityOverrides", {})
                 value.setdefault("notePrivacy", {})
@@ -158,7 +158,7 @@ def load_config() -> dict:
         "bootstrapCode": bootstrap,
         "players": {},
         "gm": {},
-        "visibilityDefaults": {"characters": True, "notes": True, "monsters": True},
+        "visibilityDefaults": {"characters": True, "notes": True, "NPCs and Monsters": True},
         "documentVisibilityDefaults": {},
         "visibilityOverrides": {},
         "notePrivacy": {},
@@ -301,7 +301,7 @@ def visible_to(user: dict, path: str) -> bool:
     if is_clues_path(path):
         return False
     category = path.split("/", 1)[0].lower()
-    if category not in {"characters", "notes", "monsters"}:
+    if category not in {"characters", "notes", "NPCs and Monsters", "monsters"}:
         return True
     entry = note_privacy_entry(path)
     if entry and entry.get("visibility") == "shared":
@@ -319,7 +319,7 @@ def build_visibility_summary(user: dict) -> dict:
         raw_privacy = {k: dict(v) for k, v in CONFIG.setdefault("notePrivacy", {}).items() if isinstance(v, dict)}
     all_docs = [
         name for name in list_data_files()
-        if name.lower().startswith(("characters/", "notes/", "monsters/"))
+        if name.lower().startswith(("characters/", "notes/", "NPCs and Monsters/", "monsters/"))
         and name.lower().endswith(".md")
         and visible_to(user, name)
     ]
@@ -552,7 +552,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path == "/api/admin":
                 if user["role"] != "gm": self.send_json(403, {"error": "GM access required."}); return
-                documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)]
+                documents = [{"path": name, "category": name.split("/", 1)[0]} for name in list_data_files() if name.startswith(("characters/", "notes/", "NPCs and Monsters/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)]
                 self.send_json(200, {"players": public_players(), "documents": documents, "dataFolder": str(DATA_ROOT), "defaults": CONFIG["visibilityDefaults"], "documentDefaults": CONFIG["documentVisibilityDefaults"], "overrides": CONFIG["visibilityOverrides"]})
                 return
             if path == "/api/files":
@@ -1183,9 +1183,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(200, {"players": public_players()}); return
         if path == "/api/admin/visibility":
             defaults = body.get("defaults", {}); document_defaults = body.get("documentDefaults", {}); overrides = body.get("overrides", {})
-            keys = ("characters", "notes", "monsters")
+            keys = ("characters", "notes", "NPCs and Monsters")
             CONFIG["visibilityDefaults"] = {key: bool(defaults.get(key, True)) for key in keys}
-            allowed_documents = {name for name in list_data_files() if name.startswith(("characters/", "notes/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)}
+            allowed_documents = {name for name in list_data_files() if name.startswith(("characters/", "notes/", "NPCs and Monsters/", "monsters/")) and name.lower().endswith(".md") and visible_to(user, name)}
             CONFIG["documentVisibilityDefaults"] = {name: bool(value) for name, value in document_defaults.items() if name in allowed_documents} if isinstance(document_defaults, dict) else {}
             CONFIG["visibilityOverrides"] = {}
             if isinstance(overrides, dict):
@@ -1264,7 +1264,7 @@ class Handler(SimpleHTTPRequestHandler):
                 except OSError as error:
                     self.send_json(500, {"error": f"Could not verify document before saving: {error}"}); return
                 status_only_edit = (
-                    name.lower().startswith(("characters/", "monsters/"))
+                    name.lower().startswith(("characters/", "NPCs and Monsters/", "monsters/"))
                     and name.lower().endswith(".md")
                     and is_status_only_change(current_text, text)
                 )

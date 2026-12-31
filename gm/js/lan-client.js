@@ -243,7 +243,7 @@
   }
   function getDocumentVisibilityInfo(path) {
     const key = String(path || '');
-    if (!currentMe || !/^(characters|notes|monsters)\/.+\.md$/i.test(key)) return null;
+    if (!currentMe || !/^(characters|notes|NPCs and Monsters|monsters)\/.+\.md$/i.test(key)) return null;
     const entry = documentVisibility[key];
     if (!entry) return null;
     if (entry.state === 'private') {
@@ -287,7 +287,7 @@
     overlay.showModal();
     refreshPresence();
     const grid = card.querySelector('[data-grid]');
-    const categories = ['characters', 'notes', 'monsters']; const labels = { characters: 'Characters', notes: 'Notes', monsters: 'Monsters' };
+    const categories = ['characters', 'notes', 'NPCs and Monsters']; const labels = { characters: 'Characters', notes: 'Notes', 'NPCs and Monsters': 'NPCs and Monsters', monsters: 'NPCs and Monsters' };
     const defaults = { ...data.defaults };
     const docDefaults = data.documentDefaults || {}; const overrides = data.overrides || {};
     const documentDefault = (path) => Object.prototype.hasOwnProperty.call(docDefaults, path) ? docDefaults[path] : defaults[path.split('/')[0]] !== false;

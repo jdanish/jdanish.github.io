@@ -378,7 +378,7 @@
     await verifyPermission(state.directoryHandle, true);
     const normalized = normalizePath(path);
     const parts = normalized.split('/').filter(Boolean);
-    if (!parts.length || (parts.length === 1 && ['characters', 'monsters', 'notes', 'templates', 'images'].includes(parts[0].toLowerCase()))) {
+    if (!parts.length || (parts.length === 1 && ['characters', 'npcs and monsters', 'monsters', 'notes', 'templates', 'images'].includes(parts[0].toLowerCase()))) {
       throw new Error('The root data folders cannot be deleted.');
     }
     const directoryName = parts.pop();
@@ -1062,7 +1062,7 @@
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     if (!state.directoryHandle) throw new Error('No data folder is connected.');
     await verifyPermission(state.directoryHandle, true);
-    for (const dir of ['characters', 'monsters', 'notes']) {
+    for (const dir of ['characters', 'NPCs and Monsters', 'notes']) {
       await getDirectoryHandle(dir, { create: true });
     }
     let workspace = {};
@@ -1103,7 +1103,7 @@
       const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
       const isPlayer = window.GM.lan.me?.role !== 'gm';
       if (isPlayer && safeType !== 'note') throw new Error('Only the GM can create characters and monsters.');
-      const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'monsters' : 'notes';
+      const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'NPCs and Monsters' : 'notes';
       const slug = String(name || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled';
       const parts = String(subfolder || '').trim().replace(/\\/g, '/').split('/').filter(Boolean);
       if (parts.some((part) => part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part))) throw new Error('Enter a valid subfolder path.');
@@ -1120,7 +1120,7 @@
     if (state.readOnly) throw new Error('The connected server data folder is read-only.');
     await refreshStoredFolderHandle();
     const safeType = ['character', 'monster', 'note'].includes(type) ? type : 'note';
-    const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'monsters' : 'notes';
+    const folder = safeType === 'character' ? 'characters' : safeType === 'monster' ? 'NPCs and Monsters' : 'notes';
     const nestedPath = String(subfolder || '').trim().replace(/\\/g, '/');
     const nestedParts = nestedPath.split('/').map((part) => part.trim()).filter(Boolean);
     if (nestedParts.some((part) => part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part))) {

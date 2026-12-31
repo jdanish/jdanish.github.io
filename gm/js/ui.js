@@ -53,7 +53,7 @@
   function isDisplayableDocument(doc) {
     const p = String(doc?.path || '');
     const t = String(doc?.type || '').toLowerCase();
-    return ['note', 'character', 'monster'].includes(t) || /^(characters|monsters|notes)\//i.test(p);
+    return ['note', 'character', 'monster'].includes(t) || /^(characters|NPCs and Monsters|monsters|notes)\//i.test(p);
   }
   window.addEventListener('gm-lan-changed', () => {
     syncPopoutControls();
@@ -108,7 +108,7 @@
       clone.querySelectorAll('button, input, textarea, select, script, .gm-display-share-bar, .gm-current-document-sticky').forEach((el) => el.remove());
     }
     const rawType = String(activeDocument?.type || '').trim();
-    const pathMatch = String(activeDocument?.path || '').match(/^(characters|monsters|notes)\//i);
+    const pathMatch = String(activeDocument?.path || '').match(/^(characters|NPCs and Monsters|monsters|notes)\//i);
     const category = (rawType || (pathMatch ? pathMatch[1].replace(/s$/i, '') : 'note')).toUpperCase();
     return {
       path: String(activeDocument?.path || ''),
@@ -1263,7 +1263,7 @@
     if (!button) return;
     button.dataset.editDocumentPath = String(path || '');
     button.dataset.editDocumentLabel = label;
-    button.dataset.playerReadOnlyTitle = /^monsters\//i.test(String(path || ''))
+    button.dataset.playerReadOnlyTitle = /^(?:NPCs and Monsters|monsters)\//i.test(String(path || ''))
       ? 'Players cannot edit monster documents. Ask the GM to make changes.'
       : 'Players can edit visible character and note documents only.';
     markReadOnlySensitive(button);
@@ -2579,7 +2579,7 @@
     button.className = 'sidebar-tab-button current-import-button';
     button.textContent = '＋ Monster';
     button.title = 'Import a monster stat block from text or Markdown';
-    button.addEventListener('click', () => openDocumentBrowser({ mode: 'import-monster', type: 'monster', initialFolder: 'monsters', allowedRoot: 'monsters', title: 'Import Monster' }));
+    button.addEventListener('click', () => openDocumentBrowser({ mode: 'import-monster', type: 'monster', initialFolder: 'NPCs and Monsters', allowedRoot: 'NPCs and Monsters', title: 'Import Monster' }));
     return button;
   }
 
@@ -2693,7 +2693,7 @@
         marker.setAttribute('aria-hidden', 'true');
         docButton.appendChild(marker);
       }
-      if (/^(characters|notes|monsters)\/.+\.md$/i.test(path)) {
+      if (/^(characters|notes|NPCs and Monsters|monsters)\/.+\.md$/i.test(path)) {
         docButton.appendChild(createDocumentVisibilityBadge(path, { compact: true }));
       }
       docButton.appendChild(label);
@@ -2863,7 +2863,7 @@
 
   function renderCurrentDocumentStatusStrip(activeDocument) {
     const docPath = String(activeDocument?.path || '').trim();
-    if (!/^(?:characters|monsters)\//i.test(docPath)) return null;
+    if (!/^(?:characters|NPCs and Monsters|monsters)\//i.test(docPath)) return null;
 
     const strip = document.createElement('section');
     strip.className = 'doc-status-strip';
@@ -3637,12 +3637,13 @@
 
     const tabs = document.createElement('div');
     tabs.className = 'current-subtabs';
-    const entityDocument = /^(characters|monsters|notes)\//i.test(String(activeDocument.path || ''));
+    const entityDocument = /^(characters|NPCs and Monsters|monsters|notes)\//i.test(String(activeDocument.path || ''));
     const showSectionTabs = sections.length > 1 || !entityDocument;
     if (!showSectionTabs) tabs.hidden = true;
 
     const panels = document.createElement('div');
     panels.className = 'current-subtab-panels';
+    bindNoteTextContextMenu(panels, activeDocument);
     if (isDisplayableDocument(activeDocument) && !(window.GM.lan?.me && window.GM.lan.me.role !== 'gm')) {
       const shareBar = document.createElement('div');
       shareBar.className = 'gm-display-share-bar';
@@ -4409,7 +4410,7 @@
     const connectedAtOpen = Boolean(dataStatusAtOpen.connected);
     const initialMarkdown = kind === 'current' ? String(activeDoc?.markdown || '') : (window.GM.sidebarData?.getRulesMarkdown?.() || '');
     const activeSectionKind = kind === 'current'
-      ? (String(activeDoc?.path || '').match(/^(characters|monsters|notes)\//i) ? 'entity' : 'current')
+      ? (String(activeDoc?.path || '').match(/^(characters|NPCs and Monsters|monsters|notes)\//i) ? 'entity' : 'current')
       : kind;
 
     const wrap = document.createElement('div');
@@ -4455,7 +4456,7 @@
     imageFileInput.hidden = true;
 
     const isLanMode = window.GM.data?.getStatus?.().mode === 'lan';
-    const isLanDocPath = isLanMode && kind === 'current' && /^(characters|notes|monsters)\/.+\.md$/i.test(String(activeDoc?.path || ''));
+    const isLanDocPath = isLanMode && kind === 'current' && /^(characters|notes|NPCs and Monsters|monsters)\/.+\.md$/i.test(String(activeDoc?.path || ''));
     const isOwnedLanNote = isLanMode && isNoteDocument && Boolean(window.GM.lan?.isNoteOwnedByMe?.(activeDoc?.path));
     let privacyToggleBtn = null;
     if (isOwnedLanNote) {
@@ -5353,8 +5354,8 @@
       });
     }
     const pendingMonsterSelection = options.pendingMonsterSelection || null;
-    const typeFolders = { note: 'notes', character: 'characters', monster: 'monsters' };
-    const pluralTypeLabels = { note: 'Notes', character: 'Characters', monster: 'Monsters / NPCs' };
+    const typeFolders = { note: 'notes', character: 'characters', monster: 'NPCs and Monsters' };
+    const pluralTypeLabels = { note: 'Notes', character: 'Characters', monster: 'NPCs and Monsters' };
     ['note', 'character', 'monster'].forEach((type) => {
       const button = wrap.querySelector(`[data-doc-new-${type}]`);
       if (button) button.disabled = readonly;
@@ -5516,7 +5517,7 @@
           selectFolder.type = 'button';
           selectFolder.className = 'gm-document-open gm-document-folder-select';
           const categoryName = folderPath === ''
-            ? ({ characters: 'Characters', monsters: 'Monsters', notes: 'Notes' }[entry.name] || entry.name)
+            ? ({ characters: 'Characters', 'NPCs and Monsters': 'NPCs and Monsters', monsters: 'NPCs and Monsters', notes: 'Notes' }[entry.name] || entry.name)
             : entry.name;
           selectFolder.textContent = `📁 ${categoryName}`;
           selectFolder.setAttribute('aria-label', `Select and expand folder ${entry.path}`);
@@ -5545,7 +5546,7 @@
               dropDocumentIntoFolder(draggedPath, entry.path, row);
             });
           }
-          const isProtectedRoot = !entry.path.includes('/') && ['characters', 'monsters', 'notes', 'templates', 'images'].includes(entry.name.toLowerCase());
+          const isProtectedRoot = !entry.path.includes('/') && ['characters', 'npcs and monsters', 'monsters', 'notes', 'templates', 'images'].includes(entry.name.toLowerCase());
           if (mode === 'browse' && !isProtectedRoot) {
             const remove = document.createElement('button');
             remove.type = 'button';
@@ -5595,7 +5596,7 @@
         open.title = entry.name.replace(/\.md$/i, '');
         open.addEventListener('click', () => openDocument(entry.path));
         row.appendChild(open);
-        if (/^(characters|notes|monsters)\/.+\.md$/i.test(entry.path)) {
+        if (/^(characters|notes|NPCs and Monsters|monsters)\/.+\.md$/i.test(entry.path)) {
           row.appendChild(createDocumentVisibilityBadge(entry.path));
         }
 
@@ -5618,9 +5619,9 @@
         });
         row.appendChild(rename);
 
-        const duplicateType = entry.path.match(/^(notes|characters|monsters)\//i)?.[1]?.toLowerCase();
+        const duplicateType = entry.path.match(/^(notes|characters|NPCs and Monsters|monsters)\//i)?.[1]?.toLowerCase();
         if (duplicateType) {
-          const duplicateLabel = { notes: 'note', characters: 'character', monsters: 'monster' }[duplicateType];
+          const duplicateLabel = { notes: 'note', characters: 'character', 'npcs and monsters': 'monster', monsters: 'monster' }[duplicateType];
           const duplicate = document.createElement('button');
           duplicate.type = 'button';
           duplicate.className = 'gm-document-icon-button';
@@ -5885,7 +5886,7 @@
       wrap.querySelector('[data-doc-import-monster]').addEventListener('click', () => {
         const subfolder = getCreateSubfolder('monster');
         if (subfolder === null) {
-          showAppAlert('Select a folder under monsters/ first.');
+          showAppAlert('Select a folder under NPCs and Monsters/ first.');
           return;
         }
         window.GM.monsterImporter?.openImporter?.({ subfolder });
@@ -5899,7 +5900,7 @@
             subfolder: getCreateSubfolder('monster'),
           };
           if (context.subfolder === null) {
-            showAppAlert('Select a folder under monsters/ first.');
+            showAppAlert('Select a folder under NPCs and Monsters/ first.');
             return;
           }
           const created = await window.GM.monsterImporter?.createFromSelection?.(pendingMonsterSelection.text, context);
@@ -5936,7 +5937,7 @@
         if (mode === 'import-monster') {
           const subfolder = getCreateSubfolder('monster');
           if (subfolder === null) {
-            showAppAlert('Choose a folder inside Monsters first.');
+            showAppAlert('Choose a folder inside NPCs and Monsters first.');
             return;
           }
           window.GM.monsterImporter?.openImporter?.({ subfolder });
@@ -5945,7 +5946,7 @@
         if (mode === 'capture-monster' && pendingMonsterSelection) {
           const subfolder = getCreateSubfolder('monster');
           if (subfolder === null) {
-            showAppAlert('Choose a folder inside Monsters first.');
+            showAppAlert('Choose a folder inside NPCs and Monsters first.');
             return;
           }
           const context = { ...(pendingMonsterSelection.context || {}), destinationSelected: true, subfolder };
@@ -6646,7 +6647,7 @@
       }
     });
     window.addEventListener('gm-data-connection-changed', updateServerDataButtonState);
-    const docsBtn = document.createElement('button'); docsBtn.type='button'; docsBtn.textContent='Browse Characters / Monsters / Notes'; docsBtn.addEventListener('click', () => openDocumentBrowser());
+    const docsBtn = document.createElement('button'); docsBtn.type='button'; docsBtn.textContent='Browse Characters / NPCs and Monsters / Notes'; docsBtn.addEventListener('click', () => openDocumentBrowser());
     const galleryBtn = document.createElement('button');
     galleryBtn.type = 'button';
     galleryBtn.textContent = 'Image Gallery';
@@ -9026,9 +9027,126 @@
       return Promise.resolve(true);
     },
   };
+  function getWordAtPoint(clientX, clientY) {
+    try {
+      let node = null;
+      let offset = 0;
+      if (typeof document.caretRangeFromPoint === 'function') {
+        const range = document.caretRangeFromPoint(clientX, clientY);
+        node = range?.startContainer || null;
+        offset = range?.startOffset || 0;
+      } else if (typeof document.caretPositionFromPoint === 'function') {
+        const pos = document.caretPositionFromPoint(clientX, clientY);
+        node = pos?.offsetNode || null;
+        offset = pos?.offset || 0;
+      }
+      if (!node || node.nodeType !== Node.TEXT_NODE) return '';
+      const text = node.textContent || '';
+      if (!text.trim()) return '';
+      const wordChar = /[\p{L}\p{N}'’-]/u;
+      let start = Math.min(offset, text.length);
+      let end = start;
+      while (start > 0 && wordChar.test(text[start - 1])) start -= 1;
+      while (end < text.length && wordChar.test(text[end])) end += 1;
+      return text.slice(start, end).replace(/^['’-]+|['’-]+$/g, '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function bindNoteTextContextMenu(panels, activeDocument) {
+    if (!panels || !activeDocument) return;
+    panels.addEventListener('contextmenu', (event) => {
+      if (window.GM.lan?.me && window.GM.lan.me.role !== 'gm') return;
+      if (event.target.closest('button, input, textarea, select')) return;
+      const selected = String(window.getSelection?.()?.toString() || '').replace(/\s+/g, ' ').trim();
+      const targetText = selected || getWordAtPoint(event.clientX, event.clientY);
+      const docName = String(activeDocument.name || 'Untitled').trim();
+      if (!targetText && !docName) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const wrap = document.createElement('div');
+      wrap.className = 'capture-menu';
+      const preview = document.createElement('div');
+      preview.className = 'capture-menu-preview';
+      const previewLabel = targetText || docName;
+      preview.textContent = previewLabel.length <= 120 ? previewLabel : `${previewLabel.slice(0, 119)}…`;
+
+      const actions = document.createElement('div');
+      actions.className = 'capture-menu-actions';
+      const shortTarget = targetText.length <= 36 ? targetText : `${targetText.slice(0, 35)}…`;
+      const shortDoc = docName.length <= 36 ? docName : `${docName.slice(0, 35)}…`;
+
+      const buttons = [];
+      if (targetText) {
+        buttons.push(['send-text', `Send “${shortTarget}” to Clue / Network…`]);
+      }
+      if (!targetText || targetText.toLowerCase() !== docName.toLowerCase()) {
+        buttons.push(['send-doc', `Send “${shortDoc}” to Clue / Network…`]);
+      }
+      if (targetText) {
+        buttons.push(['copy-text', 'Copy Text']);
+      }
+      buttons.push(['close', 'Close']);
+
+      buttons.forEach(([action, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.action = action;
+        btn.textContent = label;
+        actions.appendChild(btn);
+      });
+
+      wrap.append(preview, actions);
+      wrap.addEventListener('click', async (clickEvent) => {
+        const btn = clickEvent.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        window.GM.popup?.hide?.();
+        if (action === 'send-text') {
+          const isPhrase = targetText.split(/\s+/).length > 4 || targetText.length > 60;
+          sendToClues({
+            kind: '',
+            name: isPhrase ? `${targetText.slice(0, 59)}…` : targetText,
+            summary: isPhrase ? targetText : '',
+            notePath: activeDocument.path || '',
+          });
+        } else if (action === 'send-doc') {
+          const docType = String(activeDocument.type || '').toLowerCase();
+          const kind = docType === 'character' ? 'pc' : (docType === 'monster' ? 'monster' : '');
+          sendToClues({
+            kind,
+            name: docName,
+            notePath: activeDocument.path || '',
+          });
+        } else if (action === 'copy-text') {
+          try { await navigator.clipboard.writeText(targetText); } catch {}
+        }
+      });
+
+      window.GM.popup?.show?.({
+        title: 'Note',
+        content: wrap,
+        x: event.clientX,
+        y: event.clientY,
+        width: 280,
+        className: 'capture-menu-popup',
+      });
+    });
+  }
+
+  function sendToClues(entry = {}) {
+    setWorkspaceMode('tools');
+    sendToolsMessage({ type: 'gm-prefill-clue-entry', entry });
+    if (isMobileSidebarViewport()) setMobileSidebarOpen(false);
+  }
+
   window.GM.ui = {
     init,
     setWorkspaceMode,
+    sendToClues,
     getPreviousWorkspaceMode: () => previousNonSessionWorkspaceMode,
     renderSidebar,
     buildTabs,

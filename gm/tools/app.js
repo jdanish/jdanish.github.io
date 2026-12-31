@@ -1285,8 +1285,8 @@
         if (match) fields[match[1].toLowerCase()] = match[2].trim().replace(/^['"]|['"]$/g, '');
       });
     }
-    const pathType = String(path || '').match(/(?:^|\/)(characters|monsters)\//i)?.[1]?.toLowerCase();
-    const type = String(fields.type || activeMetadata?.type || (pathType === 'characters' ? 'character' : pathType === 'monsters' ? 'monster' : '')).toLowerCase();
+    const pathType = String(path || '').match(/(?:^|\/)(characters|NPCs and Monsters|monsters)\//i)?.[1]?.toLowerCase();
+    const type = String(fields.type || activeMetadata?.type || (pathType === 'characters' ? 'character' : (pathType === 'npcs and monsters' || pathType === 'monsters') ? 'monster' : '')).toLowerCase();
     if (type !== 'character' && type !== 'monster') return null;
     const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim();
     const filename = String(path || '').split('/').pop()?.replace(/\.md$/i, '') || '';
@@ -3736,6 +3736,19 @@
       setToolPanel(event.data.panel, false);
       return;
     }
+    if(event.data?.type==='gm-prefill-clue-entry'){
+      setToolPanel('clues', false);
+      const entry = event.data.entry || {};
+      const deliver = (attempt = 0) => {
+        if (typeof window.WildCardClues?.openPrefilledEntry === 'function') {
+          window.WildCardClues.openPrefilledEntry(entry);
+        } else if (attempt < 15) {
+          setTimeout(() => deliver(attempt + 1), 120);
+        }
+      };
+      deliver();
+      return;
+    }
     if(event.data?.type==='gm-session-restore-tools' && event.data.state){
       window.WildCardTools.restoreSessionState(event.data.state);
       return;
@@ -4516,7 +4529,7 @@
       try {
         const documents = await parentGM()?.sidebarData?.listDocuments?.() || [];
         documentsLoaded = Boolean(parentGM()?.data?.getStatus?.().connected);
-        documents.filter((item) => /^(characters|notes|monsters)\//i.test(item.path || '')).forEach((item) => {
+        documents.filter((item) => /^(characters|notes|NPCs and Monsters|monsters)\//i.test(item.path || '')).forEach((item) => {
           const option = document.createElement('option'); option.value = item.path;
           option.textContent = `${item.name || item.path.split('/').pop().replace(/\.md$/i, '')} (${item.path})`;
           documentSelect.appendChild(option);

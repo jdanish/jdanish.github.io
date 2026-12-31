@@ -1027,7 +1027,7 @@ window.SIDEBAR_SECTIONS = [];
     const type = String(meta?.type || '').trim().toLowerCase();
     const documentPath = String(path || '').trim();
     if (!documentPath) return 'current';
-    if (/^(characters|monsters|notes)\//i.test(documentPath) || ['character', 'monster', 'note'].includes(type)) return 'entity';
+    if (/^(characters|NPCs and Monsters|monsters|notes)\//i.test(documentPath) || ['character', 'monster', 'note'].includes(type)) return 'entity';
     return 'entity';
   }
 
@@ -1381,7 +1381,7 @@ window.SIDEBAR_SECTIONS = [];
     restoreCurrentReaderScroll(readerScroll);
 
     const normalizedPath = normalizeWorkspaceDocumentPath(activeDocumentPath);
-    if (statusTask && /^(?:characters|monsters)\//i.test(normalizedPath)) {
+    if (statusTask && /^(?:characters|NPCs and Monsters|monsters)\//i.test(normalizedPath)) {
       const payload = {
         type: 'gm-initiative-task-changed',
         path: normalizedPath,
@@ -1512,7 +1512,7 @@ window.SIDEBAR_SECTIONS = [];
   async function updateInitiativeTask(path, taskName, checked) {
     const normalizedPath = normalizeWorkspaceDocumentPath(path);
     const task = String(taskName || '').trim().toLowerCase();
-    if (!/^(?:characters|monsters)\//i.test(normalizedPath) || !['shaken', 'wild card'].includes(task)) return false;
+    if (!/^(?:characters|NPCs and Monsters|monsters)\//i.test(normalizedPath) || !['shaken', 'wild card'].includes(task)) return false;
     const isActive = normalizedPath === activeDocumentPath;
     const raw = isActive ? currentMarkdown : await window.GM.data?.readFile?.(normalizedPath);
     if (raw == null) return false;
@@ -1554,7 +1554,7 @@ window.SIDEBAR_SECTIONS = [];
 
   async function updateInitiativeStatuses(path, statuses) {
     const normalizedPath = normalizeWorkspaceDocumentPath(path);
-    if (!/^(?:characters|monsters)\//i.test(normalizedPath)) return false;
+    if (!/^(?:characters|NPCs and Monsters|monsters)\//i.test(normalizedPath)) return false;
     const normalizedStatuses = normalizeStatusList(statuses);
     const isActive = normalizedPath === activeDocumentPath;
     if (isActive) {

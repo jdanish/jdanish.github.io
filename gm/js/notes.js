@@ -126,7 +126,7 @@
           <div class="sidebar-notes-header-row">
             <span class="sidebar-notes-toggle">
               <span class="sidebar-notes-caret" aria-hidden="true"></span>
-              <span class="sidebar-notes-title">Notes</span>
+              <span class="sidebar-notes-title">Quick Notes</span>
             </span>
             <div class="sidebar-notes-resizer" aria-hidden="true"></div>
             <span class="sidebar-notes-meta">

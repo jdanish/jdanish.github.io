@@ -431,7 +431,7 @@
     $('#clueNoteHeadingSelect')?.replaceChildren(new Option('Top of linked note', ''));
     try {
       const documents = await parentGM()?.sidebarData?.listDocuments?.() || [];
-      const filtered = documents.filter((item) => /^(characters|notes|monsters)\//i.test(item.path || ''));
+      const filtered = documents.filter((item) => /^(characters|notes|NPCs and Monsters|monsters)\//i.test(item.path || ''));
       if (!filtered.length) {
         select.appendChild(new Option('No documents found', ''));
         return;
@@ -1959,9 +1959,9 @@
       if (!pathVal) return;
       const heading = String($('#clueNoteHeadingSelect')?.value || '').replace(/[\[\]#|\r\n]/g, ' ').trim();
       $('#clueEntryNotePath').value = heading ? `${pathVal}#${heading}` : pathVal;
-      if (!editingId && /^(characters|monsters)\//i.test(pathVal)) {
+      if (!editingId && /^(characters|NPCs and Monsters|monsters)\//i.test(pathVal)) {
         const kindSel = $('#clueEntryKind');
-        const nextKind = /^characters\//i.test(pathVal) ? 'pc' : /^monsters\//i.test(pathVal) ? 'monster' : 'npc';
+        const nextKind = /^characters\//i.test(pathVal) ? 'pc' : /^(?:NPCs and Monsters|monsters)\//i.test(pathVal) ? 'monster' : 'npc';
         if (kindSel && kindSel.value !== nextKind) {
           kindSel.value = nextKind;
           syncStatusDropdown(kindSel, $('#clueEntryStatus'));
@@ -2565,12 +2565,51 @@ ${summary}` : `# ${noteName}`;
     init();
   }
 
+  function openPrefilledEntry(entry = {}) {
+    if (isLanPlayer()) return;
+    if (activeView !== 'list') {
+      activeView = 'list';
+      render();
+    }
+    editingId = '';
+    const kindSelect = $('#clueEntryKind');
+    const statusSelect = $('#clueEntryStatus');
+    const nameInput = $('#clueEntryName');
+    const summaryInput = $('#clueEntrySummary');
+    const notePathInput = $('#clueEntryNotePath');
+    if (kindSelect) {
+      const requested = String(entry.kind || '').toLowerCase();
+      const options = Array.from(kindSelect.options).map((opt) => opt.value);
+      let nextKind = '';
+      if (requested && options.includes(requested)) {
+        nextKind = requested;
+      } else if (activeKindFilter && activeKindFilter !== 'all' && options.includes(activeKindFilter)) {
+        nextKind = activeKindFilter;
+      } else {
+        nextKind = options.includes('clue') ? 'clue' : 'pc';
+      }
+      kindSelect.value = nextKind;
+      syncStatusDropdown(kindSelect, statusSelect);
+    }
+    if (nameInput) nameInput.value = String(entry.name || '');
+    if (summaryInput) summaryInput.value = String(entry.summary || '');
+    if (notePathInput) notePathInput.value = String(entry.notePath || '');
+    syncClearNoteButton();
+    const submit = $('#clueEntrySubmit');
+    if (submit) submit.textContent = 'Save entry';
+    setEntryFormOpen(true);
+    if (nameInput && !nameInput.value.trim()) nameInput.focus();
+    else summaryInput?.focus();
+    $('#clueEntryForm')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }
+
   window.WildCardClues = {
     init,
     render,
     getStore: () => store,
     getActiveFile: () => activeFile,
     getConnectionsForDocument,
+    openPrefilledEntry,
     setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
     reload: () => loadStore(activeFile).then(() => { render(); notifyCluesUpdated(); }),
   };
