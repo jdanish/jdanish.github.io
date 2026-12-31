@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "initiative",
+  "activeToolPanel": "adventure-deck",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1234,5 +1234,5 @@
     "players": [],
     "discard": []
   },
-  "updatedAt": 1798688593490
+  "updatedAt": 1798688793458
 }

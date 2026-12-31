@@ -1736,28 +1736,51 @@
     ctx.fillStyle = '#101216d9'; ctx.beginPath(); ctx.roundRect(x - width / 2, y, width, 28, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + 4); ctx.restore();
   }
+  function markerDimensions(marker) {
+    const base = marker.size || scene.grid.spacing;
+    if (marker.kind === 'shape' || marker.kind === 'object') {
+      const w = Number.isFinite(Number(marker.width)) && Number(marker.width) > 0 ? Number(marker.width) : base;
+      const h = Number.isFinite(Number(marker.height)) && Number(marker.height) > 0 ? Number(marker.height) : base;
+      return { w, h };
+    }
+    return { w: base, h: base };
+  }
+  function markerOpacity(marker) {
+    const raw = Number(marker?.opacity);
+    return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 1;
+  }
   function drawShape(marker) {
-    const size = marker.size || scene.grid.spacing, x = marker.x, y = marker.y;
+    const { w, h } = markerDimensions(marker), x = marker.x, y = marker.y;
+    const opacity = markerOpacity(marker);
     ctx.save(); ctx.fillStyle = marker.color || '#e3bd5b'; ctx.strokeStyle = selectedId === marker.id ? '#fff' : '#17191d'; ctx.lineWidth = selectedId === marker.id ? 4 : 2;
-    const fitSize = Math.max(2, size - ctx.lineWidth);
+    const fitW = Math.max(2, w - ctx.lineWidth);
+    const fitH = Math.max(2, h - ctx.lineWidth);
     ctx.beginPath();
-    if (marker.shape === 'circle') ctx.arc(x, y, fitSize / 2, 0, Math.PI * 2);
-    else if (marker.shape === 'triangle') { ctx.moveTo(x, y - fitSize / 2); ctx.lineTo(x + fitSize / 2, y + fitSize / 2); ctx.lineTo(x - fitSize / 2, y + fitSize / 2); ctx.closePath(); }
-    else if (marker.shape === 'star') { for (let index = 0; index < 10; index++) { const angle = -Math.PI / 2 + index * Math.PI / 5; const radius = index % 2 ? fitSize * .22 : fitSize * .48; const px = x + Math.cos(angle) * radius, py = y + Math.sin(angle) * radius; if (!index) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); }
-    else ctx.rect(x - fitSize / 2, y - fitSize / 2, fitSize, fitSize);
+    if (marker.shape === 'circle') ctx.ellipse(x, y, fitW / 2, fitH / 2, 0, 0, Math.PI * 2);
+    else if (marker.shape === 'triangle') { ctx.moveTo(x, y - fitH / 2); ctx.lineTo(x + fitW / 2, y + fitH / 2); ctx.lineTo(x - fitW / 2, y + fitH / 2); ctx.closePath(); }
+    else if (marker.shape === 'star') { for (let index = 0; index < 10; index++) { const angle = -Math.PI / 2 + index * Math.PI / 5; const rx = index % 2 ? fitW * .22 : fitW * .48; const ry = index % 2 ? fitH * .22 : fitH * .48; const px = x + Math.cos(angle) * rx, py = y + Math.sin(angle) * ry; if (!index) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); }
+    else ctx.rect(x - fitW / 2, y - fitH / 2, fitW, fitH);
+    ctx.globalAlpha = opacity;
     applyMarkerShadow();
     ctx.fill();
     clearMarkerShadow();
+    ctx.globalAlpha = selectedId === marker.id ? Math.max(0.75, opacity) : opacity;
     ctx.stroke(); ctx.restore();
   }
   function drawObject(marker) {
-    const size = marker.size || scene.grid.spacing;
+    const base = marker.size || scene.grid.spacing;
+    const { w, h } = markerDimensions(marker);
+    const opacity = markerOpacity(marker);
+    const sx = w / Math.max(1, base), sy = h / Math.max(1, base);
     ctx.save();
-    if (marker.color) { ctx.globalAlpha = .28; ctx.fillStyle = marker.color; ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .46, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (selectedId === marker.id) { ctx.beginPath(); ctx.arc(marker.x, marker.y, size * .55, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.translate(marker.x, marker.y);
+    ctx.scale(sx, sy);
+    if (marker.color) { ctx.globalAlpha = .28 * opacity; ctx.fillStyle = marker.color; ctx.beginPath(); ctx.arc(0, 0, base * .46, 0, Math.PI * 2); ctx.fill(); }
+    ctx.font = `${base}px "Apple Color Emoji","Segoe UI Emoji",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (selectedId === marker.id) { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(0, 0, base * .55, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 / Math.max(0.35, Math.min(sx, sy)); ctx.stroke(); }
+    ctx.globalAlpha = opacity;
     applyMarkerShadow(8, 3);
-    ctx.fillText(marker.icon || '•', marker.x, marker.y);
+    ctx.fillText(marker.icon || '•', 0, 0);
     clearMarkerShadow();
     ctx.restore();
   }
@@ -1795,7 +1818,13 @@
   }
   function fitMarkersToGrid() {
     const cellSize = Math.max(8, Number(scene.grid?.spacing) || 60);
-    scene.markers.forEach((marker) => { if (marker.kind !== 'template' && !marker.userSized) marker.size = cellSize; });
+    scene.markers.forEach((marker) => {
+      if (marker.kind !== 'template' && !marker.userSized) {
+        marker.size = cellSize;
+        delete marker.width;
+        delete marker.height;
+      }
+    });
   }
   function drawMarkers() {
     scene.markers.forEach((marker) => {
@@ -1808,9 +1837,14 @@
     });
   }
   function drawResizeHandle(marker) {
-    const size = marker.size || scene.grid.spacing, x = marker.x + size / 2, y = marker.y + size / 2;
+    const { w, h } = markerDimensions(marker), rightX = marker.x + w / 2, bottomY = marker.y + h / 2;
     ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
-    ctx.fillRect(x - 7, y - 7, 14, 14); ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.restore();
+    ctx.fillRect(rightX - 7, bottomY - 7, 14, 14); ctx.strokeRect(rightX - 7, bottomY - 7, 14, 14);
+    if (marker.kind === 'shape' || marker.kind === 'object') {
+      ctx.fillRect(rightX - 5, marker.y - 9, 10, 18); ctx.strokeRect(rightX - 5, marker.y - 9, 10, 18);
+      ctx.fillRect(marker.x - 9, bottomY - 5, 18, 10); ctx.strokeRect(marker.x - 9, bottomY - 5, 18, 10);
+    }
+    ctx.restore();
   }
   function render() {
     ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawRuler();
@@ -1928,6 +1962,11 @@
       const marker = scene.markers[index];
       if (tokensOnly && !['token', 'template'].includes(marker.kind)) continue;
       if (marker.kind === 'template') { if (templateContains(marker, point)) return marker; else continue; }
+      if (marker.kind === 'shape' || marker.kind === 'object') {
+        const { w, h } = markerDimensions(marker);
+        if (Math.abs(point.x - marker.x) <= w * 0.55 && Math.abs(point.y - marker.y) <= h * 0.55) return marker;
+        continue;
+      }
       const radius = (marker.size || scene.grid.spacing) * .72;
       if (Math.hypot(marker.x - point.x, marker.y - point.y) <= radius + (marker.kind === 'token' ? 12 : 0)) return marker;
     }
@@ -2007,9 +2046,19 @@
     }
     const selected = scene.markers.find((item) => item.id === selectedId);
     if (selected && selected.kind !== 'template' && hostGM()?.lan?.me?.role !== 'player') {
-      const size = selected.size || scene.grid.spacing, handleX = selected.x + size / 2, handleY = selected.y + size / 2;
-      if (Math.hypot(point.x - handleX, point.y - handleY) <= 18) {
-        pointer = { kind: 'resize', marker: selected, startSize: size, startDistance: Math.max(1, Math.hypot(handleX - selected.x, handleY - selected.y)) };
+      const { w, h } = markerDimensions(selected);
+      const isStretchable = selected.kind === 'shape' || selected.kind === 'object';
+      const rightX = selected.x + w / 2, bottomY = selected.y + h / 2;
+      if (isStretchable && Math.hypot(point.x - rightX, point.y - selected.y) <= 16) {
+        pointer = { kind: 'resize', axis: 'x', marker: selected, startW: w, startH: h, startSize: selected.size || scene.grid.spacing };
+        event.preventDefault(); return;
+      }
+      if (isStretchable && Math.hypot(point.x - selected.x, point.y - bottomY) <= 16) {
+        pointer = { kind: 'resize', axis: 'y', marker: selected, startW: w, startH: h, startSize: selected.size || scene.grid.spacing };
+        event.preventDefault(); return;
+      }
+      if (Math.hypot(point.x - rightX, point.y - bottomY) <= 18) {
+        pointer = { kind: 'resize', axis: 'both', marker: selected, startW: w, startH: h, startSize: selected.size || scene.grid.spacing, startDistance: Math.max(1, Math.hypot(rightX - selected.x, bottomY - selected.y)) };
         event.preventDefault(); return;
       }
     }
@@ -2052,8 +2101,27 @@
       pointer.marker.x = point.x - pointer.dx; pointer.marker.y = point.y - pointer.dy; render();
     }
     else if (pointer?.kind === 'resize') {
-      const distance = Math.hypot(point.x - pointer.marker.x, point.y - pointer.marker.y);
-      pointer.marker.size = Math.max(8, Math.min(scene.grid.spacing * 4, pointer.startSize * distance / pointer.startDistance)); pointer.marker.userSized = true; render();
+      const maxDim = scene.grid.spacing * (pointer.marker.kind === 'shape' || pointer.marker.kind === 'object' ? 12 : 4);
+      if (pointer.axis === 'x') {
+        pointer.marker.width = Math.max(8, Math.min(maxDim, Math.abs(point.x - pointer.marker.x) * 2));
+        if (!Number.isFinite(Number(pointer.marker.height))) pointer.marker.height = pointer.startH;
+        pointer.marker.size = Math.max(pointer.marker.width, pointer.marker.height);
+      } else if (pointer.axis === 'y') {
+        pointer.marker.height = Math.max(8, Math.min(maxDim, Math.abs(point.y - pointer.marker.y) * 2));
+        if (!Number.isFinite(Number(pointer.marker.width))) pointer.marker.width = pointer.startW;
+        pointer.marker.size = Math.max(pointer.marker.width, pointer.marker.height);
+      } else if (pointer.marker.kind === 'shape' || pointer.marker.kind === 'object') {
+        const distance = Math.hypot(point.x - pointer.marker.x, point.y - pointer.marker.y);
+        const factor = distance / pointer.startDistance;
+        pointer.marker.width = Math.max(8, Math.min(maxDim, pointer.startW * factor));
+        pointer.marker.height = Math.max(8, Math.min(maxDim, pointer.startH * factor));
+        pointer.marker.size = Math.max(pointer.marker.width, pointer.marker.height);
+      } else {
+        const distance = Math.hypot(point.x - pointer.marker.x, point.y - pointer.marker.y);
+        pointer.marker.size = Math.max(8, Math.min(maxDim, pointer.startSize * distance / pointer.startDistance));
+      }
+      pointer.marker.userSized = true;
+      render();
     }
     else if (pointer?.kind === 'ruler') { rulerMeasure.end = point; render(); }
     else if (pointer?.kind === 'erase') eraseAt(point);
@@ -2156,7 +2224,7 @@
       if (atmosphereCanvas) { atmosphereCanvas.style.width = stage.style.width; atmosphereCanvas.style.height = stage.style.height; }
       if (mapFxCanvas) { mapFxCanvas.style.width = stage.style.width; mapFxCanvas.style.height = stage.style.height; }
     }
-    $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; saveSoon(); broadcastDisplayMapState(false);
+    $('zoomRange').value = String(Math.round(next * 100)); $('zoomReadout').textContent = `${Math.round(next * 100)}%`; updateScale(); saveSoon(); broadcastDisplayMapState(false);
   }
   $('zoomRange').addEventListener('input', (event) => setZoom(Number(event.target.value) / 100));
   $('zoomIn').addEventListener('click', () => setZoom((scene.zoom || .7) + .1));
@@ -2206,7 +2274,8 @@
   function addMarker(marker) { const center = mapCenter(); scene.markers.push({ id: crypto.randomUUID?.() || `m-${Date.now()}-${Math.random()}`, x: center.x, y: center.y, size: scene.grid.spacing, ...marker }); selectedId = scene.markers.at(-1).id; setMode('select'); updateEmptyHint(); render(); updateDeleteButton(); saveSoon(); }
   document.querySelectorAll('[data-marker]').forEach((button) => button.addEventListener('click', () => {
     const marker = button.dataset.marker;
-    addMarker({ kind: 'shape', shape: marker, color: $('selectedMarkerColor').value });
+    const opacity = Math.max(0, Math.min(100, Number($('selectedMarkerOpacity')?.value ?? 100))) / 100;
+    addMarker({ kind: 'shape', shape: marker, color: $('selectedMarkerColor').value, opacity });
   }));
   const templatePresets = {
     'small-blast': { name: 'Small Blast', templateType: 'blast', inches: 2 },
@@ -2224,7 +2293,10 @@
     (scene.objectIcons || []).forEach((entry) => {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'marker-button'; button.textContent = entry.icon;
       button.title = `Add ${entry.name || 'object'}`; button.setAttribute('aria-label', `Add ${entry.name || 'object'}`);
-      button.addEventListener('click', () => addMarker({ kind: 'object', icon: entry.icon, name: '', objectName: entry.name || 'Object' }));
+      button.addEventListener('click', () => {
+        const opacity = Math.max(0, Math.min(100, Number($('selectedMarkerOpacity')?.value ?? 100))) / 100;
+        addMarker({ kind: 'object', icon: entry.icon, name: '', objectName: entry.name || 'Object', opacity });
+      });
       palette.appendChild(button);
     });
   }
@@ -3261,9 +3333,12 @@
   function updateSelectedColorControl() {
     const marker = scene.markers.find((item) => item.id === selectedId);
     const input = $('selectedMarkerColor');
+    const opacityInput = $('selectedMarkerOpacity');
+    const opacityOutput = $('selectedMarkerOpacityValue');
     const label = input.closest('label');
     const isPlayer = hostGM()?.lan?.me?.role === 'player';
     const editable = !isPlayer && marker && ['token', 'shape', 'object', 'pin'].includes(marker.kind);
+    const opacityEditable = !isPlayer && marker && ['shape', 'object'].includes(marker.kind);
     input.disabled = isPlayer;
     if (label) label.title = isPlayer
       ? 'Only the GM can change shape colors'
@@ -3271,14 +3346,35 @@
         ? `Change the selected ${marker.kind} color (also used for new shapes)`
         : 'Initial color for new shapes; select a token, shape, object, or pin to recolor it';
     if (editable) input.value = normalizeTokenColor(marker.color, marker.kind === 'token' ? '#497fb9' : marker.kind === 'shape' ? '#e3bd5b' : marker.kind === 'pin' ? '#d85b52' : '#ffffff');
+    if (opacityInput) {
+      opacityInput.disabled = isPlayer || Boolean(marker && !opacityEditable);
+      if (opacityEditable) {
+        const pct = Math.round(markerOpacity(marker) * 100);
+        opacityInput.value = String(pct);
+        if (opacityOutput) opacityOutput.textContent = `${pct}%`;
+      } else if (opacityOutput) {
+        opacityOutput.textContent = `${Math.round(Number(opacityInput.value || 100))}%`;
+      }
+    }
   }
   function applySelectedMarkerColor(event) {
     const marker = scene.markers.find((item) => item.id === selectedId);
     if (!marker || !['token', 'shape', 'object', 'pin'].includes(marker.kind)) return;
     marker.color = event.target.value; render(); saveSoon();
   }
+  function applySelectedMarkerOpacity(event) {
+    const pct = Math.max(0, Math.min(100, Number(event.target.value)));
+    const opacityOutput = $('selectedMarkerOpacityValue');
+    if (opacityOutput) opacityOutput.textContent = `${Math.round(pct)}%`;
+    const marker = scene.markers.find((item) => item.id === selectedId);
+    if (!marker || !['shape', 'object'].includes(marker.kind)) return;
+    marker.opacity = pct / 100;
+    render(); saveSoon();
+  }
   $('selectedMarkerColor').addEventListener('input', applySelectedMarkerColor);
   $('selectedMarkerColor').addEventListener('change', applySelectedMarkerColor);
+  $('selectedMarkerOpacity')?.addEventListener('input', applySelectedMarkerOpacity);
+  $('selectedMarkerOpacity')?.addEventListener('change', applySelectedMarkerOpacity);
   $('selectedMarkerColor').closest('label')?.addEventListener('click', () => {
     if ($('selectedMarkerColor').disabled) {
       status('Only the GM can change shape colors.');
@@ -4179,7 +4275,12 @@
     const [a, b] = calibration.points, pixels = Math.abs(b.x - a.x); calibration = null;
     if (pixels > 0) {
       const scaleFactor = pixels / (Number(scene.grid.spacing) || 60);
-      scene.markers.forEach((marker) => { if (marker.userSized) marker.size = Math.max(8, marker.size * scaleFactor); });
+      scene.markers.forEach((marker) => {
+        if (!marker.userSized) return;
+        marker.size = Math.max(8, marker.size * scaleFactor);
+        if (Number.isFinite(Number(marker.width))) marker.width = Math.max(8, Number(marker.width) * scaleFactor);
+        if (Number.isFinite(Number(marker.height))) marker.height = Math.max(8, Number(marker.height) * scaleFactor);
+      });
       scene.grid = { spacing: pixels, originX: a.x, originY: a.y, angle: 0 };
       scene.scale = { pixelsPerInch: pixels, yardsPerSquare: 2 };
       fitMarkersToGrid();
@@ -4196,8 +4297,6 @@
     overlay.querySelector('.scale-label').textContent = '1 in · 2 yd';
     $('scaleReadout').textContent = '1 in grid = 2 yd';
   }
-  $('zoomRange').addEventListener('input', updateScale);
-  $('zoomIn').addEventListener('click', updateScale); $('zoomOut').addEventListener('click', updateScale); $('fitMap').addEventListener('click', updateScale);
   $('gridVisible').addEventListener('change', (event) => { scene.gridVisible = event.target.checked; render(); saveSoon(); });
   const returnToMainButton = $('returnToMain');
   const query = new URLSearchParams(location.search);

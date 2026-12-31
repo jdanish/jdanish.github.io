@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v181-20261230">
-  <link rel="stylesheet" href="map.css?v=gm-v181-20261230">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v183-20261230">
+  <link rel="stylesheet" href="map.css?v=gm-v183-20261230">
 </head>
 <body>
   <main class="map-app">
@@ -97,6 +97,7 @@
           </div>
           <span class="control-divider" aria-hidden="true"></span>
           <label class="map-color selected-marker-color" title="Initial color for new shapes and color of the selected token, shape, object, or pin"><span>Color</span><input id="selectedMarkerColor" type="color" value="#e3bd5b" aria-label="Initial color for new shapes and color of the selected token, shape, object, or pin"></label>
+          <label class="map-width selected-marker-opacity" title="Opacity for new shapes and objects, and the selected shape or object"><span>Opacity</span><input id="selectedMarkerOpacity" type="range" min="0" max="100" step="5" value="100" aria-label="Shape and object opacity"><output id="selectedMarkerOpacityValue">100%</output></label>
         </section>
         <section class="map-control-panel" id="templatesControlsPanel" role="tabpanel" aria-labelledby="templatesControlsTab" hidden>
           <span class="palette-caption">BLAST TEMPLATES</span>
@@ -429,6 +430,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v181-20261230"></script>
+  <script src="map.js?v=gm-v183-20261230"></script>
 </body>
 </html>
