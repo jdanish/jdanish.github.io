@@ -9,6 +9,8 @@
   const KINDS = ['pc', 'npc', 'monster', 'clue', 'faction', 'location'];
   const THE_PARTY_ID = '__the_party__';
   const THE_PARTY_ENTITY = { id: THE_PARTY_ID, kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '', playerSafe: true };
+  const CLUE_STATUS_KEY = 'wildcard-clues-status-options-v1';
+  const CLUE_SORT_KEY = 'wildcard-clues-sort-mode-v1';
   const STATUS_OPTIONS = {
     pc: ['Active', 'Injured', 'Missing', 'Retired', 'Dead'],
     npc: ['Unknown', 'Neutral', 'Ally', 'Suspect', 'Hostile', 'Missing', 'Dead'],
@@ -17,6 +19,37 @@
     faction: ['Unknown', 'Neutral', 'Allied', 'Rival', 'Hostile'],
     location: ['Unvisited', 'Discovered', 'Safe', 'Dangerous', 'Cleared'],
   };
+
+  function normalizeStatusOptions(raw) {
+    const out = {};
+    KINDS.forEach((kind) => {
+      const source = Array.isArray(raw?.[kind]) ? raw[kind] : STATUS_OPTIONS[kind];
+      const cleaned = [];
+      const seen = new Set();
+      source.forEach((item) => {
+        const val = String(item || '').trim();
+        if (!val || seen.has(val.toLowerCase())) return;
+        seen.add(val.toLowerCase());
+        cleaned.push(val);
+      });
+      out[kind] = cleaned.length ? cleaned : [...STATUS_OPTIONS[kind]];
+    });
+    return out;
+  }
+
+  function loadCustomStatusOptions() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CLUE_STATUS_KEY) || 'null');
+      return normalizeStatusOptions(parsed);
+    } catch {
+      return normalizeStatusOptions(null);
+    }
+  }
+
+  let statusOptionsByKind = loadCustomStatusOptions();
+  let sortMode = (() => {
+    try { return localStorage.getItem(CLUE_SORT_KEY) === 'alpha' ? 'alpha' : 'kind'; } catch { return 'kind'; }
+  })();
 
   let activeFile = DEFAULT_DATA_FILE;
   let availableFiles = [];
@@ -928,15 +961,16 @@
 
   function syncStatusDropdown(kindSelect, statusSelect, preferredValue = '') {
     if (!kindSelect || !statusSelect) return;
-    const opts = STATUS_OPTIONS[kindSelect.value] || STATUS_OPTIONS.clue;
+    const opts = statusOptionsByKind[kindSelect.value] || statusOptionsByKind.clue || STATUS_OPTIONS.clue;
     statusSelect.replaceChildren();
-    opts.forEach((opt) => {
+    const finalOpts = preferredValue && !opts.includes(preferredValue) ? [preferredValue, ...opts] : opts;
+    finalOpts.forEach((opt) => {
       const el = document.createElement('option');
       el.value = opt;
       el.textContent = opt;
       statusSelect.appendChild(el);
     });
-    if (preferredValue && opts.includes(preferredValue)) statusSelect.value = preferredValue;
+    if (preferredValue && finalOpts.includes(preferredValue)) statusSelect.value = preferredValue;
   }
 
   function syncLinkEntitySelects() {
@@ -1571,7 +1605,19 @@
         if (!hay.includes(q)) return false;
       }
       return true;
-    }).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+    }).sort((a, b) => (
+      sortMode === 'alpha'
+        ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.kind.localeCompare(b.kind)
+        : a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    ));
+
+    const sortToggleEl = $('#cluesSortToggle');
+    if (sortToggleEl) {
+      const isAlpha = sortMode === 'alpha';
+      sortToggleEl.textContent = isAlpha ? 'Sort: A–Z' : 'Sort: Type';
+      sortToggleEl.classList.toggle('active', isAlpha);
+      sortToggleEl.setAttribute('aria-pressed', String(isAlpha));
+    }
 
     const filteredLinks = store.links.filter((l) => {
       const from = byId.get(l.fromId);
@@ -2474,6 +2520,12 @@ ${summary}` : `# ${noteName}`;
       }
     });
 
+    $('#cluesSortToggle')?.addEventListener('click', () => {
+      sortMode = sortMode === 'alpha' ? 'kind' : 'alpha';
+      try { localStorage.setItem(CLUE_SORT_KEY, sortMode); } catch {}
+      render();
+    });
+
     $('#cluesSearch')?.addEventListener('input', (e) => {
       searchQuery = e.target.value || '';
       render();
@@ -2647,6 +2699,15 @@ ${summary}` : `# ${noteName}`;
     $('#clueEntryForm')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }
 
+  function applyStatusOptions(nextOptions) {
+    statusOptionsByKind = normalizeStatusOptions(nextOptions);
+    const kindSel = $('#clueEntryKind');
+    const statusSel = $('#clueEntryStatus');
+    if (kindSel && statusSel) {
+      syncStatusDropdown(kindSel, statusSel, statusSel.value || '');
+    }
+  }
+
   window.WildCardClues = {
     init,
     render,
@@ -2654,6 +2715,7 @@ ${summary}` : `# ${noteName}`;
     getActiveFile: () => activeFile,
     getConnectionsForDocument,
     openPrefilledEntry,
+    applyStatusOptions,
     setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
     reload: () => loadStore(activeFile).then(() => { render(); notifyCluesUpdated(); }),
   };

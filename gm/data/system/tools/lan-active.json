@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "external-links",
+  "activeToolPanel": "clues",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1240,5 +1240,5 @@
     "players": [],
     "discard": []
   },
-  "updatedAt": 1798686977363
+  "updatedAt": 1798687081888
 }

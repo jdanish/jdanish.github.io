@@ -3732,6 +3732,10 @@
       applyToolsTabConfig(event.data.config);
       return;
     }
+    if(event.data?.type==='gm-clue-status-options'){
+      window.WildCardClues?.applyStatusOptions?.(event.data.statusOptions);
+      return;
+    }
     if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
       setToolPanel(event.data.panel, false);
       return;

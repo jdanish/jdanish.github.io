@@ -95,8 +95,103 @@
     }
   }
 
+  const CLUE_STATUS_KEY = 'wildcard-clues-status-options-v1';
+  const CLUE_KIND_LABELS = [
+    ['pc', 'PC'],
+    ['npc', 'NPC'],
+    ['monster', 'Monster'],
+    ['clue', 'Clue'],
+    ['faction', 'Faction'],
+    ['location', 'Location'],
+  ];
+  const DEFAULT_CLUE_STATUSES = {
+    pc: ['Active', 'Injured', 'Missing', 'Retired', 'Dead'],
+    npc: ['Unknown', 'Neutral', 'Ally', 'Suspect', 'Hostile', 'Missing', 'Dead'],
+    monster: ['Unknown', 'Active', 'Hostile', 'Injured', 'Fled', 'Defeated'],
+    clue: ['Hidden', 'Found', 'Verified', 'Red Herring', 'Resolved'],
+    faction: ['Unknown', 'Neutral', 'Allied', 'Rival', 'Hostile'],
+    location: ['Unvisited', 'Discovered', 'Safe', 'Dangerous', 'Cleared'],
+  };
+
+  function normalizeClueStatuses(raw) {
+    const out = {};
+    CLUE_KIND_LABELS.forEach(([kind]) => {
+      const source = Array.isArray(raw?.[kind]) ? raw[kind] : DEFAULT_CLUE_STATUSES[kind];
+      const cleaned = [];
+      const seen = new Set();
+      source.forEach((item) => {
+        const val = String(item || '').trim();
+        if (!val || seen.has(val.toLowerCase())) return;
+        seen.add(val.toLowerCase());
+        cleaned.push(val);
+      });
+      out[kind] = cleaned.length ? cleaned : [...DEFAULT_CLUE_STATUSES[kind]];
+    });
+    return out;
+  }
+
+  function loadClueStatuses() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CLUE_STATUS_KEY) || 'null');
+      return normalizeClueStatuses(parsed);
+    } catch {
+      return normalizeClueStatuses(null);
+    }
+  }
+
+  function broadcastClueStatuses(statusOptions) {
+    const payload = { type: 'gm-clue-status-options', statusOptions };
+    try {
+      const toolsFrame = document.getElementById('toolsFrame');
+      toolsFrame?.contentWindow?.postMessage(payload, '*');
+    } catch {}
+    try {
+      window.GM?.tools?.sendMessage?.(payload);
+    } catch {}
+  }
+
+  function saveClueStatuses(raw) {
+    const normalized = normalizeClueStatuses(raw);
+    try {
+      localStorage.setItem(CLUE_STATUS_KEY, JSON.stringify(normalized));
+    } catch {}
+    broadcastClueStatuses(normalized);
+    return normalized;
+  }
+
+  const clueStatusesListEl = document.getElementById('settingsClueStatusesList');
+  const clueStatusesResetBtn = document.getElementById('settingsClueStatusesReset');
+  let currentClueStatuses = loadClueStatuses();
+
+  function renderClueStatusesList() {
+    if (!clueStatusesListEl) return;
+    clueStatusesListEl.replaceChildren();
+    CLUE_KIND_LABELS.forEach(([kind, label]) => {
+      const row = document.createElement('label');
+      row.className = 'gm-settings-row';
+      row.style.gap = '10px';
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      caption.style.minWidth = '72px';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = (currentClueStatuses[kind] || DEFAULT_CLUE_STATUSES[kind]).join(', ');
+      input.setAttribute('aria-label', `${label} status options`);
+      input.style.cssText = 'flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2, var(--panel));color:var(--text);font:inherit;font-size:13px;';
+      const commit = () => {
+        const items = input.value.split(',').map((s) => s.trim()).filter(Boolean);
+        currentClueStatuses = saveClueStatuses({ ...currentClueStatuses, [kind]: items });
+        input.value = currentClueStatuses[kind].join(', ');
+      };
+      input.addEventListener('change', commit);
+      input.addEventListener('blur', commit);
+      row.append(caption, input);
+      clueStatusesListEl.appendChild(row);
+    });
+  }
+
   function setActiveTab(tab) {
-    const valid = ['general', 'tools', 'data'].includes(tab) ? tab : 'general';
+    const valid = ['general', 'tools', 'clues', 'data'].includes(tab) ? tab : 'general';
     activeTab = valid;
     tabButtons.forEach((btn) => {
       const selected = btn.dataset.settingsTab === valid;
@@ -107,6 +202,7 @@
       panel.hidden = panel.dataset.settingsPanel !== valid;
     });
     if (valid === 'tools') renderToolsList();
+    if (valid === 'clues') renderClueStatusesList();
     if (valid === 'data') renderDataTab();
   }
 
@@ -205,11 +301,21 @@
     renderToolsList();
   });
 
+  clueStatusesResetBtn?.addEventListener('click', () => {
+    currentClueStatuses = saveClueStatuses(DEFAULT_CLUE_STATUSES);
+    renderClueStatusesList();
+  });
+
   window.addEventListener('storage', (event) => {
-    if (event.key !== STORAGE_KEY) return;
-    currentConfig = loadConfig();
-    if (dialog?.open && activeTab === 'tools') renderToolsList();
-    broadcastConfig(currentConfig);
+    if (event.key === STORAGE_KEY) {
+      currentConfig = loadConfig();
+      if (dialog?.open && activeTab === 'tools') renderToolsList();
+      broadcastConfig(currentConfig);
+    } else if (event.key === CLUE_STATUS_KEY) {
+      currentClueStatuses = loadClueStatuses();
+      if (dialog?.open && activeTab === 'clues') renderClueStatusesList();
+      broadcastClueStatuses(currentClueStatuses);
+    }
   });
 
   window.GM = window.GM || {};
@@ -218,5 +324,7 @@
     setTab: setActiveTab,
     getToolsTabConfig: () => loadConfig(),
     saveToolsTabConfig: saveConfig,
+    getClueStatusOptions: () => loadClueStatuses(),
+    saveClueStatusOptions: saveClueStatuses,
   };
 })();

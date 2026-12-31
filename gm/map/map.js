@@ -3096,11 +3096,11 @@
   }
   (() => {
     const popover = $('tokenQuickPopover');
-    const head = popover?.querySelector('.token-quick-head');
-    if (!popover || !head) return;
+    if (!popover) return;
     let dragging = null;
     const onMove = (event) => {
       if (!dragging || event.pointerId !== dragging.pointerId) return;
+      event.preventDefault();
       const margin = 12;
       const popW = popover.offsetWidth || 210;
       const popH = popover.offsetHeight || 110;
@@ -3113,15 +3113,15 @@
     };
     const endDrag = (event) => {
       if (!dragging || (event?.pointerId !== undefined && event.pointerId !== dragging.pointerId)) return;
-      head.classList.remove('is-dragging');
+      popover.classList.remove('is-dragging');
       document.body.classList.remove('is-dragging-token-popover');
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', endDrag, true);
       window.removeEventListener('pointercancel', endDrag, true);
       dragging = null;
     };
-    head.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || event.target.closest('button')) return;
+    popover.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button, input, select, textarea, label, a')) return;
       event.preventDefault();
       event.stopPropagation();
       const rect = popover.getBoundingClientRect();
@@ -3130,7 +3130,8 @@
         offsetX: event.clientX - rect.left,
         offsetY: event.clientY - rect.top,
       };
-      head.classList.add('is-dragging');
+      draggedTokenPopoverId = selectedId;
+      popover.classList.add('is-dragging');
       document.body.classList.add('is-dragging-token-popover');
       window.addEventListener('pointermove', onMove, true);
       window.addEventListener('pointerup', endDrag, true);
