@@ -1867,18 +1867,26 @@
       if (isLanPlayer()) syncPlayerCluesFromLan();
     });
 
-    $('#clueEntryForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const saveEntryForm = ({ keepOpen = false } = {}) => {
       if (isLanPlayer()) return;
-      const name = ($('#clueEntryName')?.value || '').trim();
-      if (!name) return;
+      const form = $('#clueEntryForm');
+      const nameInput = $('#clueEntryName');
+      const name = (nameInput?.value || '').trim();
+      if (!name) {
+        form?.reportValidity?.();
+        nameInput?.focus();
+        return;
+      }
+      const prevKind = kindSelect?.value || 'clue';
+      const prevStatus = statusSelect?.value || 'Unknown';
+      const prevPlayerSafe = Boolean($('#clueEntryPlayerSafe')?.checked);
       const payload = {
-        kind: kindSelect?.value || 'clue',
+        kind: prevKind,
         name,
-        status: statusSelect?.value || 'Unknown',
+        status: prevStatus,
         summary: ($('#clueEntrySummary')?.value || '').trim(),
         notePath: ($('#clueEntryNotePath')?.value || '').trim(),
-        playerSafe: Boolean($('#clueEntryPlayerSafe')?.checked),
+        playerSafe: prevPlayerSafe,
       };
       if (editingId) {
         const existing = store.entries.find((item) => item.id === editingId);
@@ -1888,8 +1896,44 @@
         store.entries.push({ id: makeId('e'), ...payload });
         persistStore(`Added "${name}".`);
       }
-      resetEntryForm();
+      if (keepOpen) {
+        editingId = '';
+        if (nameInput) nameInput.value = '';
+        const summaryInput = $('#clueEntrySummary');
+        if (summaryInput) summaryInput.value = '';
+        const notePathInput = $('#clueEntryNotePath');
+        if (notePathInput) notePathInput.value = '';
+        if (kindSelect) kindSelect.value = prevKind;
+        syncStatusDropdown(kindSelect, statusSelect);
+        if (statusSelect) statusSelect.value = prevStatus;
+        const playerSafeEl = $('#clueEntryPlayerSafe');
+        if (playerSafeEl) playerSafeEl.checked = prevPlayerSafe;
+        syncClearNoteButton();
+        closeNotePicker();
+        const submit = $('#clueEntrySubmit');
+        if (submit) submit.textContent = 'Save entry';
+        setEntryFormOpen(true);
+        nameInput?.focus();
+      } else {
+        resetEntryForm();
+      }
       render();
+    };
+
+    $('#clueEntryForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveEntryForm({ keepOpen: false });
+    });
+
+    $('#clueEntrySaveAddAnother')?.addEventListener('click', () => {
+      saveEntryForm({ keepOpen: true });
+    });
+
+    $('#clueEntryForm')?.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        saveEntryForm({ keepOpen: Boolean(e.shiftKey) });
+      }
     });
 
     $('#cluesToggleEntryForm')?.addEventListener('click', () => {

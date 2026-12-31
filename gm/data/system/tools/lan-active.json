@@ -535,7 +535,7 @@
   ],
   "extraDiscard": [],
   "cardDraws": [],
-  "activeToolPanel": "initiative",
+  "activeToolPanel": "clues",
   "chase": {
     "round": 0,
     "participants": [],
@@ -1240,5 +1240,5 @@
     "players": [],
     "discard": []
   },
-  "updatedAt": 1798676125819
+  "updatedAt": 1798676443596
 }
