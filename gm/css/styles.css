@@ -464,6 +464,74 @@ details > summary::before {
   display: block;
   margin: 0 0 8px;
 }
+.search-result-item.is-kbd-active,
+.search-result-main.is-kbd-active {
+  border-color: var(--accent-solid, #7cc4ff) !important;
+  background: var(--accent, rgba(124, 196, 255, 0.18)) !important;
+  box-shadow: 0 0 0 1px var(--accent-strong, rgba(124, 196, 255, 0.45));
+}
+.search-prefix-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.search-prefix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2, var(--panel));
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.search-prefix-chip:hover,
+.search-prefix-chip.is-active {
+  color: var(--text);
+  border-color: var(--accent-strong, rgba(124, 196, 255, 0.45));
+  background: var(--accent, rgba(124, 196, 255, 0.18));
+}
+.search-prefix-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--accent-solid, #7cc4ff);
+}
+.search-kbd-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.search-kbd-footer kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2, var(--panel));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--text);
+}
+.search-result-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gm-highlight, #ffd36a);
+  background: color-mix(in srgb, var(--gm-highlight, #ffd36a) 16%, transparent);
+  vertical-align: middle;
+}
 .search-result-title { font-size: 13px; font-weight: 700; }
 .search-result-meta { margin-top: 3px; font-size: 11px; color: var(--muted); }
 .search-result-snippet { margin-top: 5px; font-size: 12px; color: var(--text); opacity: 0.92; line-height: 1.45; }

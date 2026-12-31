@@ -3766,6 +3766,12 @@
       })
       .catch(() => {});
   }
+  window.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      try { hostWindow()?.postMessage({ type: 'gm-focus-search' }, '*'); } catch (_) {}
+    }
+  });
   window.addEventListener('message',event=>{
     if(!isHostMessage(event))return;
     if(event.data?.type==='gm-tools-tab-config'){
@@ -3784,8 +3790,19 @@
       renderDiceModPills(event.data.pills);
       return;
     }
-    if(event.data?.type==='gm-open-tool-panel' && ['chat', 'adventure-deck', 'clues'].includes(event.data.panel)){
+    if(event.data?.type==='gm-open-tool-panel' && ['initiative', 'dice', 'deck', 'adventure-deck', 'chase', 'dramatic', 'clues', 'external-links', 'chat'].includes(event.data.panel)){
       setToolPanel(event.data.panel, false);
+      return;
+    }
+    if(event.data?.type==='gm-open-clue-entry' && event.data.id){
+      setToolPanel('clues', false);
+      const id = String(event.data.id);
+      const selectClue = (attempt = 0) => {
+        const el = document.querySelector(`[data-clue-id="${CSS.escape(id)}"], [data-entity-id="${CSS.escape(id)}"]`);
+        if (el) { el.click(); el.scrollIntoView?.({ block: 'nearest' }); return; }
+        if (attempt < 10) setTimeout(() => selectClue(attempt + 1), 100);
+      };
+      selectClue();
       return;
     }
     if(event.data?.type==='gm-prefill-clue-entry'){

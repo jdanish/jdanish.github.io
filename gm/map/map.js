@@ -5023,6 +5023,12 @@
     if (event.data?.type === 'gm-open-saved-map' && event.data.path) loadSceneFromDataFolder(event.data.path);
     if (event.data?.type === 'gm-refresh-initiative-documents') refreshTokenStatuses();
   });
+  window.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      try { (window.parent !== window ? window.parent : window.opener)?.postMessage({ type: 'gm-focus-search' }, '*'); } catch {}
+    }
+  });
   const mapReady = loadScene().then(() => {
     if (isDisplayMode) {
       try {

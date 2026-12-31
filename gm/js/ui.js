@@ -8855,6 +8855,10 @@
           Promise.resolve(window.GM.pdfviewer?.setTabAndPage?.(tab, page, { highlightText })).catch(() => {});
           return;
         }
+        if (event.data?.type === 'gm-focus-search') {
+          window.GM.search?.focusSearch?.();
+          return;
+        }
         if (event.data?.type !== 'gm-tools-ready') return;
         if (event.source === chatFrame?.contentWindow) {
           if (getState().workspaceMode === 'chat') event.source.postMessage({ type: 'gm-open-tool-panel', panel: 'chat' }, '*');

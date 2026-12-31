@@ -1,10 +1,46 @@
 /* search.js
-   Global search over sidebar notes and PDF text.
-   Search results are rendered at the top of the sidebar.
+   Global keyboard-first search & quick-jump over notes/documents, reference index,
+   direct book/page jumps, clues & NPCs, saved maps, tools/actions, sidebar content,
+   and PDF text. Results are rendered in the sidebar Search tab.
 */
 
 (function () {
   window.GM = window.GM || {};
+
+  const RECENT_STORAGE_KEY = 'gm-search-recent-v1';
+  const MAX_RECENT = 8;
+  const CATALOG_CACHE_TTL_MS = 15000;
+
+  const PREFIX_META = [
+    { prefix: '', label: 'All' },
+    { prefix: '@', label: 'Notes', scope: 'notes' },
+    { prefix: '#', label: 'Rules', scope: 'rules' },
+    { prefix: '!', label: 'Maps', scope: 'maps' },
+    { prefix: '?', label: 'Clues', scope: 'clues' },
+    { prefix: ':', label: 'Tools', scope: 'tools' },
+  ];
+
+  const TOOL_ACTIONS = [
+    { id: 'tool:initiative', title: 'Initiative Tracker', meta: 'Table Tools', keywords: 'combat cards turn order round', run: () => openToolPanel('initiative') },
+    { id: 'tool:dice', title: 'Dice Roller', meta: 'Table Tools', keywords: 'roll wild die trait explode', run: () => openToolPanel('dice') },
+    { id: 'tool:deck', title: 'Action Deck', meta: 'Table Tools', keywords: 'cards shuffle deal joker', run: () => openToolPanel('deck') },
+    { id: 'tool:adventure-deck', title: 'Adventure Deck', meta: 'Table Tools', keywords: 'cards draw hand', run: () => openToolPanel('adventure-deck') },
+    { id: 'tool:chase', title: 'Chase Tracker', meta: 'Table Tools', keywords: 'pursuit cards complication', run: () => openToolPanel('chase') },
+    { id: 'tool:dramatic', title: 'Dramatic Task', meta: 'Table Tools', keywords: 'tokens rounds skill', run: () => openToolPanel('dramatic') },
+    { id: 'tool:clues', title: 'Clues & NPCs', meta: 'Table Tools', keywords: 'relationships graph evidence', run: () => openToolPanel('clues') },
+    { id: 'tool:external-links', title: 'External Links', meta: 'Table Tools', keywords: 'bookmarks urls web', run: () => openToolPanel('external-links') },
+    { id: 'mode:map', title: 'Open Map', meta: 'Workspace', keywords: 'battlemap tokens grid canvas', run: () => window.GM.ui?.setWorkspaceMode?.('map') },
+    { id: 'mode:rulebooks', title: 'Open Rulebooks', meta: 'Workspace', keywords: 'pdf book viewer', run: () => window.GM.ui?.setWorkspaceMode?.('rulebooks') },
+    { id: 'mode:sessions', title: 'Open Sessions', meta: 'Workspace', keywords: 'prep recap log', run: () => window.GM.ui?.setWorkspaceMode?.('sessions') },
+    { id: 'mode:chat', title: 'Open LAN Chat', meta: 'Workspace', keywords: 'messages whisper', run: () => window.GM.ui?.setWorkspaceMode?.('chat') },
+    { id: 'action:display', title: 'Open Display Window', meta: 'Action', keywords: 'player screen tv popout', gmOnly: true, run: () => document.getElementById('openDisplayButton')?.click() || window.open('display.html', '_blank', 'noopener') },
+    { id: 'action:theme', title: 'Toggle Theme (Dark / Light)', meta: 'Action', keywords: 'color mode appearance', run: () => document.getElementById('themeButton')?.click() },
+    { id: 'action:settings', title: 'Settings: General & Theme Colors', meta: 'Settings', keywords: 'preferences accent highlight sound', run: () => window.GM.settings?.open?.('general') },
+    { id: 'action:settings-tools', title: 'Settings: Tool Visibility', meta: 'Settings', keywords: 'tabs hide reorder', run: () => window.GM.settings?.open?.('tools') },
+    { id: 'action:settings-dice', title: 'Settings: Dice Quick Modifiers', meta: 'Settings', keywords: 'pills tooltips modifiers', run: () => window.GM.settings?.open?.('dice') },
+    { id: 'action:settings-clues', title: 'Settings: Clues & Relationships', meta: 'Settings', keywords: 'statuses link types', run: () => window.GM.settings?.open?.('clues') },
+    { id: 'action:settings-data', title: 'Settings: Data Management', meta: 'Settings', keywords: 'folder images index backup', run: () => window.GM.settings?.open?.('data') },
+  ];
 
   const searchState = {
     pdfjsPromise: null,
@@ -24,11 +60,31 @@
     referenceTypeFilter: '',
     referenceBookFilter: '',
     referenceEditStatusBound: false,
+    globalShortcutsBound: false,
+    activeResultIndex: -1,
+    searchToken: 0,
+    catalogCache: {
+      ts: 0,
+      documents: [],
+      maps: [],
+      pending: null,
+    },
     resultOrder: (() => {
       try { return localStorage.getItem('gmSearchResultOrder') === 'relevance' ? 'relevance' : 'source'; }
       catch { return 'source'; }
     })(),
   };
+
+  function isPlayerLanSession() {
+    return Boolean(window.GM.lan?.me && window.GM.lan.me.role !== 'gm');
+  }
+
+  function openToolPanel(panel) {
+    window.GM.ui?.setWorkspaceMode?.('tools');
+    const payload = { type: 'gm-open-tool-panel', panel };
+    try { window.GM.tools?.sendMessage?.(payload); } catch {}
+    try { document.getElementById('toolsFrame')?.contentWindow?.postMessage(payload, '*'); } catch {}
+  }
 
   function getBooks() {
     return window.BOOKS || {};
@@ -37,18 +93,44 @@
   function getBookOrderMap() {
     const books = getBooks();
     const map = new Map();
-
     Object.keys(books).forEach((tab, idx) => {
       const book = books[tab];
       const order = Number.isFinite(book.order) ? Number(book.order) : idx;
       map.set(tab, order);
     });
-
     return map;
   }
 
   function getBookOrder(tab) {
     return getBookOrderMap().get(tab) ?? 9999;
+  }
+
+  function loadRecentItems() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((item) => item && item.kind && item.title) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function recordRecentItem(item) {
+    if (!item || !item.kind || !item.title || !item.key) return;
+    const list = loadRecentItems().filter((entry) => entry.key !== item.key);
+    list.unshift({
+      key: String(item.key),
+      kind: String(item.kind),
+      title: String(item.title),
+      meta: String(item.meta || ''),
+      path: item.path ? String(item.path) : '',
+      tab: item.tab ? String(item.tab) : '',
+      page: item.page ? Number(item.page) : 0,
+      highlight: item.highlight ? String(item.highlight) : '',
+      source: item.source ? String(item.source) : '',
+    });
+    try {
+      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+    } catch {}
   }
 
   function syncReferenceEditButton(button) {
@@ -100,6 +182,58 @@
     }
   }
 
+  function focusSearch() {
+    if (window.GM.ui?.isMobileSidebarViewport?.()) {
+      window.GM.ui?.setMobileSidebarOpen?.(true);
+    }
+    activateSearchTab();
+    const input = searchState.dom.searchInputEl || document.getElementById('sidebarSearch');
+    if (input) {
+      input.focus();
+      input.select();
+      const raw = String(input.value || '').trim();
+      if (!raw) renderEmptyQuickState();
+      else performSearch(raw);
+    }
+  }
+
+  function parseQueryPrefix(rawQuery) {
+    const raw = String(rawQuery || '').trim();
+    if (!raw) return { prefix: '', scope: '', term: '' };
+    const first = raw[0];
+    const match = PREFIX_META.find((entry) => entry.prefix && entry.prefix === first);
+    if (!match) return { prefix: '', scope: '', term: raw };
+    return { prefix: match.prefix, scope: match.scope, term: raw.slice(1).trim() };
+  }
+
+  function parseDirectBookPageJump(query) {
+    const text = String(query || '').trim();
+    const match = text.match(/^([a-z0-9_ -]+?)(?:\s*\/\s*|\s+p\.?\s*|\s+)(\d+)$/i);
+    if (!match) return null;
+    const rawBook = match[1].trim().toLowerCase();
+    const page = Number(match[2]);
+    if (!rawBook || !Number.isFinite(page) || page < 1) return null;
+
+    const books = getBooks();
+    const entries = Object.entries(books);
+    const exactKey = entries.find(([key]) => key.toLowerCase() === rawBook);
+    const exactTitle = !exactKey ? entries.find(([, book]) => String(book?.title || '').toLowerCase() === rawBook) : null;
+    const prefixMatch = !exactKey && !exactTitle
+      ? entries.find(([key, book]) => key.toLowerCase().startsWith(rawBook) || String(book?.title || '').toLowerCase().startsWith(rawBook))
+      : null;
+    const found = exactKey || exactTitle || prefixMatch;
+    if (!found) return null;
+
+    const [tab, book] = found;
+    return {
+      type: 'direct-page',
+      tab,
+      bookTitle: book?.title || tab,
+      displayPage: page,
+      relevanceScore: 2000,
+    };
+  }
+
   function nextFrame() {
     return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
   }
@@ -111,7 +245,6 @@
       window.GM.ui?.setCurrentSubTabBySectionKey?.(result.dataset.sectionKey);
     }
 
-    // Wait longer for the panel to render, then try both the block and section keys.
     for (let attempt = 0; attempt < 12; attempt += 1) {
       await nextFrame();
       await nextFrame();
@@ -139,8 +272,6 @@
   }
 
   function resolveAppPath(rel) {
-    // Resolve PDF.js from the app document's own origin. Resolving from the
-    // script URL can point a module worker at a www/apex alias and fail CORS.
     const appBase = new URL('./', window.location.href);
     return new URL(rel, appBase).href;
   }
@@ -153,7 +284,6 @@
       if (mod?.GlobalWorkerOptions) {
         mod.GlobalWorkerOptions.workerSrc = resolveAppPath('libs/pdfjs/build/pdf.worker.6.5.438-0a4153349.mjs?v=pdf-search-worker-origin-20261201');
       }
-
       searchState.pdfjsLib = mod;
       return mod;
     });
@@ -170,12 +300,6 @@
       .trim()
       .toLocaleLowerCase()
       .replace(/['’‘]/g, '');
-  }
-
-  function stripHtml(value) {
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = String(value || '');
-    return (wrapper.textContent || wrapper.innerText || '').replace(/\s+/g, ' ').trim();
   }
 
   function extractSnippet(text, query) {
@@ -241,9 +365,149 @@
     return String(window.GM.notes?.getText?.() || window.GM.storage?.state?.sidebarNotes || '').trim();
   }
 
+  async function ensureCatalogCache() {
+    const now = Date.now();
+    if (searchState.catalogCache.ts && (now - searchState.catalogCache.ts) < CATALOG_CACHE_TTL_MS) {
+      return searchState.catalogCache;
+    }
+    if (searchState.catalogCache.pending) return searchState.catalogCache.pending;
+
+    searchState.catalogCache.pending = (async () => {
+      const documents = [];
+      const maps = [];
+      if (window.GM.data?.getStatus?.().connected) {
+        try {
+          if (typeof window.GM.sidebarData?.listDocuments === 'function') {
+            const docs = await window.GM.sidebarData.listDocuments();
+            if (Array.isArray(docs)) documents.push(...docs);
+          }
+        } catch {}
+        try {
+          if (typeof window.GM.data?.listFiles === 'function') {
+            const files = await window.GM.data.listFiles();
+            (Array.isArray(files) ? files : []).forEach((filePath) => {
+              const normalized = String(filePath || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/^data\//i, '');
+              if (/^maps\/[a-z0-9._/-]+\.json$/i.test(normalized) && !normalized.split('/').includes('..')) {
+                maps.push({
+                  path: normalized,
+                  name: normalized.split('/').pop().replace(/\.json$/i, '').replace(/[-_]+/g, ' '),
+                });
+              }
+            });
+          }
+        } catch {}
+      }
+      searchState.catalogCache = { ts: Date.now(), documents, maps, pending: null };
+      return searchState.catalogCache;
+    })();
+    return searchState.catalogCache.pending;
+  }
+
+  function invalidateCatalogCache() {
+    searchState.catalogCache.ts = 0;
+  }
+
+  function searchDocumentsCatalog(query) {
+    const q = normalizeSearchQuery(query);
+    if (!q) return [];
+    const docs = searchState.catalogCache.documents || [];
+    const hits = [];
+    docs.forEach((doc) => {
+      const name = String(doc?.name || '').trim();
+      const docPath = String(doc?.path || '').trim();
+      if (!docPath) return;
+      const nameScore = textMatchScore(q, name, 950, 860, 720);
+      const pathScore = textMatchScore(q, docPath, 600, 560, 480);
+      const relevanceScore = Math.max(nameScore, pathScore);
+      if (!relevanceScore) return;
+      hits.push({
+        type: 'document',
+        path: docPath,
+        name: name || docPath.split('/').pop().replace(/\.md$/i, ''),
+        docType: humanizeIndexType(doc?.type || 'note'),
+        relevanceScore,
+      });
+    });
+    return hits.sort((a, b) => b.relevanceScore - a.relevanceScore || a.name.localeCompare(b.name));
+  }
+
+  function searchMapsCatalog(query) {
+    const q = normalizeSearchQuery(query);
+    const maps = searchState.catalogCache.maps || [];
+    const hits = [];
+    maps.forEach((map) => {
+      const score = !q ? 400 : Math.max(textMatchScore(q, map.name, 920, 820, 680), textMatchScore(q, map.path, 550, 500, 440));
+      if (!score) return;
+      hits.push({
+        type: 'map',
+        path: map.path,
+        name: map.name,
+        relevanceScore: score,
+      });
+    });
+    return hits.sort((a, b) => b.relevanceScore - a.relevanceScore || a.name.localeCompare(b.name));
+  }
+
+  function searchCluesCatalog(query) {
+    if (isPlayerLanSession()) return [];
+    const q = normalizeSearchQuery(query);
+    let store = null;
+    try {
+      const toolsWin = window.GM.tools?.getWindow?.() || document.getElementById('toolsFrame')?.contentWindow;
+      store = toolsWin?.WildCardClues?.getStore?.() || null;
+    } catch {}
+    const entities = Array.isArray(store?.entities) ? store.entities : [];
+    if (!entities.length) return [];
+
+    const hits = [];
+    entities.forEach((entity) => {
+      const name = String(entity?.name || entity?.title || '').trim();
+      const id = String(entity?.id || '').trim();
+      if (!name || !id) return;
+      const summary = String(entity?.summary || entity?.notes || '').trim();
+      const kind = String(entity?.kind || entity?.type || 'clue').trim();
+      const score = !q
+        ? 300
+        : Math.max(
+            textMatchScore(q, name, 900, 800, 680),
+            textMatchScore(q, kind, 500, 450, 400),
+            textMatchScore(q, summary, 340, 320, 260),
+          );
+      if (!score) return;
+      hits.push({
+        type: 'clue',
+        id,
+        name,
+        kind: humanizeIndexType(kind),
+        status: String(entity?.status || '').trim(),
+        snippet: q && summary ? extractSnippet(summary, q) : summary.slice(0, 120),
+        relevanceScore: score,
+      });
+    });
+    return hits.sort((a, b) => b.relevanceScore - a.relevanceScore || a.name.localeCompare(b.name));
+  }
+
+  function searchToolActions(query) {
+    const q = normalizeSearchQuery(query);
+    const playerMode = isPlayerLanSession();
+    const hits = [];
+    TOOL_ACTIONS.forEach((action) => {
+      if (action.gmOnly && playerMode) return;
+      const score = !q
+        ? 300
+        : Math.max(
+            textMatchScore(q, action.title, 960, 850, 700),
+            textMatchScore(q, action.keywords, 580, 520, 460),
+            textMatchScore(q, action.meta, 420, 400, 360),
+          );
+      if (!score) return;
+      hits.push({ type: 'tool-action', action, relevanceScore: score });
+    });
+    return hits.sort((a, b) => b.relevanceScore - a.relevanceScore || a.action.title.localeCompare(b.action.title));
+  }
+
   function buildSidebarIndex() {
     const registry = window.GM.ui?.getSidebarSearchIndex?.() || [];
-
     searchState.sidebarIndex = registry
       .map((entry, index) => {
         const rawText = String(entry?.rawText || entry?.text || entry?.title || '').replace(/\s+/g, ' ').trim();
@@ -272,7 +536,6 @@
       [hit.sectionTitle, hit.blockTitle, hit.searchText].join(' '),
       query,
     );
-
     return {
       type: 'sidebar',
       sectionKey: hit.sectionKey,
@@ -353,7 +616,7 @@
       let sourceHighlight = '';
       try {
         sourceHighlight = new URLSearchParams(match[3] || '').get('highlight') || '';
-      } catch { /* malformed source query */ }
+      } catch {}
       const candidates = [sourceHighlight, hit.label, ...(hit.aliases || []), query]
         .map((value) => String(value || '').trim())
         .filter((value) => value && page.text.toLocaleLowerCase().includes(value.toLocaleLowerCase()));
@@ -432,18 +695,9 @@
 
     const pdfjsLib = await loadPdfJsModule();
     const fileUrl = new URL(book.file, document.baseURI).href;
-
-    // Safari can fail inside PDF.js text extraction when the streaming/range
-    // transport path uses ReadableStream. Use the simpler full-file transport
-    // for Safari only; Chrome/desktop behavior remains unchanged.
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
     const documentOptions = isSafari
-      ? {
-          url: fileUrl,
-          disableStream: true,
-          disableRange: true,
-          disableAutoFetch: true,
-        }
+      ? { url: fileUrl, disableStream: true, disableRange: true, disableAutoFetch: true }
       : { url: fileUrl };
 
     const loadingTask = pdfjsLib.getDocument(documentOptions);
@@ -454,10 +708,8 @@
       for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
         const page = await doc.getPage(pageNum);
         let text = '';
-
         try {
           if (isSafari) {
-            // Safari exposes PDF.js text extraction as a stream on some builds.
             const reader = page.streamTextContent().getReader();
             const chunks = [];
             try {
@@ -469,20 +721,10 @@
             } finally {
               reader.releaseLock();
             }
-
-            text = chunks
-              .flatMap((chunk) => chunk.items || [])
-              .map((item) => item.str || '')
-              .join(' ')
-              .replace(/\s+/g, ' ')
-              .trim();
+            text = chunks.flatMap((chunk) => chunk.items || []).map((item) => item.str || '').join(' ').replace(/\s+/g, ' ').trim();
           } else {
             const textContent = await page.getTextContent();
-            text = (textContent.items || [])
-              .map((item) => item.str || '')
-              .join(' ')
-              .replace(/\s+/g, ' ')
-              .trim();
+            text = (textContent.items || []).map((item) => item.str || '').join(' ').replace(/\s+/g, ' ').trim();
           }
 
           pages.push({
@@ -496,8 +738,6 @@
         }
       }
     } finally {
-      // Keep only extracted text in the search index; release PDF parsing and
-      // transport state before the next book is indexed.
       await loadingTask.destroy().catch(() => {});
     }
 
@@ -507,14 +747,9 @@
   }
 
   async function preloadSearchIndexes() {
-    if (searchState.indexingPromise) {
-      return searchState.indexingPromise;
-    }
-
+    if (searchState.indexingPromise) return searchState.indexingPromise;
     searchState.indexingPromise = (async () => {
-      const tabs = Object.keys(getBooks()).filter(
-        (tab) => window.GM.ui?.isBookVisible?.(tab) !== false,
-      );
+      const tabs = Object.keys(getBooks()).filter((tab) => window.GM.ui?.isBookVisible?.(tab) !== false);
       for (const tab of tabs) {
         try {
           await ensureTextIndex(tab);
@@ -523,7 +758,6 @@
         }
       }
     })();
-
     return searchState.indexingPromise;
   }
 
@@ -547,13 +781,11 @@
         console.warn(`Skipping search index for ${bookTitle}`, err);
         continue;
       }
-
       if (!index) continue;
 
       index.pages.forEach((page) => {
         const idx = page.textLower.indexOf(q);
         if (idx < 0) return;
-
         results.push({
           type: 'pdf',
           tab,
@@ -604,8 +836,60 @@
     return container;
   }
 
+  function getNavigableResultEls() {
+    const resultsEl = searchState.dom.resultsEl;
+    if (!resultsEl || resultsEl.hidden) return [];
+    return Array.from(resultsEl.querySelectorAll('.search-result-main, button.search-result-item'));
+  }
+
+  function setActiveResultIndex(nextIndex) {
+    const items = getNavigableResultEls();
+    items.forEach((el) => el.classList.remove('is-kbd-active'));
+    if (!items.length) {
+      searchState.activeResultIndex = -1;
+      return;
+    }
+    const bounded = ((nextIndex % items.length) + items.length) % items.length;
+    searchState.activeResultIndex = bounded;
+    const active = items[bounded];
+    active.classList.add('is-kbd-active');
+    active.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  function buildPrefixChips(activeScope) {
+    const wrap = document.createElement('div');
+    wrap.className = 'search-prefix-hint';
+    PREFIX_META.forEach((entry) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `search-prefix-chip${(entry.scope || '') === activeScope ? ' is-active' : ''}`;
+      chip.innerHTML = entry.prefix
+        ? `<code>${window.GM.utils.escapeHtml(entry.prefix)}</code><span>${window.GM.utils.escapeHtml(entry.label)}</span>`
+        : `<span>${window.GM.utils.escapeHtml(entry.label)}</span>`;
+      chip.addEventListener('click', () => {
+        const input = searchState.dom.searchInputEl;
+        if (!input) return;
+        const { term } = parseQueryPrefix(input.value);
+        input.value = entry.prefix ? `${entry.prefix}${term}` : term;
+        input.focus();
+        if (input.value.trim()) performSearch(input.value);
+        else renderEmptyQuickState();
+      });
+      wrap.appendChild(chip);
+    });
+    return wrap;
+  }
+
+  function buildKbdFooter() {
+    const footer = document.createElement('div');
+    footer.className = 'search-kbd-footer';
+    footer.innerHTML = '<span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>↵</kbd> Open</span><span><kbd>⇧↵</kbd> Display</span><span><kbd>Esc</kbd> Close</span>';
+    return footer;
+  }
+
   function clearResults() {
     window.GM.ui?.clearSidebarInlineHighlight?.();
+    searchState.activeResultIndex = -1;
     const resultsEl = searchState.dom.resultsEl || ensureResultsContainer();
     if (!resultsEl) return;
     resultsEl.hidden = true;
@@ -639,24 +923,154 @@
     syncSearchCollapseButtonState();
   }
 
-  function renderResults(query, referenceHits, sidebarHits, pdfHits, statusText = '') {
+  function closeMobileSidebarIfNeeded() {
+    if (window.GM.ui?.isMobileSidebarViewport?.()
+        && document.querySelector('.app')?.classList.contains('mobile-sidebar-open')) {
+      window.GM.ui?.setMobileSidebarOpen?.(false);
+    }
+  }
+
+  function sendActiveDocumentToDisplay() {
+    try {
+      const btn = document.querySelector('[data-action="display-doc"], .doc-display-toggle, #displayDocButton');
+      if (btn && !btn.classList.contains('active')) btn.click();
+    } catch {}
+  }
+
+  function createSimpleGroup(title, open = true) {
+    const group = document.createElement('details');
+    group.className = 'search-group';
+    group.open = open;
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    const body = document.createElement('div');
+    body.className = 'search-group-body';
+    group.addEventListener('toggle', syncSearchCollapseButtonState);
+    group.append(summary, body);
+    return { group, body };
+  }
+
+  function appendQuickJumpButton(body, { title, meta = '', badge = '', snippet = '', onOpen, onDisplay = null }) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'btn search-result-item';
+    const badgeHtml = badge ? `<span class="search-result-badge">${window.GM.utils.escapeHtml(badge)}</span>` : '';
+    const snippetHtml = snippet ? `<div class="search-result-snippet">${snippet}</div>` : '';
+    item.innerHTML = `<div class="search-result-title">${window.GM.utils.escapeHtml(title)}${badgeHtml}</div>${meta ? `<div class="search-result-meta">${window.GM.utils.escapeHtml(meta)}</div>` : ''}${snippetHtml}`;
+    item.addEventListener('click', (event) => {
+      if (event.shiftKey && typeof onDisplay === 'function') {
+        onDisplay();
+        return;
+      }
+      onOpen();
+    });
+    item._searchDisplayAction = onDisplay;
+    body.appendChild(item);
+    return item;
+  }
+
+  function renderEmptyQuickState() {
+    const resultsEl = searchState.dom.resultsEl || ensureResultsContainer();
+    if (!resultsEl) return;
+    window.GM.ui?.clearSidebarInlineHighlight?.();
+    resultsEl.hidden = false;
+    resultsEl.replaceChildren();
+    resultsEl.appendChild(buildPrefixChips(''));
+
+    const recent = loadRecentItems();
+    if (recent.length) {
+      const { group, body } = createSimpleGroup(`Recent (${recent.length})`);
+      recent.forEach((entry) => {
+        appendQuickJumpButton(body, {
+          title: entry.title,
+          meta: entry.meta || entry.kind,
+          onOpen: async () => {
+            if (entry.kind === 'document' && entry.path) {
+              await window.GM.sidebarData?.openDocument?.(entry.path);
+              closeMobileSidebarIfNeeded();
+            } else if (entry.kind === 'map' && entry.path) {
+              await window.GM.map?.openSavedMap?.(entry.path);
+              closeMobileSidebarIfNeeded();
+            } else if (entry.kind === 'pdf' && entry.tab && entry.page) {
+              window.GM.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
+              await window.GM.pdfviewer?.setTabAndPage?.(entry.tab, entry.page, { highlightText: entry.highlight || '' });
+              closeMobileSidebarIfNeeded();
+            } else if (entry.kind === 'reference' && entry.source) {
+              window.GM.referenceIndex?.jumpToEntry?.({ label: entry.title, source: entry.source });
+              closeMobileSidebarIfNeeded();
+            }
+          },
+          onDisplay: entry.kind === 'document' && entry.path
+            ? async () => {
+                await window.GM.sidebarData?.openDocument?.(entry.path);
+                sendActiveDocumentToDisplay();
+              }
+            : null,
+        });
+      });
+      resultsEl.appendChild(group);
+    }
+
+    const actions = TOOL_ACTIONS.filter((a) => !a.gmOnly || !isPlayerLanSession()).slice(0, 8);
+    const { group, body } = createSimpleGroup('Quick actions');
+    actions.forEach((action) => {
+      appendQuickJumpButton(body, {
+        title: action.title,
+        meta: action.meta,
+        onOpen: () => {
+          action.run();
+          closeMobileSidebarIfNeeded();
+        },
+      });
+    });
+    resultsEl.appendChild(group);
+    resultsEl.appendChild(buildKbdFooter());
+    setActiveResultIndex(-1);
+  }
+
+  function renderResults(rawQuery, data, statusText = '') {
     const resultsEl = searchState.dom.resultsEl || ensureResultsContainer();
     if (!resultsEl) return;
 
-    window.GM.ui?.clearSidebarInlineHighlight?.();
-    resultsEl.hidden = !query;
-    resultsEl.replaceChildren();
+    const { scope, term } = parseQueryPrefix(rawQuery);
+    const query = term || rawQuery;
+    const {
+      directPage = null,
+      referenceHits = [],
+      documentHits = [],
+      mapHits = [],
+      clueHits = [],
+      toolHits = [],
+      sidebarHits = [],
+      pdfHits = [],
+    } = data || {};
 
-    if (!query) return;
+    window.GM.ui?.clearSidebarInlineHighlight?.();
+    resultsEl.hidden = !String(rawQuery || '').trim();
+    resultsEl.replaceChildren();
+    if (!String(rawQuery || '').trim()) return;
+
+    resultsEl.appendChild(buildPrefixChips(scope));
 
     const header = document.createElement('div');
     header.className = 'search-results-header';
 
     const left = document.createElement('div');
-    left.textContent = `Search results for “${query}”`;
+    left.textContent = scope
+      ? `${humanizeIndexType(scope)} results for “${term || 'all'}”`
+      : `Search results for “${query}”`;
 
     const right = document.createElement('div');
     right.className = 'search-results-actions';
+
+    const totalMatches = (directPage ? 1 : 0)
+      + referenceHits.length
+      + documentHits.length
+      + mapHits.length
+      + clueHits.length
+      + toolHits.length
+      + sidebarHits.length
+      + pdfHits.length;
 
     const status = document.createElement('span');
     status.className = 'search-results-status';
@@ -665,9 +1079,9 @@
     status.classList.toggle('is-searching', isSearching);
     status.setAttribute('aria-busy', isSearching ? 'true' : 'false');
     if (isSearching) {
-      status.innerHTML = '<span class="search-progress-spinner" aria-hidden="true"></span><span>Searching…</span>';
+      status.innerHTML = `<span class="search-progress-spinner" aria-hidden="true"></span><span>${window.GM.utils.escapeHtml(statusText)}</span>`;
     } else {
-      status.textContent = `${referenceHits.length + sidebarHits.length + pdfHits.length} matches`;
+      status.textContent = `${totalMatches} match${totalMatches === 1 ? '' : 'es'}`;
     }
 
     const orderSelect = document.createElement('select');
@@ -678,8 +1092,8 @@
     orderSelect.value = searchState.resultOrder;
     orderSelect.addEventListener('change', () => {
       searchState.resultOrder = orderSelect.value === 'relevance' ? 'relevance' : 'source';
-      try { localStorage.setItem('gmSearchResultOrder', searchState.resultOrder); } catch { /* ignore storage failures */ }
-      renderResults(query, referenceHits, sidebarHits, pdfHits, statusText);
+      try { localStorage.setItem('gmSearchResultOrder', searchState.resultOrder); } catch {}
+      renderResults(rawQuery, data, statusText);
     });
 
     const collapseButton = document.createElement('button');
@@ -693,11 +1107,8 @@
     });
     searchState.dom.collapseButtonEl = collapseButton;
 
-    right.append(orderSelect, status);
-    right.appendChild(collapseButton);
-
-    header.appendChild(left);
-    header.appendChild(right);
+    right.append(orderSelect, status, collapseButton);
+    header.append(left, right);
     resultsEl.appendChild(header);
 
     const categories = [...new Set(referenceHits.map((hit) => hit.category))].sort();
@@ -746,165 +1157,197 @@
       resultsEl.appendChild(filters);
       typeFilter.addEventListener('change', () => {
         searchState.referenceTypeFilter = typeFilter.value;
-        renderResults(query, referenceHits, sidebarHits, pdfHits, statusText);
+        renderResults(rawQuery, data, statusText);
       });
       bookFilter.addEventListener('change', () => {
         searchState.referenceBookFilter = bookFilter.value;
-        renderResults(query, referenceHits, sidebarHits, pdfHits, statusText);
+        renderResults(rawQuery, data, statusText);
       });
       clearFilters.addEventListener('click', () => {
         searchState.referenceTypeFilter = '';
         searchState.referenceBookFilter = '';
-        renderResults(query, referenceHits, sidebarHits, pdfHits, statusText);
+        renderResults(rawQuery, data, statusText);
       });
     }
+
+    if (directPage) {
+      const { group, body } = createSimpleGroup('Jump to page');
+      appendQuickJumpButton(body, {
+        title: `Open ${directPage.bookTitle} · p. ${directPage.displayPage}`,
+        meta: 'Direct page jump',
+        badge: 'INSTANT',
+        onOpen: async () => {
+          recordRecentItem({
+            key: `pdf:${directPage.tab}:${directPage.displayPage}`,
+            kind: 'pdf',
+            title: `${directPage.bookTitle} · p. ${directPage.displayPage}`,
+            meta: 'Rulebook page',
+            tab: directPage.tab,
+            page: directPage.displayPage,
+          });
+          window.GM.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
+          await window.GM.pdfviewer?.setTabAndPage?.(directPage.tab, directPage.displayPage, {});
+          closeMobileSidebarIfNeeded();
+        },
+      });
+      resultsEl.appendChild(group);
+    }
+
+    const renderDocumentItem = (body, hit) => {
+      appendQuickJumpButton(body, {
+        title: hit.name,
+        meta: `${hit.docType} · ${hit.path}`,
+        onOpen: async () => {
+          recordRecentItem({
+            key: `doc:${hit.path}`,
+            kind: 'document',
+            title: hit.name,
+            meta: hit.docType,
+            path: hit.path,
+          });
+          await window.GM.sidebarData?.openDocument?.(hit.path);
+          closeMobileSidebarIfNeeded();
+        },
+        onDisplay: async () => {
+          recordRecentItem({
+            key: `doc:${hit.path}`,
+            kind: 'document',
+            title: hit.name,
+            meta: hit.docType,
+            path: hit.path,
+          });
+          await window.GM.sidebarData?.openDocument?.(hit.path);
+          sendActiveDocumentToDisplay();
+        },
+      });
+    };
+
+    const renderMapItem = (body, hit) => {
+      appendQuickJumpButton(body, {
+        title: hit.name,
+        meta: hit.path,
+        onOpen: async () => {
+          recordRecentItem({
+            key: `map:${hit.path}`,
+            kind: 'map',
+            title: hit.name,
+            meta: 'Saved map',
+            path: hit.path,
+          });
+          await window.GM.map?.openSavedMap?.(hit.path);
+          closeMobileSidebarIfNeeded();
+        },
+      });
+    };
+
+    const renderClueItem = (body, hit) => {
+      appendQuickJumpButton(body, {
+        title: hit.name,
+        meta: [hit.kind, hit.status].filter(Boolean).join(' · '),
+        snippet: hit.snippet ? highlightedSnippet(hit.snippet, query) : '',
+        onOpen: () => {
+          openToolPanel('clues');
+          const msg = { type: 'gm-open-clue-entry', id: hit.id };
+          try { window.GM.tools?.sendMessage?.(msg); } catch {}
+          try { document.getElementById('toolsFrame')?.contentWindow?.postMessage(msg, '*'); } catch {}
+          closeMobileSidebarIfNeeded();
+        },
+      });
+    };
+
+    const renderToolItem = (body, hit) => {
+      appendQuickJumpButton(body, {
+        title: hit.action.title,
+        meta: hit.action.meta,
+        onOpen: () => {
+          hit.action.run();
+          closeMobileSidebarIfNeeded();
+        },
+      });
+    };
 
     if (searchState.resultOrder === 'relevance') {
       const ranked = [
         ...filteredReferenceHits.map((hit) => ({ kind: 'reference', hit, score: hit.relevanceScore || 0 })),
+        ...documentHits.map((hit) => ({ kind: 'document', hit, score: hit.relevanceScore || 0 })),
+        ...mapHits.map((hit) => ({ kind: 'map', hit, score: hit.relevanceScore || 0 })),
+        ...clueHits.map((hit) => ({ kind: 'clue', hit, score: hit.relevanceScore || 0 })),
+        ...toolHits.map((hit) => ({ kind: 'tool-action', hit, score: hit.relevanceScore || 0 })),
         ...sidebarHits.map((hit) => ({ kind: 'sidebar', hit, score: hit.relevanceScore || 0 })),
         ...pdfHits.map((hit) => ({ kind: 'pdf', hit, score: hit.relevanceScore || 0 })),
       ].sort((a, b) => b.score - a.score
         || (a.kind === b.kind ? 0 : a.kind.localeCompare(b.kind))
-        || String(a.hit.label || a.hit.title || a.hit.bookTitle || '').localeCompare(String(b.hit.label || b.hit.title || b.hit.bookTitle || '')));
-      const group = document.createElement('details');
-      group.className = 'search-group search-relevance-group';
-      group.open = true;
-      const summary = document.createElement('summary');
-      summary.textContent = `Ranked by relevance (${ranked.length})`;
-      group.appendChild(summary);
-      const body = document.createElement('div');
-      body.className = 'search-group-body';
+        || String(a.hit.label || a.hit.name || a.hit.title || a.hit.action?.title || a.hit.bookTitle || '').localeCompare(String(b.hit.label || b.hit.name || b.hit.title || b.hit.action?.title || b.hit.bookTitle || '')));
 
+      const { group, body } = createSimpleGroup(`Ranked by relevance (${ranked.length})`);
       ranked.forEach(({ kind, hit }) => {
         if (kind === 'reference') {
-          const sourceParts = String(hit.source || '').split('/');
-          const bookKey = sourceParts[0] || '';
-          const page = (sourceParts[1] || '').split('?')[0] || '—';
-          const item = document.createElement('div');
-          item.className = 'search-result-item search-reference-result';
-          item.innerHTML = `
-            <button type="button" class="btn search-result-main" data-search-hit="reference">
-              <div class="search-result-title">${window.GM.utils.escapeHtml(hit.label)}</div>
-              <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.matchReason || (hit.matchField + ' match'))} · ${window.GM.utils.escapeHtml(humanizeIndexType(hit.category))} · ${window.GM.utils.escapeHtml(window.BOOKS?.[bookKey]?.title || bookKey || 'Book')} · p. ${window.GM.utils.escapeHtml(page)}</div>
-              ${hit.snippet ? `<div class="search-result-snippet">${highlightedSnippet(hit.snippet, hit.snippetMatch || query)}</div>` : ''}
-            </button>
-            <div class="search-result-actions"><button type="button" class="btn" data-reference-action="edit">Edit</button></div>
-          `;
-          item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
-          configureReferenceEditButton(item.querySelector('[data-reference-action="edit"]'), hit.entry);
-          body.appendChild(item);
-          return;
-        }
-
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'btn search-result-item';
-        if (kind === 'sidebar') {
-          item.dataset.searchHit = hit.type || 'sidebar';
-          item.dataset.highlight = hit.highlight || query;
-          item.dataset.sectionKey = hit.sectionKey || '';
-          item.dataset.sectionTab = hit.sectionTab || 'rules';
-          item.dataset.blockKey = hit.blockKey || '';
-          item.innerHTML = `<div class="search-result-title">${window.GM.utils.escapeHtml(hit.title || hit.blockTitle || 'Sidebar')}</div>
-            <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.matchReason || hit.matchField || 'Sidebar')} · ${window.GM.utils.escapeHtml(hit.sectionTitle || '')}</div>
-            <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>`;
+          appendReferenceHit(body, hit, query, true);
+        } else if (kind === 'document') {
+          renderDocumentItem(body, hit);
+        } else if (kind === 'map') {
+          renderMapItem(body, hit);
+        } else if (kind === 'clue') {
+          renderClueItem(body, hit);
+        } else if (kind === 'tool-action') {
+          renderToolItem(body, hit);
+        } else if (kind === 'sidebar') {
+          appendSidebarHit(body, hit, query);
         } else {
-          item.dataset.tab = hit.tab;
-          item.dataset.page = String(hit.displayPage);
-          item.dataset.highlight = hit.query || query;
-          item.innerHTML = `<div class="search-result-title">${window.GM.utils.escapeHtml(hit.bookTitle)} · p. ${window.GM.utils.escapeHtml(hit.displayPage)}</div>
-            <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.matchReason || hit.matchField || 'PDF text')}</div>
-            <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>`;
+          appendPdfHit(body, hit, query);
         }
-        body.appendChild(item);
       });
-
-      if (!ranked.length) {
+      if (!ranked.length && !directPage) {
         const empty = document.createElement('div');
         empty.className = 'search-empty';
-        empty.textContent = referenceHits.length ? 'No index entries match these filters.' : 'No matches found.';
+        empty.textContent = isSearching ? 'Searching…' : (referenceHits.length ? 'No index entries match these filters.' : 'No matches found.');
         body.appendChild(empty);
       }
-      group.addEventListener('toggle', syncSearchCollapseButtonState);
-      group.appendChild(body);
       resultsEl.appendChild(group);
+      resultsEl.appendChild(buildKbdFooter());
       syncSearchCollapseButtonState();
       return;
     }
 
+    if (toolHits.length) {
+      const { group, body } = createSimpleGroup(`Tools & actions (${toolHits.length})`);
+      toolHits.forEach((hit) => renderToolItem(body, hit));
+      resultsEl.appendChild(group);
+    }
+
+    if (documentHits.length) {
+      const { group, body } = createSimpleGroup(`Documents & characters (${documentHits.length})`);
+      documentHits.forEach((hit) => renderDocumentItem(body, hit));
+      resultsEl.appendChild(group);
+    }
+
+    if (mapHits.length) {
+      const { group, body } = createSimpleGroup(`Maps (${mapHits.length})`);
+      mapHits.forEach((hit) => renderMapItem(body, hit));
+      resultsEl.appendChild(group);
+    }
+
+    if (clueHits.length) {
+      const { group, body } = createSimpleGroup(`Clues & NPCs (${clueHits.length})`);
+      clueHits.forEach((hit) => renderClueItem(body, hit));
+      resultsEl.appendChild(group);
+    }
+
     if (referenceHits.length) {
-      const group = document.createElement('details');
-      group.className = 'search-group';
-      group.open = true;
-      const summary = document.createElement('summary');
-      summary.textContent = `Reference Index (${filteredReferenceHits.length})`;
-      group.appendChild(summary);
-      const body = document.createElement('div');
-      body.className = 'search-group-body';
-      filteredReferenceHits.forEach((hit) => {
-        const item = document.createElement('div');
-        item.className = 'search-result-item search-reference-result';
-        item.innerHTML = `
-          <button type="button" class="btn search-result-main" data-search-hit="reference">
-            <div class="search-result-title">${window.GM.utils.escapeHtml(hit.label)}</div>
-            <div class="search-result-meta">${window.GM.utils.escapeHtml(humanizeIndexType(hit.category))} · ${window.GM.utils.escapeHtml((window.BOOKS?.[String(hit.source || '').split('/')[0]]?.title) || String(hit.source || '').split('/')[0] || 'Book')} · p. ${window.GM.utils.escapeHtml(String((String(hit.source || '').split('/')[1] || '').split('?')[0] || '—'))}</div>
-            ${hit.snippet ? `<div class="search-result-snippet">${highlightedSnippet(hit.snippet, hit.snippetMatch || query)}</div>` : ''}
-          </button>
-          <div class="search-result-actions">
-            <button type="button" class="btn" data-reference-action="edit">Edit</button>
-            <button type="button" class="btn" data-reference-action="pdf">Open in Book</button>
-          </div>
-        `;
-        item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
-        configureReferenceEditButton(item.querySelector('[data-reference-action="edit"]'), hit.entry);
-        item.querySelector('[data-reference-action="pdf"]')?.addEventListener('click', () => window.GM.referenceIndex?.jumpToEntry?.(hit.entry));
-        body.appendChild(item);
-      });
+      const { group, body } = createSimpleGroup(`Reference Index (${filteredReferenceHits.length})`);
+      filteredReferenceHits.forEach((hit) => appendReferenceHit(body, hit, query, false));
       if (!filteredReferenceHits.length) {
         const empty = document.createElement('div');
         empty.className = 'search-empty';
         empty.textContent = 'No index entries match these filters.';
         body.appendChild(empty);
       }
-      group.addEventListener('toggle', syncSearchCollapseButtonState);
-      group.appendChild(body);
       resultsEl.appendChild(group);
     }
 
     if (sidebarHits.length) {
-      const group = document.createElement('details');
-      group.className = 'search-group';
-      group.open = true;
-
-      const summary = document.createElement('summary');
-      summary.textContent = `Sidebar content (${sidebarHits.length})`;
-      group.appendChild(summary);
-
-      const body = document.createElement('div');
-      body.className = 'search-group-body';
-
-      sidebarHits.forEach((hit) => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'btn search-result-item';
-        item.dataset.searchHit = hit.type || 'sidebar';
-        item.dataset.highlight = hit.highlight || query;
-        item.dataset.sectionKey = hit.sectionKey;
-        item.dataset.sectionTab = hit.sectionTab || 'rules';
-        item.dataset.blockKey = hit.blockKey;
-
-        item.innerHTML = `
-          <div class="search-result-title">${window.GM.utils.escapeHtml(hit.title)}</div>
-          <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.sectionTitle || '')}</div>
-          <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>
-        `;
-
-        body.appendChild(item);
-      });
-
-      group.addEventListener('toggle', syncSearchCollapseButtonState);
-      group.appendChild(body);
+      const { group, body } = createSimpleGroup(`Sidebar content (${sidebarHits.length})`);
+      sidebarHits.forEach((hit) => appendSidebarHit(body, hit, query));
       resultsEl.appendChild(group);
     }
 
@@ -919,74 +1362,164 @@
       .forEach((tab) => {
         const hits = groupedPdfHits.get(tab);
         if (!hits || !hits.length) return;
-
         const book = getBooks()[tab];
-        const group = document.createElement('details');
-        group.className = 'search-group';
-        group.open = true;
-
-        const summary = document.createElement('summary');
-        summary.textContent = `${book.title} (${hits.length})`;
-        group.appendChild(summary);
-
-        const body = document.createElement('div');
-        body.className = 'search-group-body';
-
-        hits.forEach((hit) => {
-          const item = document.createElement('button');
-          item.type = 'button';
-          item.className = 'btn search-result-item';
-          item.dataset.tab = tab;
-          item.dataset.page = String(hit.displayPage);
-          item.dataset.highlight = hit.query || query;
-
-          item.innerHTML = `
-            <div class="search-result-title">${window.GM.utils.escapeHtml(book.title)} · p. ${window.GM.utils.escapeHtml(hit.displayPage)}</div>
-            <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.pageLabel || '')}</div>
-            <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>
-          `;
-
-          body.appendChild(item);
-        });
-
-        group.addEventListener('toggle', syncSearchCollapseButtonState);
-        group.appendChild(body);
+        const { group, body } = createSimpleGroup(`${book.title} (${hits.length})`);
+        hits.forEach((hit) => appendPdfHit(body, hit, query));
         resultsEl.appendChild(group);
       });
 
     syncSearchCollapseButtonState();
 
-    if (!referenceHits.length && !sidebarHits.length && !pdfHits.length) {
+    if (!totalMatches) {
       const empty = document.createElement('div');
       empty.className = 'search-empty';
-      empty.textContent = 'No matches found.';
+      empty.textContent = isSearching ? 'Searching…' : 'No matches found.';
       resultsEl.appendChild(empty);
     }
+    resultsEl.appendChild(buildKbdFooter());
   }
 
-  async function performSearch(query) {
-    const q = String(query || '').trim();
-    if (q.length < 2) {
+  function appendReferenceHit(body, hit, query, showReason) {
+    const sourceParts = String(hit.source || '').split('/');
+    const bookKey = sourceParts[0] || '';
+    const page = (sourceParts[1] || '').split('?')[0] || '—';
+    const meta = showReason
+      ? `${hit.matchReason || `${hit.matchField} match`} · ${humanizeIndexType(hit.category)} · ${window.BOOKS?.[bookKey]?.title || bookKey || 'Book'} · p. ${page}`
+      : `${humanizeIndexType(hit.category)} · ${window.BOOKS?.[bookKey]?.title || bookKey || 'Book'} · p. ${page}`;
+    const item = document.createElement('div');
+    item.className = 'search-result-item search-reference-result';
+    item.innerHTML = `
+      <button type="button" class="btn search-result-main" data-search-hit="reference">
+        <div class="search-result-title">${window.GM.utils.escapeHtml(hit.label)}</div>
+        <div class="search-result-meta">${window.GM.utils.escapeHtml(meta)}</div>
+        ${hit.snippet ? `<div class="search-result-snippet">${highlightedSnippet(hit.snippet, hit.snippetMatch || query)}</div>` : ''}
+      </button>
+      <div class="search-result-actions">
+        <button type="button" class="btn" data-reference-action="edit">Edit</button>
+        ${showReason ? '' : '<button type="button" class="btn" data-reference-action="pdf">Open in Book</button>'}
+      </div>
+    `;
+    const openRef = () => {
+      recordRecentItem({
+        key: `ref:${hit.source || hit.label}`,
+        kind: 'reference',
+        title: hit.label,
+        meta: `${humanizeIndexType(hit.category)} · ${window.BOOKS?.[bookKey]?.title || bookKey} p. ${page}`,
+        source: hit.source,
+      });
+      window.GM.referenceIndex?.jumpToEntry?.(hit.entry);
+      closeMobileSidebarIfNeeded();
+    };
+    item.querySelector('[data-search-hit="reference"]')?.addEventListener('click', openRef);
+    configureReferenceEditButton(item.querySelector('[data-reference-action="edit"]'), hit.entry);
+    item.querySelector('[data-reference-action="pdf"]')?.addEventListener('click', openRef);
+    body.appendChild(item);
+  }
+
+  function appendSidebarHit(body, hit, query) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'btn search-result-item';
+    item.dataset.searchHit = hit.type || 'sidebar';
+    item.dataset.highlight = hit.highlight || query;
+    item.dataset.sectionKey = hit.sectionKey || '';
+    item.dataset.sectionTab = hit.sectionTab || 'rules';
+    item.dataset.blockKey = hit.blockKey || '';
+    item.innerHTML = `<div class="search-result-title">${window.GM.utils.escapeHtml(hit.title || hit.blockTitle || 'Sidebar')}</div>
+      <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.sectionTitle || '')}</div>
+      <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>`;
+    body.appendChild(item);
+  }
+
+  function appendPdfHit(body, hit, query) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'btn search-result-item';
+    item.dataset.tab = hit.tab;
+    item.dataset.page = String(hit.displayPage);
+    item.dataset.highlight = hit.query || query;
+    item.innerHTML = `<div class="search-result-title">${window.GM.utils.escapeHtml(hit.bookTitle)} · p. ${window.GM.utils.escapeHtml(hit.displayPage)}</div>
+      <div class="search-result-meta">${window.GM.utils.escapeHtml(hit.matchReason || hit.pageLabel || '')}</div>
+      <div class="search-result-snippet">${highlightedSnippet(hit.snippet || '', query)}</div>`;
+    body.appendChild(item);
+  }
+
+  async function performSearch(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q) {
+      renderEmptyQuickState();
+      return;
+    }
+
+    const { scope, term } = parseQueryPrefix(q);
+    if (!scope && q.length < 2) {
       clearResults();
       return;
     }
 
-    renderResults(q, [], [], [], 'Searching reference index and PDFs…');
+    const token = ++searchState.searchToken;
+    await ensureCatalogCache();
+    if (token !== searchState.searchToken) return;
 
-    const referenceHits = searchReferenceIndex(q);
-    const sidebarHits = searchSidebar(q);
+    const want = (category) => !scope || scope === category;
+    const directPage = want('rules') ? parseDirectBookPageJump(term) : null;
+    const referenceHits = want('rules') ? searchReferenceIndex(term) : [];
+    const documentHits = want('notes') ? searchDocumentsCatalog(term) : [];
+    const mapHits = want('maps') ? searchMapsCatalog(term) : [];
+    const clueHits = want('clues') ? searchCluesCatalog(term) : [];
+    const toolHits = want('tools') ? searchToolActions(term) : [];
+    const sidebarHits = want('notes') ? searchSidebar(term) : [];
+
+    const fastData = {
+      directPage,
+      referenceHits,
+      documentHits,
+      mapHits,
+      clueHits,
+      toolHits,
+      sidebarHits,
+      pdfHits: [],
+    };
+
+    const shouldSearchPdfs = want('rules') && term.length >= 2;
+    renderResults(q, fastData, shouldSearchPdfs ? 'Searching PDFs…' : '');
+    if (getNavigableResultEls().length) setActiveResultIndex(0);
+
+    if (!shouldSearchPdfs) return;
+
     let pdfHits = [];
-
     try {
-      pdfHits = await searchBooks(q);
+      pdfHits = await searchBooks(term);
     } catch (err) {
       console.error(err);
       pdfHits = [];
     }
+    if (token !== searchState.searchToken) return;
 
-    addReferencePageContext(referenceHits, q);
+    addReferencePageContext(referenceHits, term);
+    const prevActive = searchState.activeResultIndex;
+    renderResults(q, { ...fastData, pdfHits }, '');
+    if (prevActive >= 0) setActiveResultIndex(prevActive);
+    else if (getNavigableResultEls().length) setActiveResultIndex(0);
+  }
 
-    renderResults(q, referenceHits, sidebarHits, pdfHits);
+  function bindGlobalShortcuts() {
+    if (searchState.globalShortcutsBound) return;
+    searchState.globalShortcutsBound = true;
+
+    window.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        focusSearch();
+      }
+    });
+
+    window.addEventListener('message', (event) => {
+      if (event.origin && event.origin !== window.location.origin) return;
+      if (event.data?.type === 'gm-focus-search') {
+        focusSearch();
+      }
+    });
   }
 
   function setupSearch({ sidebarContentEl, searchInputEl, searchHiddenBooksEl, clearButtonEl }) {
@@ -997,37 +1530,63 @@
 
     if (!searchState.dom.sidebarContentEl) return;
     ensureResultsContainer();
+    bindGlobalShortcuts();
 
     const input = searchState.dom.searchInputEl;
     const clear = searchState.dom.clearButtonEl;
 
     if (input && input.dataset.searchBound !== 'true') {
+      input.title = 'Search rules, notes, maps, clues, tools… (⌘K / Ctrl+K)';
       const handler = window.GM.utils.debounce(async () => {
         const q = String(input.value || '').trim();
-        if (q.length >= 2) {
+        const { scope } = parseQueryPrefix(q);
+        if (scope || q.length >= 2) {
+          activateSearchTab();
           await performSearch(input.value);
           return;
         }
-
+        if (!q) {
+          renderEmptyQuickState();
+          return;
+        }
         clearResults();
-        restorePreviousSidebarTab();
-      }, 180);
+      }, 150);
 
       input.addEventListener('input', handler);
       input.addEventListener('keydown', async (event) => {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          activateSearchTab();
+          if (getNavigableResultEls().length) setActiveResultIndex(searchState.activeResultIndex + 1);
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          activateSearchTab();
+          if (getNavigableResultEls().length) setActiveResultIndex(searchState.activeResultIndex - 1);
+          return;
+        }
         if (event.key === 'Enter') {
           event.preventDefault();
           activateSearchTab();
-          const q = String(input.value || '').trim();
-          if (q.length >= 2) {
-            await performSearch(q);
-          } else {
-            clearResults();
+          const items = getNavigableResultEls();
+          const active = searchState.activeResultIndex >= 0 ? items[searchState.activeResultIndex] : null;
+          if (active) {
+            if (event.shiftKey && typeof active._searchDisplayAction === 'function') {
+              active._searchDisplayAction();
+            } else {
+              active.click();
+            }
+            return;
           }
+          const q = String(input.value || '').trim();
+          if (q) await performSearch(q);
+          else renderEmptyQuickState();
           return;
         }
         if (event.key === 'Escape') {
           input.value = '';
+          searchState.searchToken += 1;
           clearResults();
           restorePreviousSidebarTab();
           input.blur();
@@ -1041,7 +1600,7 @@
       if (searchState.dom.searchHiddenBooksEl.dataset.searchBound !== 'true') {
         searchState.dom.searchHiddenBooksEl.addEventListener('change', async () => {
           setSearchIncludeHiddenBooks(searchState.dom.searchHiddenBooksEl.checked);
-          if (input && String(input.value || '').trim().length >= 2) {
+          if (input && String(input.value || '').trim()) {
             await performSearch(input.value);
           }
         });
@@ -1052,6 +1611,7 @@
     if (clear && clear.dataset.searchBound !== 'true') {
       clear.addEventListener('click', () => {
         if (input) input.value = '';
+        searchState.searchToken += 1;
         clearResults();
         restorePreviousSidebarTab();
         if (input) input.focus();
@@ -1072,18 +1632,23 @@
         }
 
         const tab = result.dataset.tab;
-        const page = Number(result.dataset.page) || 1;
+        const page = Number(result.dataset.page);
+        if (!tab || !Number.isFinite(page) || page < 1) return;
         const highlightText = result.dataset.highlight || '';
 
-        // On mobile, close the search/sidebar only after the PDF navigation has
-        // completed. Closing it first can interrupt the viewer transition.
+        recordRecentItem({
+          key: `pdf:${tab}:${page}:${highlightText}`,
+          kind: 'pdf',
+          title: `${getBooks()[tab]?.title || tab} · p. ${page}`,
+          meta: highlightText ? `Match: ${highlightText}` : 'Rulebook page',
+          tab,
+          page,
+          highlight: highlightText,
+        });
+
         window.GM.ui?.setWorkspaceMode?.('rulebooks', { skipViewerRestore: true });
         await window.GM.pdfviewer?.setTabAndPage?.(tab, page, { highlightText });
-
-        if (window.GM.ui?.isMobileSidebarViewport?.()
-            && document.querySelector('.app')?.classList.contains('mobile-sidebar-open')) {
-          window.GM.ui?.setMobileSidebarOpen?.(false);
-        }
+        closeMobileSidebarIfNeeded();
       });
       searchState.dom.sidebarContentEl.dataset.searchResultBound = 'true';
     }
@@ -1091,8 +1656,10 @@
 
   function init() {
     buildSidebarIndex();
+    bindGlobalShortcuts();
     if (!searchState.referenceEditStatusBound) {
       window.addEventListener('gm-data-connection-changed', () => {
+        invalidateCatalogCache();
         document.querySelectorAll('.search-reference-result [data-reference-action="edit"]')
           .forEach(syncReferenceEditButton);
       });
@@ -1158,6 +1725,7 @@
   window.GM.search = {
     init,
     setupSearch,
+    focusSearch,
     getSearchIncludeHiddenBooks,
     setSearchIncludeHiddenBooks,
     preloadSearchIndexes,
@@ -1167,6 +1735,7 @@
     getCachedPageText,
     getPageText,
     refreshIndex: buildSidebarIndex,
+    invalidateCatalogCache,
   };
 
   if (window.GM.pdfviewer) {
