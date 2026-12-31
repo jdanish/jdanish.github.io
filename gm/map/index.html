@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v204-20261231">
-  <link rel="stylesheet" href="map.css?v=gm-v204-20261231">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v206-20261231">
+  <link rel="stylesheet" href="map.css?v=gm-v206-20261231">
 </head>
 <body>
   <main class="map-app">
@@ -37,22 +37,6 @@
       </div>
       <div class="map-control-panels">
         <section class="map-control-panel" id="mapControlsPanel" role="tabpanel" aria-labelledby="mapControlsTab">
-          <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
-          <button class="tool-button" id="shiftBackground" data-mode="shift-bg" type="button" aria-pressed="false" title="Use arrow keys to shift the background image to align with the grid (hold Shift for 10 px steps)">✥ <span>Shift bg</span></button>
-          <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
-          <label class="map-color" title="Map background color"><span>Bg</span><input id="backgroundColor" type="color" value="#ffffff" aria-label="Map background color"></label>
-          <span class="control-divider" aria-hidden="true"></span>
-          <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
-          <span id="scaleReadout" class="scale-readout" aria-live="polite">1 in grid = 2 yd</span>
-          <label class="grid-toggle"><input id="gridVisible" type="checkbox" checked> Grid</label>
-          <label class="grid-toggle" title="Show a temporary line when tokens move (synced to Display and LAN players)"><input id="movementTrailVisible" type="checkbox" checked> Trail</label>
-          <span class="control-divider" aria-hidden="true"></span>
-          <button class="tool-button zoom-button" id="zoomOut" type="button" aria-label="Zoom out">−</button>
-          <input id="zoomRange" type="range" min="25" max="200" step="5" value="70" aria-label="Map zoom">
-          <button class="tool-button zoom-button" id="zoomIn" type="button" aria-label="Zoom in">＋</button>
-          <span id="zoomReadout" class="zoom-readout">70%</span>
-          <button class="tool-button" id="fitMap" type="button" title="Fit the map to the window">Fit</button>
-
           <div class="map-scene-storage-row">
             <span class="scene-storage-label">MAP</span>
             <label class="sr-only" for="sceneName">Scene name</label>
@@ -62,6 +46,28 @@
             <button class="tool-button" id="closeMapButton" type="button" title="Close the current map and start a blank map">Close map</button>
             <span id="sceneDataStatus" role="status" aria-live="polite">Connect a data folder to save or load scenes.</span>
           </div>
+          <div class="tokens-dropdown-wrap">
+            <button class="tool-button" id="mapSetupDropdownBtn" type="button" aria-expanded="false" aria-controls="mapSetupPopover">⚙ <span>Setup ▾</span></button>
+            <div class="tokens-popover tokens-popover-setup" id="mapSetupPopover" hidden>
+              <div class="tokens-popover-title">Map setup</div>
+              <div class="map-setup-grid">
+                <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
+                <button class="tool-button" id="shiftBackground" data-mode="shift-bg" type="button" aria-pressed="false" title="Use arrow keys to shift the background image to align with the grid (hold Shift for 10 px steps)">✥ <span>Shift bg</span></button>
+                <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
+                <label class="map-color" title="Map background color"><span>Bg</span><input id="backgroundColor" type="color" value="#ffffff" aria-label="Map background color"></label>
+                <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
+              </div>
+            </div>
+          </div>
+          <span class="control-divider" aria-hidden="true"></span>
+          <label class="grid-toggle"><input id="gridVisible" type="checkbox" checked> Grid</label>
+          <label class="grid-toggle" title="Show a temporary line when tokens move (synced to Display and LAN players)"><input id="movementTrailVisible" type="checkbox" checked> Trail</label>
+          <span class="control-divider" aria-hidden="true"></span>
+          <button class="tool-button zoom-button" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+          <input id="zoomRange" type="range" min="25" max="200" step="5" value="70" aria-label="Map zoom">
+          <button class="tool-button zoom-button" id="zoomIn" type="button" aria-label="Zoom in">＋</button>
+          <span id="zoomReadout" class="zoom-readout">70%</span>
+          <button class="tool-button" id="fitMap" type="button" title="Fit the map to the window">Fit</button>
         </section>
         <section class="map-control-panel" id="drawControlsPanel" role="tabpanel" aria-labelledby="drawControlsTab" hidden>
           <button class="tool-button" data-mode="draw" type="button" aria-pressed="false" title="Draw on the map"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.25 2.25 0 0 0-3.18-3.18L4 16.82V20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.2 6.8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span>Draw</span></button>
@@ -440,6 +446,6 @@
       </footer>
     </form>
   </dialog>
-  <script src="map.js?v=gm-v204-20261231"></script>
+  <script src="map.js?v=gm-v206-20261231"></script>
 </body>
 </html>

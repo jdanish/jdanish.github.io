@@ -3635,6 +3635,7 @@
 
   // Shared dropdown popover controller for single-row Tokens & Atmosphere bars.
   const dropdownPopovers = [
+    { btn: $('mapSetupDropdownBtn'), pop: $('mapSetupPopover'), closeSelector: null },
     { btn: $('tokenShapesDropdownBtn'), pop: $('tokenShapesPopover'), closeSelector: '[data-marker]' },
     { btn: $('tokenObjectsDropdownBtn'), pop: $('tokenObjectsPopover'), closeSelector: 'button' },
     { btn: $('atmosphereAudioDropdownBtn'), pop: $('atmosphereAudioPopover'), closeSelector: null },
@@ -4727,7 +4728,7 @@
     const cssLength = spacing * scene.zoom * .7;
     overlay.hidden = false; overlay.querySelector('.scale-bar').style.width = `${cssLength}px`;
     overlay.querySelector('.scale-label').textContent = '1 in · 2 yd';
-    $('scaleReadout').textContent = '1 in grid = 2 yd';
+    if ($('scaleReadout')) $('scaleReadout').textContent = '1 in grid = 2 yd';
   }
   $('gridVisible').addEventListener('change', (event) => { scene.gridVisible = event.target.checked; render(); saveSoon(); });
   $('movementTrailVisible')?.addEventListener('change', (event) => { scene.movementTrailEnabled = event.target.checked; if (!scene.movementTrailEnabled) { delete scene.lastTrail; clearMovementTrail(true); } render(); saveSoon(); });

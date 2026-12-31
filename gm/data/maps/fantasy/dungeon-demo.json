@@ -2,7 +2,7 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-31T16:00:51.117Z",
+  "savedAt": "2026-12-31T17:15:08.254Z",
   "scene": {
     "background": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundAssetPath": "images/map-backgrounds/dungeon-test-background.webp",
@@ -11,12 +11,12 @@
     "backgroundOffsetY": 0,
     "sceneName": "Dungeon Demo",
     "scenePath": "maps/fantasy/dungeon-demo.json",
-    "savedFileHash": "65b67f78",
+    "savedFileHash": "90415403",
     "markers": [
       {
         "id": "89a2a872-cae8-427c-a1e6-9a109739f499",
-        "x": 321.51125656292123,
-        "y": 111.19507006152897,
+        "x": 307.2196682170566,
+        "y": 160.98947795626583,
         "size": 46.79285793146492,
         "kind": "token",
         "tokenKind": "person",
@@ -42,8 +42,8 @@
       },
       {
         "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
-        "x": 611.8687826570996,
-        "y": 275.71820486465924,
+        "x": 614.500361604468,
+        "y": 270.1026033608998,
         "size": 46.59174747880865,
         "kind": "token",
         "tokenKind": "person",
@@ -100,6 +100,7 @@
       "angle": 0
     },
     "gridVisible": true,
+    "movementTrailEnabled": true,
     "objectIcons": [
       {
         "icon": "🌲",
@@ -132,6 +133,18 @@
       "audio": "none",
       "volume": 0.6
     },
-    "zoom": 0.95
+    "zoom": 0.95,
+    "lastTrail": {
+      "id": "trail-1798737300054-za5t5",
+      "start": {
+        "x": 623.5730516757033,
+        "y": 176.77307758032597
+      },
+      "end": {
+        "x": 307.2196682170566,
+        "y": 160.98947795626583
+      },
+      "expiresAt": 1798737305191
+    }
   }
 }
