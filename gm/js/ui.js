@@ -3452,6 +3452,10 @@
       .replace(/^data\//i, '')
       .toLowerCase();
     const targetPath = normalizePath(docPath);
+    const normalizeHexColor = (val) => {
+      const hex = String(val || '').trim();
+      return /^#[0-9a-f]{6}$/i.test(hex) ? hex : '';
+    };
 
     const getConnectionsData = () => {
       try {
@@ -3472,6 +3476,17 @@
         const matchedIds = new Set(matchedEntries.map((e) => e.id));
         const byId = new Map(raw.entries.map((e) => [e.id, e]));
         byId.set('__the_party__', { id: '__the_party__', kind: 'party', name: 'The Party', status: 'Active', summary: '', notePath: '' });
+        const linkTypeColors = new Map();
+        try {
+          const savedTypes = JSON.parse(localStorage.getItem('wildcard-clues-link-types-v1') || 'null');
+          if (Array.isArray(savedTypes)) {
+            savedTypes.forEach((item) => {
+              const lbl = String(item?.label || '').trim().toLowerCase();
+              const clr = normalizeHexColor(item?.color);
+              if (lbl && clr) linkTypeColors.set(lbl, clr);
+            });
+          }
+        } catch {}
         const connections = [];
         (Array.isArray(raw.links) ? raw.links : []).forEach((link) => {
           if (!link) return;
@@ -3481,10 +3496,13 @@
           const otherId = fromMatches ? link.toId : link.fromId;
           const other = byId.get(otherId);
           if (!other) return;
+          const label = String(link.label || 'linked to').trim();
+          const color = normalizeHexColor(link.color) || linkTypeColors.get(label.toLowerCase()) || '';
           connections.push({
             id: String(link.id || ''),
-            label: String(link.label || 'linked to').trim(),
+            label,
             direction: fromMatches ? 'out' : 'in',
+            color,
             otherId: String(other.id || ''),
             otherName: String(other.name || 'Unknown'),
             otherKind: String(other.kind || 'clue'),
@@ -3538,7 +3556,9 @@
         if (isSelected) selectedConn = conn;
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = `doc-adventure-card-chip${isSelected ? ' is-selected' : ''}`;
+        const connColor = normalizeHexColor(conn.color);
+        chip.className = `doc-adventure-card-chip${isSelected ? ' is-selected' : ''}${connColor ? ' has-conn-color' : ''}`;
+        if (connColor) chip.style.setProperty('--conn-color', connColor);
         chip.textContent = conn.direction === 'out'
           ? `${conn.label} → ${conn.otherName}`
           : `${conn.otherName} (${conn.label})`;
@@ -3555,7 +3575,9 @@
 
       if (selectedConn) {
         const detail = document.createElement('div');
-        detail.className = 'doc-adventure-card-detail';
+        const detailColor = normalizeHexColor(selectedConn.color);
+        detail.className = `doc-adventure-card-detail${detailColor ? ' has-conn-color' : ''}`;
+        if (detailColor) detail.style.setProperty('--conn-color', detailColor);
         const summary = document.createElement('p');
         summary.className = 'doc-adventure-card-detail-power';
         summary.textContent = selectedConn.summary || selectedConn.otherSummary || 'No summary available.';

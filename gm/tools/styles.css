@@ -1366,7 +1366,7 @@ body.lan-player #cluesPanel :is(
   #cluesExportBtn,
   .clues-import-label,
   .clues-file-bar,
-  [data-clue-vis-filter],
+  #cluesVisFilter,
   #cluesToggleEntryForm,
   #clueEntryForm,
   #cluesToggleLinkForm,
@@ -1378,7 +1378,7 @@ body.lan-player #cluesPanel :is(
   [data-action="delete-link"],
   .clue-inline-add-link
 ) { display: none !important; }
-body.lan-player #cluesPanel .clues-filter-group:has([data-clue-vis-filter]) { display: none !important; }
+body.lan-player #cluesPanel .clues-filter-group:has(#cluesVisFilter) { display: none !important; }
 #cluesPanel:has(#cluesNetworkView:not([hidden])) .clues-toolbar .clues-filter-group:not(.clues-view-toggle) { display: none !important; }
 .clues-intro { margin: 4px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .clues-intro code { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: var(--panel2, rgba(255,255,255,0.06)); }
@@ -1924,7 +1924,9 @@ html[data-theme="light"] .clues-net-node.is-party .clues-net-node-shape { fill: 
   padding: 2px 0;
 }
 .clues-network-inspector .clue-card-summary {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 @media (min-width: 821px) {
   body[data-active-tool-panel="clues"] .clues-network-view {

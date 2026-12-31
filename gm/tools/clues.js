@@ -385,7 +385,7 @@
           toId: String(l.toId),
           label: String(l.label || 'linked to').trim(),
           direction: normalizeLinkDirection(l.direction),
-          color: /^#[0-9a-f]{6}$/i.test(String(l.color || '').trim()) ? String(l.color).trim() : '',
+          color: normalizeLinkColor(l.color, ''),
           summary: String(l.summary || '').trim(),
           playerSafe: Boolean(l.playerSafe),
         }))
@@ -472,6 +472,15 @@
     $('#clueLinkLabel')?.focus();
   }
 
+  function applyDefaultLinkPreset({ clearLabel = false } = {}) {
+    const firstPreset = linkTypes[0] || { label: 'linked to', color: '#9ca3af', direction: 'forward' };
+    if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = firstPreset.label;
+    if (clearLabel && $('#clueLinkLabel')) $('#clueLinkLabel').value = '';
+    if ($('#clueLinkDirection')) $('#clueLinkDirection').value = firstPreset.direction;
+    if ($('#clueLinkColor')) $('#clueLinkColor').value = firstPreset.color;
+    updateLinkCustomRow();
+  }
+
   function openNewLinkForm(fromEntry) {
     editingLinkId = '';
     syncLinkEntitySelects();
@@ -481,12 +490,7 @@
       if ($('#clueLinkTo').value === fromEntry.id) $('#clueLinkTo').value = THE_PARTY_ID;
       $('#clueLinkPlayerSafe').checked = Boolean(fromEntry.playerSafe);
     }
-    const firstPreset = linkTypes[0] || { label: 'linked to', color: '#9ca3af', direction: 'forward' };
-    if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = firstPreset.label;
-    $('#clueLinkLabel').value = '';
-    if ($('#clueLinkDirection')) $('#clueLinkDirection').value = firstPreset.direction;
-    if ($('#clueLinkColor')) $('#clueLinkColor').value = firstPreset.color;
-    updateLinkCustomRow();
+    applyDefaultLinkPreset({ clearLabel: true });
     const summaryEl = $('#clueLinkSummary');
     if (summaryEl) summaryEl.value = '';
     const submitBtn = $('#clueLinkForm button[type="submit"]');
@@ -832,10 +836,12 @@
       const otherId = fromMatches ? link.toId : link.fromId;
       const other = byId.get(otherId);
       if (!other) return;
+      const appearance = resolveLinkAppearance(link);
       connections.push({
         id: String(link.id || ''),
         label: String(link.label || 'linked to').trim(),
         direction,
+        color: appearance.color,
         otherId: String(other.id || ''),
         otherName: String(other.name || 'Unknown'),
         otherKind: String(other.kind || 'clue'),
@@ -2200,11 +2206,7 @@
         if (submitBtn) submitBtn.textContent = '＋ Link';
         syncLinkEntitySelects();
         syncLinkTypeControls();
-        const firstPreset = linkTypes[0] || { label: 'linked to', color: '#9ca3af', direction: 'forward' };
-        if ($('#clueLinkTypeSelect')) $('#clueLinkTypeSelect').value = firstPreset.label;
-        if ($('#clueLinkDirection')) $('#clueLinkDirection').value = firstPreset.direction;
-        if ($('#clueLinkColor')) $('#clueLinkColor').value = firstPreset.color;
-        updateLinkCustomRow();
+        applyDefaultLinkPreset();
         setLinkFormOpen(true);
         $('#clueLinkLabel')?.focus();
       }

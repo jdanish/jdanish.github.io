@@ -6938,6 +6938,11 @@ html[data-theme="light"] .gm-folder-tree-item.is-active{background:#dbeafe;borde
 .doc-adventure-card-chip{padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
 .doc-adventure-card-chip:hover{border-color:var(--accent-strong,#69a2ff)}
 .doc-adventure-card-chip.is-selected{border-color:var(--accent-strong,#69a2ff);background:rgba(79,140,255,.16)}
+.doc-adventure-card-chip.has-conn-color{display:inline-flex;align-items:center;gap:6px;border-color:color-mix(in srgb,var(--conn-color) 55%,var(--line));background:color-mix(in srgb,var(--conn-color) 12%,var(--panel))}
+.doc-adventure-card-chip.has-conn-color::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--conn-color);flex:0 0 auto}
+.doc-adventure-card-chip.has-conn-color:hover{border-color:var(--conn-color);background:color-mix(in srgb,var(--conn-color) 20%,var(--panel))}
+.doc-adventure-card-chip.has-conn-color.is-selected{border-color:var(--conn-color);background:color-mix(in srgb,var(--conn-color) 26%,var(--panel))}
 .doc-adventure-card-detail{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.doc-adventure-card-detail.has-conn-color{border-left:3px solid var(--conn-color)}
 .doc-adventure-card-detail-power{margin:0;font-size:12px;line-height:1.45;color:var(--text)}
 .doc-clues-note-link{margin-top:6px;display:inline-block}
