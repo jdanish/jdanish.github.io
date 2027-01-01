@@ -456,11 +456,22 @@
       const toolsWin = window.GM.tools?.getWindow?.() || document.getElementById('toolsFrame')?.contentWindow;
       store = toolsWin?.WildCardClues?.getStore?.() || null;
     } catch {}
-    const entities = Array.isArray(store?.entities) ? store.entities : [];
-    if (!entities.length) return [];
+    if (!store) {
+      try {
+        const activeFile = localStorage.getItem('wildcard-clues-active-file-v1') || '';
+        const key = activeFile && activeFile !== 'clues.json'
+          ? `wildcard-clues-npcs-v1:${activeFile}`
+          : 'wildcard-clues-npcs-v1';
+        store = JSON.parse(localStorage.getItem(key) || localStorage.getItem('wildcard-clues-npcs-v1') || 'null');
+      } catch {}
+    }
+    const entries = Array.isArray(store?.entries)
+      ? store.entries
+      : (Array.isArray(store?.entities) ? store.entities : []);
+    if (!entries.length) return [];
 
     const hits = [];
-    entities.forEach((entity) => {
+    entries.forEach((entity) => {
       const name = String(entity?.name || entity?.title || '').trim();
       const id = String(entity?.id || '').trim();
       if (!name || !id) return;
@@ -1733,6 +1744,68 @@
     }
   }
 
+  async function searchLinkCatalog(rawQuery, { limitPerGroup = 6 } = {}) {
+    await ensureCatalogCache().catch(() => {});
+    const query = String(rawQuery || '').trim();
+    const out = [];
+
+    const directJump = parseDirectBookPageJump(query);
+    if (directJump) {
+      out.push({
+        kind: 'rule',
+        badge: 'Page',
+        title: `${directJump.bookTitle} p.${directJump.displayPage}`,
+        meta: 'Direct page jump',
+        insertText: `[${directJump.bookTitle} p.${directJump.displayPage}](jump:${directJump.bookKey}/${directJump.displayPage})`,
+      });
+    }
+
+    if (query.length >= 2) {
+      searchReferenceIndex(query).slice(0, limitPerGroup).forEach((hit) => {
+        const bookTitle = window.BOOKS?.[hit.bookKey]?.title || hit.bookKey;
+        const pageMeta = Number.isFinite(hit.displayPage) && hit.displayPage < 999999 ? ` p.${hit.displayPage}` : '';
+        const source = String(hit.source || '').replace(/^\/+/, '');
+        if (!source) return;
+        out.push({
+          kind: 'rule',
+          badge: humanizeIndexType(hit.category),
+          title: hit.label,
+          meta: `${bookTitle}${pageMeta}`,
+          insertText: `[${hit.label}](jump:${source})`,
+        });
+      });
+    }
+
+    const docHits = query
+      ? searchDocumentsCatalog(query)
+      : (searchState.catalogCache.documents || []).map((doc) => ({
+          path: String(doc?.path || '').trim(),
+          name: String(doc?.name || '').trim() || String(doc?.path || '').split('/').pop().replace(/\.md$/i, ''),
+          docType: humanizeIndexType(doc?.type || 'note'),
+        })).filter((doc) => doc.path);
+    docHits.slice(0, limitPerGroup).forEach((hit) => {
+      out.push({
+        kind: 'doc',
+        badge: hit.docType || 'Note',
+        title: hit.name,
+        meta: hit.path,
+        insertText: `[[note:${hit.path}|${hit.name}]]`,
+      });
+    });
+
+    searchCluesCatalog(query).slice(0, limitPerGroup).forEach((hit) => {
+      out.push({
+        kind: 'clue',
+        badge: hit.kind || 'Clue',
+        title: hit.name,
+        meta: hit.status || hit.snippet || 'Clues & NPCs',
+        insertText: `[[clue:${hit.id}|${hit.name}]]`,
+      });
+    });
+
+    return out;
+  }
+
   window.GM.search = {
     init,
     setupSearch,
@@ -1742,6 +1815,7 @@
     preloadSearchIndexes,
     searchBooks,
     performSearch,
+    searchLinkCatalog,
     clearResults,
     getCachedPageText,
     getPageText,

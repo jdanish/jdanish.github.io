@@ -1174,11 +1174,13 @@
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'gm-current-document-sticky-action gm-workspace-tab-edit';
-    edit.innerHTML = GM_ICONS.pencil(18);
-    edit.title = `Edit ${name.textContent}`;
-    edit.setAttribute('aria-label', `Edit ${name.textContent}`);
+    const isEditingInline = isSidebarNoteDocument(activeDocument) && inlineNoteEditorState.path === activeDocument.path;
+    edit.classList.toggle('is-editing', isEditingInline);
+    edit.innerHTML = isEditingInline ? '✓' : GM_ICONS.pencil(18);
+    edit.title = isEditingInline ? `Done editing ${name.textContent}` : `Edit ${name.textContent}`;
+    edit.setAttribute('aria-label', edit.title);
     edit.addEventListener('click', () => openSidebarMarkdownEditor('current'));
-    markDocumentEditSensitive(edit, activeDocument.path, `Edit ${name.textContent}`);
+    markDocumentEditSensitive(edit, activeDocument.path, edit.title);
 
     const rename = document.createElement('button');
     rename.type = 'button';
@@ -3629,9 +3631,9 @@
     return strip;
   }
 
-  function renderCurrentPanel() {
+  function renderCurrentPanel(force = false) {
     const panelBody = dom.sidebarCurrentPanelBodyEl;
-    if (!panelBody || panelBody.dataset.rendered === 'true') return;
+    if (!panelBody || (!force && panelBody.dataset.rendered === 'true')) return;
 
     const activeDocument = window.GM.sidebarData?.getActiveDocument?.() || { path: '', markdown: '' };
     panelBody.replaceChildren();
@@ -3642,6 +3644,25 @@
     // falling back to the legacy Current section, which creates a phantom tab.
     if (!String(activeDocument.path || '').trim()) {
       panelBody.dataset.rendered = 'true';
+      return;
+    }
+
+    if (inlineNoteEditorState.path && inlineNoteEditorState.path !== activeDocument.path) {
+      flushAndCloseInlineNoteEditor({ skipRender: true }).catch(() => {});
+    }
+
+    const isInlineNoteEditing = isSidebarNoteDocument(activeDocument) && inlineNoteEditorState.path === activeDocument.path;
+    if (isInlineNoteEditing) {
+      const stickyHeader = renderCurrentDocumentStickyHeader(activeDocument);
+      panelBody.appendChild(stickyHeader);
+      currentDocumentStickyCleanup?.();
+      documentTabs.hidden = true;
+      stickyHeader.hidden = false;
+      const inlineEl = buildInlineNoteEditorElement(activeDocument);
+      panelBody.appendChild(inlineEl);
+      syncDisplayDocButtons();
+      panelBody.dataset.rendered = 'true';
+      installSidebarDelegation();
       return;
     }
 
@@ -4424,8 +4445,638 @@
     };
   }
 
-  async function openSidebarMarkdownEditor(kind) {
+  const INLINE_NOTE_AUTOSAVE_MS = 1800;
+  const inlineNoteEditorState = {
+    path: '',
+    editor: null,
+    fallbackTextarea: null,
+    dirty: false,
+    autosaveTimer: 0,
+    saveInFlight: false,
+    saveQueued: false,
+    lockHeartbeat: 0,
+    lanEditablePath: '',
+    statusEl: null,
+    saveFn: null,
+    pickerClose: null,
+  };
+
+  function isSidebarNoteDocument(doc) {
+    return Boolean(doc && (doc.type === 'note' || /^notes\//i.test(String(doc.path || ''))));
+  }
+
+  function updateInlineNoteBadge(state, label, title = '') {
+    const el = inlineNoteEditorState.statusEl;
+    if (!el) return;
+    el.dataset.state = state;
+    el.textContent = label;
+    if (title) el.title = title;
+    else el.removeAttribute('title');
+  }
+
+  function destroyInlineNoteInstance() {
+    if (inlineNoteEditorState.autosaveTimer) {
+      window.clearTimeout(inlineNoteEditorState.autosaveTimer);
+      inlineNoteEditorState.autosaveTimer = 0;
+    }
+    try { inlineNoteEditorState.pickerClose?.(); } catch {}
+    inlineNoteEditorState.pickerClose = null;
+    try { inlineNoteEditorState.editor?.toTextArea?.(); } catch {}
+    try { inlineNoteEditorState.editor?.destroy?.(); } catch {}
+    inlineNoteEditorState.editor = null;
+    inlineNoteEditorState.fallbackTextarea = null;
+    inlineNoteEditorState.statusEl = null;
+  }
+
+  async function flushAndCloseInlineNoteEditor({ skipRender = false } = {}) {
+    if (!inlineNoteEditorState.path) return;
+    const prevPath = inlineNoteEditorState.path;
+    const prevLockPath = inlineNoteEditorState.lanEditablePath;
+    const prevHeartbeat = inlineNoteEditorState.lockHeartbeat;
+    if (inlineNoteEditorState.autosaveTimer) {
+      window.clearTimeout(inlineNoteEditorState.autosaveTimer);
+      inlineNoteEditorState.autosaveTimer = 0;
+    }
+    if (inlineNoteEditorState.dirty && typeof inlineNoteEditorState.saveFn === 'function') {
+      try {
+        await inlineNoteEditorState.saveFn({ flush: true });
+      } catch (err) {
+        console.error('Inline note flush save failed', err);
+      }
+    }
+    if (prevHeartbeat) window.clearInterval(prevHeartbeat);
+    if (prevLockPath) window.GM.lan?.releaseLock?.(prevLockPath).catch?.(() => {});
+    destroyInlineNoteInstance();
+    inlineNoteEditorState.path = '';
+    inlineNoteEditorState.dirty = false;
+    inlineNoteEditorState.saveFn = null;
+    inlineNoteEditorState.lanEditablePath = '';
+    inlineNoteEditorState.lockHeartbeat = 0;
+    setWorkspaceDocumentDirty(prevPath, false);
+    if (!skipRender) {
+      renderCurrentPanel(true);
+    }
+  }
+
+  function openInlineLinkPicker({ hostEl, cm, textarea, replaceTrigger = false }) {
+    if (!hostEl) return;
+    try { inlineNoteEditorState.pickerClose?.(); } catch {}
+
+    const picker = document.createElement('div');
+    picker.className = 'gm-inline-link-picker';
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', 'Insert link');
+
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.className = 'gm-inline-link-input';
+    input.placeholder = 'Search rulebooks, notes, clues… (or "swade 42")';
+    input.setAttribute('aria-label', 'Search links to insert');
+
+    const resultsEl = document.createElement('div');
+    resultsEl.className = 'gm-inline-link-results';
+    resultsEl.setAttribute('role', 'listbox');
+
+    const footer = document.createElement('div');
+    footer.className = 'gm-inline-link-footer';
+    footer.textContent = '↑↓ navigate · Enter insert · Esc cancel';
+
+    picker.append(input, resultsEl, footer);
+    hostEl.appendChild(picker);
+
+    let items = [];
+    let activeIdx = 0;
+    let closed = false;
+    let searchSeq = 0;
+
+    const closePicker = () => {
+      if (closed) return;
+      closed = true;
+      picker.remove();
+      if (inlineNoteEditorState.pickerClose === closePicker) {
+        inlineNoteEditorState.pickerClose = null;
+      }
+      if (cm?.focus) cm.focus();
+      else textarea?.focus?.();
+    };
+    inlineNoteEditorState.pickerClose = closePicker;
+
+    const insertItem = (item) => {
+      if (!item?.insertText) return;
+      if (cm && typeof cm.replaceRange === 'function') {
+        const doc = cm.getDoc?.();
+        const cursor = doc?.getCursor?.();
+        if (doc && cursor) {
+          if (replaceTrigger) {
+            const line = doc.getLine(cursor.line) || '';
+            const before = line.slice(0, cursor.ch);
+            if (before.endsWith('[[')) {
+              doc.replaceRange(item.insertText, { line: cursor.line, ch: cursor.ch - 2 }, cursor);
+            } else {
+              doc.replaceSelection(item.insertText, 'end');
+            }
+          } else {
+            doc.replaceSelection(item.insertText, 'end');
+          }
+        }
+      } else if (textarea) {
+        const start = Number.isFinite(textarea.selectionStart) ? textarea.selectionStart : textarea.value.length;
+        const end = Number.isFinite(textarea.selectionEnd) ? textarea.selectionEnd : start;
+        const replaceFrom = replaceTrigger && textarea.value.slice(Math.max(0, start - 2), start) === '[['
+          ? start - 2
+          : start;
+        textarea.setRangeText(item.insertText, replaceFrom, end, 'end');
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      closePicker();
+    };
+
+    const setActive = (nextIdx) => {
+      if (!items.length) { activeIdx = -1; return; }
+      activeIdx = ((nextIdx % items.length) + items.length) % items.length;
+      resultsEl.querySelectorAll('.gm-inline-link-item').forEach((btn, i) => {
+        btn.classList.toggle('is-active', i === activeIdx);
+        btn.setAttribute('aria-selected', String(i === activeIdx));
+        if (i === activeIdx) btn.scrollIntoView?.({ block: 'nearest' });
+      });
+    };
+
+    const renderList = () => {
+      resultsEl.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'gm-inline-link-empty';
+        empty.textContent = input.value.trim() ? 'No matching rules, notes, or clues.' : 'Type to search rules, notes, or clues…';
+        resultsEl.appendChild(empty);
+        return;
+      }
+      items.forEach((item, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gm-inline-link-item';
+        btn.setAttribute('role', 'option');
+        btn.classList.toggle('is-active', index === activeIdx);
+        btn.setAttribute('aria-selected', String(index === activeIdx));
+
+        const top = document.createElement('div');
+        top.className = 'gm-inline-link-item-top';
+        const title = document.createElement('span');
+        title.className = 'gm-inline-link-item-title';
+        title.textContent = item.title;
+        const badge = document.createElement('span');
+        badge.className = `gm-inline-link-badge is-${item.kind || 'doc'}`;
+        badge.textContent = item.badge || item.kind || 'Link';
+        top.append(title, badge);
+
+        btn.append(top);
+        if (item.meta) {
+          const meta = document.createElement('div');
+          meta.className = 'gm-inline-link-item-meta';
+          meta.textContent = item.meta;
+          btn.append(meta);
+        }
+
+        btn.addEventListener('mouseenter', () => setActive(index));
+        btn.addEventListener('mousedown', (event) => {
+          event.preventDefault();
+          insertItem(item);
+        });
+        resultsEl.appendChild(btn);
+      });
+    };
+
+    const selectedText = replaceTrigger
+      ? ''
+      : (cm && typeof cm.getSelection === 'function'
+          ? String(cm.getSelection() || '').trim()
+          : (textarea && Number.isFinite(textarea.selectionStart) && Number.isFinite(textarea.selectionEnd) && textarea.selectionEnd > textarea.selectionStart
+              ? String(textarea.value.slice(textarea.selectionStart, textarea.selectionEnd) || '').trim()
+              : ''));
+
+    const buildCurrentRulebookItems = (rawQuery) => {
+      const pdfCtx = window.GM.capture?.getSelectionContext?.() || null;
+      const activeBookTab = pdfCtx?.tab || window.GM.pdfviewer?.getActiveTab?.() || getState().activeTab || '';
+      const activeBook = activeBookTab ? getBooks()[activeBookTab] : null;
+      if (!activeBook) return [];
+      const displayPage = Number(pdfCtx?.displayPage || getDisplayPage(activeBookTab));
+      if (!Number.isFinite(displayPage)) return [];
+
+      const q = String(rawQuery || '').trim().toLowerCase();
+      const bookTitle = String(activeBook.title || activeBookTab);
+      const pdfSelectedText = pdfCtx && pdfCtx.tab === activeBookTab ? String(pdfCtx.text || '').trim() : '';
+      const baseMatches = !q
+        || 'current'.includes(q)
+        || bookTitle.toLowerCase().includes(q)
+        || String(activeBookTab).toLowerCase().includes(q)
+        || String(displayPage).startsWith(q);
+      const selectionMatches = pdfSelectedText && (baseMatches || pdfSelectedText.toLowerCase().includes(q));
+      const out = [];
+
+      if (selectionMatches) {
+        const label = selectedText || pdfSelectedText;
+        out.push({
+          kind: 'rule',
+          badge: 'Current',
+          title: label,
+          meta: `Current selection · ${bookTitle} p.${displayPage}`,
+          insertText: `[${label}](jump:${activeBookTab}/${displayPage}?highlight=${encodeURIComponent(pdfSelectedText)})`,
+        });
+      }
+
+      if (baseMatches) {
+        const pageLabel = selectedText || `${bookTitle} p.${displayPage}`;
+        out.push({
+          kind: 'rule',
+          badge: 'Current',
+          title: pageLabel,
+          meta: selectedText
+            ? `Current page · ${bookTitle} p.${displayPage}`
+            : `Current page · jump:${activeBookTab}/${displayPage}`,
+          insertText: `[${pageLabel}](jump:${activeBookTab}/${displayPage})`,
+        });
+      }
+
+      return out;
+    };
+
+    const runQuery = async () => {
+      const seq = ++searchSeq;
+      const q = input.value;
+      const currentItems = buildCurrentRulebookItems(q);
+      if (typeof window.GM.search?.searchLinkCatalog !== 'function') {
+        items = currentItems;
+        activeIdx = items.length ? 0 : -1;
+        renderList();
+        return;
+      }
+      try {
+        const nextItems = await window.GM.search.searchLinkCatalog(q, { limitPerGroup: 6 });
+        if (closed || seq !== searchSeq) return;
+        const catalogItems = Array.isArray(nextItems) ? nextItems : [];
+        items = [...currentItems, ...catalogItems];
+        activeIdx = items.length ? 0 : -1;
+        renderList();
+      } catch {
+        if (closed || seq !== searchSeq) return;
+        items = currentItems;
+        activeIdx = items.length ? 0 : -1;
+        renderList();
+      }
+    };
+
+    input.addEventListener('input', () => { runQuery(); });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActive(activeIdx + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActive(activeIdx - 1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (activeIdx >= 0 && items[activeIdx]) insertItem(items[activeIdx]);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closePicker();
+      }
+    });
+
+    input.addEventListener('blur', () => {
+      window.setTimeout(() => {
+        if (!picker.contains(document.activeElement)) closePicker();
+      }, 120);
+    });
+
+    runQuery();
+    window.setTimeout(() => input.focus(), 0);
+  }
+
+  function buildInlineNoteEditorElement(activeDoc) {
+    destroyInlineNoteInstance();
+    const wrap = document.createElement('div');
+    wrap.className = 'gm-inline-note-editor';
+
+    const bar = document.createElement('div');
+    bar.className = 'gm-inline-note-bar';
+
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'gm-inline-note-done primary';
+    doneBtn.textContent = '✓';
+    doneBtn.title = 'Done — save and return to reading view (Esc)';
+    doneBtn.setAttribute('aria-label', 'Done editing');
+
+    const linkBtn = document.createElement('button');
+    linkBtn.type = 'button';
+    linkBtn.className = 'gm-inline-note-link-btn';
+    linkBtn.textContent = '[[';
+    linkBtn.title = 'Insert a rulebook page jump, note, or clue link (or type [[)';
+    linkBtn.setAttribute('aria-label', 'Insert link');
+
+    const fullBtn = document.createElement('button');
+    fullBtn.type = 'button';
+    fullBtn.className = 'gm-inline-note-full-btn';
+    fullBtn.textContent = '↗';
+    fullBtn.title = 'Open in full modal editor (images, portrait, map insert, full toolbar)';
+    fullBtn.setAttribute('aria-label', 'Open in full editor');
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'gm-settings-save-badge gm-note-save-badge';
+    statusBadge.dataset.state = 'saved';
+    statusBadge.textContent = 'Saved';
+    inlineNoteEditorState.statusEl = statusBadge;
+
+    bar.append(doneBtn, linkBtn, fullBtn, statusBadge);
+
+    const pickerHost = document.createElement('div');
+    pickerHost.className = 'gm-inline-link-picker-host';
+
+    const editorHost = document.createElement('div');
+    editorHost.className = 'gm-inline-note-frame';
+
+    const ta = document.createElement('textarea');
+    ta.className = 'sidebar-md-textarea';
+    ta.value = String(activeDoc?.markdown || '');
+    editorHost.appendChild(ta);
+    inlineNoteEditorState.fallbackTextarea = ta;
+
+    wrap.append(bar, pickerHost, editorHost);
+
+    const readMarkdown = () => {
+      const ed = inlineNoteEditorState.editor;
+      if (!ed) return inlineNoteEditorState.fallbackTextarea?.value ?? '';
+      if (typeof ed.value === 'function') return ed.value();
+      if (typeof ed.getValue === 'function') return ed.getValue();
+      if (ed.codemirror && typeof ed.codemirror.getValue === 'function') return ed.codemirror.getValue();
+      return inlineNoteEditorState.fallbackTextarea?.value ?? '';
+    };
+
+    const runSave = async ({ flush = false } = {}) => {
+      const dataStatus = window.GM.data?.getStatus?.() || {};
+      if (!dataStatus.connected || dataStatus.readOnly) {
+        updateInlineNoteBadge('local', dataStatus.readOnly ? 'Read-only' : 'Not connected');
+        return;
+      }
+      if (inlineNoteEditorState.saveInFlight) {
+        inlineNoteEditorState.saveQueued = true;
+        return;
+      }
+      inlineNoteEditorState.saveInFlight = true;
+      updateInlineNoteBadge('pending', 'Saving…', 'Saving note to data folder…');
+      try {
+        const markdown = readMarkdown();
+        window.GM.sidebarData?.importMarkdownFromText?.('current', markdown, 'entity', { silent: true });
+        const saved = await window.GM.sidebarData?.saveActiveDocument?.();
+        if (saved === false) throw new Error('Save failed.');
+        inlineNoteEditorState.dirty = false;
+        if (activeDoc?.path) setWorkspaceDocumentDirty(activeDoc.path, false);
+        updateInlineNoteBadge('saved', 'Saved', 'All changes saved to disk.');
+      } catch (err) {
+        const isConflict = err?.code === 'DOCUMENT_CONFLICT';
+        updateInlineNoteBadge(
+          'error',
+          isConflict ? 'Conflict' : 'Save error',
+          err?.message || 'Unable to save note.'
+        );
+        if (isConflict && !flush) {
+          window.GM.ui?.showToast?.('Autosave paused: this note changed elsewhere.');
+        }
+      } finally {
+        inlineNoteEditorState.saveInFlight = false;
+        if (inlineNoteEditorState.saveQueued && !inlineNoteEditorState.autosaveTimer) {
+          inlineNoteEditorState.saveQueued = false;
+          runSave();
+        }
+      }
+    };
+    inlineNoteEditorState.saveFn = runSave;
+
+    const markDirtyAndSchedule = () => {
+      inlineNoteEditorState.dirty = true;
+      if (activeDoc?.path) setWorkspaceDocumentDirty(activeDoc.path, true);
+      updateInlineNoteBadge('pending', 'Unsaved', 'Waiting to autosave…');
+      if (inlineNoteEditorState.autosaveTimer) {
+        window.clearTimeout(inlineNoteEditorState.autosaveTimer);
+      }
+      inlineNoteEditorState.autosaveTimer = window.setTimeout(() => {
+        inlineNoteEditorState.autosaveTimer = 0;
+        runSave();
+      }, INLINE_NOTE_AUTOSAVE_MS);
+    };
+
+    doneBtn.addEventListener('click', () => {
+      flushAndCloseInlineNoteEditor().catch(() => {});
+    });
+
+    fullBtn.addEventListener('click', async () => {
+      await flushAndCloseInlineNoteEditor({ skipRender: true });
+      renderCurrentPanel(true);
+      openSidebarMarkdownEditor('current', { forceModal: true });
+    });
+
+    const openPicker = (replaceTrigger = false) => {
+      const cm = inlineNoteEditorState.editor?.codemirror || inlineNoteEditorState.editor;
+      openInlineLinkPicker({
+        hostEl: pickerHost,
+        cm: cm && typeof cm.replaceRange === 'function' ? cm : null,
+        textarea: inlineNoteEditorState.fallbackTextarea,
+        replaceTrigger,
+      });
+    };
+
+    linkBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      openPicker(false);
+    });
+
+    const checkTriggerForLinkPicker = (cm) => {
+      if (inlineNoteEditorState.pickerClose) return;
+      const doc = cm?.getDoc?.();
+      const cursor = doc?.getCursor?.();
+      if (!doc || !cursor) return;
+      const line = doc.getLine(cursor.line) || '';
+      const before = line.slice(0, cursor.ch);
+      if (before.endsWith('[[')) {
+        openPicker(true);
+      }
+    };
+
+    window.setTimeout(() => {
+      if (!editorHost.isConnected) return;
+      try {
+        if (window.EasyMDE) {
+          const ed = new window.EasyMDE({
+            element: ta,
+            autofocus: true,
+            spellChecker: false,
+            status: false,
+            forceSync: true,
+            autoDownloadFontAwesome: false,
+            initialValue: String(activeDoc?.markdown || ''),
+            toolbar: [
+              'bold',
+              'italic',
+              'heading',
+              '|',
+              'unordered-list',
+              'ordered-list',
+              {
+                name: 'checkbox-list',
+                action: (editor) => insertTaskListItem(editor),
+                className: 'easy-checkbox-toolbar',
+                title: 'Insert task list item',
+              },
+              '|',
+              'quote',
+              'link',
+              'code',
+            ],
+          });
+          inlineNoteEditorState.editor = ed;
+          ta.style.display = 'none';
+          const easyToolbar = editorHost.querySelector('.editor-toolbar');
+          if (easyToolbar) {
+            const sep = document.createElement('i');
+            sep.className = 'separator';
+            sep.textContent = '|';
+            const endSep = document.createElement('i');
+            endSep.className = 'separator';
+            endSep.textContent = '|';
+            easyToolbar.prepend(doneBtn, linkBtn, sep);
+            easyToolbar.append(endSep, fullBtn, statusBadge);
+            bar.hidden = true;
+          }
+          const cm = ed.codemirror;
+          cm?.getWrapperElement()?.classList.add('sidebar-md-codemirror');
+          cm?.on('change', (_inst, changeObj) => {
+            markDirtyAndSchedule();
+            if (changeObj?.origin === '+input') checkTriggerForLinkPicker(cm);
+          });
+          if (cm?.setOption) {
+            const existingKeys = cm.getOption('extraKeys') || {};
+            const hasContinueCmd = Boolean(window.CodeMirror?.commands?.newlineAndIndentContinueMarkdownList);
+            cm.setOption('extraKeys', {
+              ...existingKeys,
+              ...(hasContinueCmd ? { Enter: 'newlineAndIndentContinueMarkdownList' } : {}),
+              'Ctrl-S': () => {
+                if (inlineNoteEditorState.autosaveTimer) {
+                  window.clearTimeout(inlineNoteEditorState.autosaveTimer);
+                  inlineNoteEditorState.autosaveTimer = 0;
+                }
+                runSave({ flush: true });
+              },
+              'Cmd-S': () => {
+                if (inlineNoteEditorState.autosaveTimer) {
+                  window.clearTimeout(inlineNoteEditorState.autosaveTimer);
+                  inlineNoteEditorState.autosaveTimer = 0;
+                }
+                runSave({ flush: true });
+              },
+              Esc: () => {
+                if (inlineNoteEditorState.pickerClose) {
+                  inlineNoteEditorState.pickerClose();
+                  return;
+                }
+                flushAndCloseInlineNoteEditor().catch(() => {});
+              },
+            });
+          }
+          window.setTimeout(() => {
+            try {
+              cm?.refresh?.();
+              const pos = inlineNoteEditorState.openPosition;
+              inlineNoteEditorState.openPosition = null;
+              if (cm && pos) {
+                const lines = String(activeDoc?.markdown || '').split('\n');
+                const line = Math.max(0, Math.min(lines.length - 1, Number(pos.line) || 0));
+                cm.setCursor({ line, ch: 0 });
+                const scroller = cm.getScrollerElement?.();
+                const scrollInfo = cm.getScrollInfo?.();
+                const maxScroll = Math.max(
+                  0,
+                  Number(scroller?.scrollHeight || 0) - Number(scroller?.clientHeight || 0),
+                  Number(scrollInfo?.height || 0) - Number(scrollInfo?.clientHeight || 0),
+                );
+                const lineTop = pos.anchored && typeof cm.heightAtLine === 'function'
+                  ? cm.heightAtLine(line, 'local')
+                  : maxScroll * (Number(pos.progress) || 0);
+                const targetScrollTop = pos.progress >= 0.98
+                  ? maxScroll
+                  : Math.max(0, Math.min(maxScroll, lineTop - 48));
+                cm.scrollTo(0, targetScrollTop);
+                if (scroller) scroller.scrollTop = targetScrollTop;
+              }
+              cm?.focus?.();
+            } catch {}
+          }, 0);
+        } else {
+          ta.style.display = 'block';
+          const pos = inlineNoteEditorState.openPosition;
+          inlineNoteEditorState.openPosition = null;
+          if (pos) {
+            const lines = String(activeDoc?.markdown || '').split('\n');
+            const line = Math.max(0, Math.min(lines.length - 1, Number(pos.line) || 0));
+            const offset = lines.slice(0, line).reduce((total, value) => total + value.length + 1, 0);
+            ta.setSelectionRange(offset, offset);
+            const lineHeight = Number.parseFloat(getComputedStyle(ta).lineHeight) || 20;
+            ta.scrollTop = pos.anchored
+              ? Math.max(0, line * lineHeight - ta.clientHeight / 3)
+              : Math.max(0, (ta.scrollHeight - ta.clientHeight) * (Number(pos.progress) || 0));
+          }
+          ta.addEventListener('input', () => {
+            markDirtyAndSchedule();
+            const pos = Number.isFinite(ta.selectionStart) ? ta.selectionStart : 0;
+            if (ta.value.slice(Math.max(0, pos - 2), pos) === '[[') openPicker(true);
+          });
+        }
+      } catch (err) {
+        console.error('Inline note editor init failed', err);
+        ta.style.display = 'block';
+        ta.addEventListener('input', () => markDirtyAndSchedule());
+      }
+    }, 0);
+
+    return wrap;
+  }
+
+  window.addEventListener('pagehide', () => {
+    if (inlineNoteEditorState.dirty && typeof inlineNoteEditorState.saveFn === 'function') {
+      inlineNoteEditorState.saveFn({ flush: true }).catch(() => {});
+    }
+  });
+
+  async function openSidebarMarkdownEditor(kind, options = {}) {
+    const forceModal = Boolean(options?.forceModal);
     const activeDoc = kind === 'current' ? (window.GM.sidebarData?.getActiveDocument?.() || null) : null;
+    if (!forceModal && kind === 'current' && isSidebarNoteDocument(activeDoc)) {
+      if (window.GM.data?.getStatus?.().readOnly) {
+        window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit.');
+        return;
+      }
+      if (inlineNoteEditorState.path === activeDoc.path) {
+        await flushAndCloseInlineNoteEditor();
+        return;
+      }
+      if (inlineNoteEditorState.path) {
+        await flushAndCloseInlineNoteEditor({ skipRender: true });
+      }
+      const lanEditablePath = window.GM.data?.getStatus?.().mode === 'lan'
+        && /^notes\//i.test(String(activeDoc?.path || '')) ? String(activeDoc.path) : '';
+      if (lanEditablePath) {
+        try { await window.GM.lan.acquireLock(lanEditablePath); }
+        catch (error) { window.GM.ui?.showToast?.(error.message || 'This document is being edited by another user.'); return; }
+      }
+      inlineNoteEditorState.openPosition = captureCurrentDocumentEditorPosition(String(activeDoc?.markdown || ''));
+      inlineNoteEditorState.path = String(activeDoc.path);
+      inlineNoteEditorState.dirty = false;
+      inlineNoteEditorState.lanEditablePath = lanEditablePath;
+      inlineNoteEditorState.lockHeartbeat = lanEditablePath
+        ? window.setInterval(() => window.GM.lan.acquireLock(lanEditablePath).catch(() => {}), 30000)
+        : 0;
+      renderCurrentPanel(true);
+      return;
+    }
     const editorOpenPosition = kind === 'current' ? captureCurrentDocumentEditorPosition(String(activeDoc?.markdown || '')) : null;
     if (window.GM.data?.getStatus?.().readOnly) {
       window.GM.ui?.showToast?.('Server data is read-only. Download a copy and connect that folder to edit.');
@@ -4539,9 +5190,15 @@
     statusEl.className = 'sidebar-md-editor-status';
     statusEl.textContent = 'Saved';
 
+    const quickLinkBtn = document.createElement('button');
+    quickLinkBtn.type = 'button';
+    quickLinkBtn.textContent = '[[ Link';
+    quickLinkBtn.title = 'Insert a rulebook page jump, note, or clue link (or type [[)';
+
     actions.appendChild(saveBtn);
     if (privacyToggleBtn) actions.appendChild(privacyToggleBtn);
     else if (isLanDocPath) actions.appendChild(createDocumentVisibilityBadge(activeDoc.path));
+    actions.appendChild(quickLinkBtn);
     actions.appendChild(linkNoteBtn);
     if (insertMapBtn) actions.appendChild(insertMapBtn);
     actions.appendChild(importImageBtn);
@@ -4720,8 +5377,27 @@
     wrap.appendChild(actions);
     wrap.appendChild(notePicker);
     if (insertMapBtn) wrap.appendChild(mapPicker);
+    const modalPickerHost = document.createElement('div');
+    modalPickerHost.className = 'gm-inline-link-picker-host';
+
+    const openModalLinkPicker = (replaceTrigger = false) => {
+      const cm = sidebarMarkdownEditorState.editor?.codemirror || sidebarMarkdownEditorState.editor;
+      openInlineLinkPicker({
+        hostEl: modalPickerHost,
+        cm: cm && typeof cm.replaceRange === 'function' ? cm : null,
+        textarea: sidebarMarkdownEditorState.fallbackTextarea,
+        replaceTrigger,
+      });
+    };
+
+    quickLinkBtn.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      openModalLinkPicker(false);
+    });
+
     wrap.appendChild(hint);
     if (portraitField) wrap.appendChild(portraitField);
+    wrap.appendChild(modalPickerHost);
     wrap.appendChild(frame);
 
     const setDirty = (dirty) => {
@@ -4732,6 +5408,7 @@
       statusEl.textContent = sidebarMarkdownEditorState.dirty ? 'Unsaved' : 'Saved';
       statusEl.classList.toggle('unsaved', sidebarMarkdownEditorState.dirty);
       statusEl.classList.remove('conflict');
+      saveBtn.classList.toggle('is-dirty', sidebarMarkdownEditorState.dirty && !saveBtn.disabled);
     };
 
     const readMarkdown = () => {
@@ -5013,7 +5690,15 @@
           }
           const cm = sidebarMarkdownEditorState.editor.codemirror;
           cm?.getWrapperElement()?.classList.add('sidebar-md-codemirror');
-          cm?.on('change', () => setDirty(true));
+          cm?.on('change', (_inst, changeObj) => {
+            setDirty(true);
+            if (changeObj?.origin !== '+input' || inlineNoteEditorState.pickerClose) return;
+            const doc = cm?.getDoc?.();
+            const cursor = doc?.getCursor?.();
+            if (!doc || !cursor) return;
+            const before = (doc.getLine(cursor.line) || '').slice(0, cursor.ch);
+            if (before.endsWith('[[')) openModalLinkPicker(true);
+          });
           if (cm?.setOption) {
             // Merge with existing extraKeys so EasyMDE's default Enter binding
             // (newlineAndIndentContinueMarkdownList) is preserved instead of overwritten.

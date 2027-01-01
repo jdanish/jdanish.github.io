@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Red Death",
-  "updatedAt": 1798731862732,
+  "updatedAt": 1798823293754,
   "entries": [
     {
       "id": "e_my7i43k1_7kl4y",
@@ -108,6 +108,15 @@
       "name": "The Ship",
       "status": "Safe",
       "summary": "",
+      "notePath": "",
+      "playerSafe": true
+    },
+    {
+      "id": "e_myd8obec_lilfh",
+      "kind": "clue",
+      "name": "Test clue",
+      "status": "Found",
+      "summary": "Some text here",
       "notePath": "",
       "playerSafe": true
     }
@@ -297,13 +306,17 @@
       "e_myarkg7l_zwpxv": {
         "x": -247.1,
         "y": 43.4
+      },
+      "e_myd8obec_lilfh": {
+        "x": 291.4,
+        "y": 327.1
       }
     },
     "viewBox": {
-      "x": -250.5,
-      "y": 13.8,
-      "w": 865.5,
-      "h": 480.8
+      "x": -294.6,
+      "y": -5.8,
+      "w": 969.3,
+      "h": 538.5
     }
   }
 }

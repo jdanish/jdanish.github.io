@@ -3798,6 +3798,7 @@
       setToolPanel('clues', false);
       const id = String(event.data.id);
       const selectClue = (attempt = 0) => {
+        if (typeof window.WildCardClues?.openEntry === 'function' && window.WildCardClues.openEntry(id)) return;
         const el = document.querySelector(`[data-clue-id="${CSS.escape(id)}"], [data-entity-id="${CSS.escape(id)}"]`);
         if (el) { el.click(); el.scrollIntoView?.({ block: 'nearest' }); return; }
         if (attempt < 10) setTimeout(() => selectClue(attempt + 1), 100);

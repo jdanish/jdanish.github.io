@@ -8,6 +8,12 @@ portrait: images/character-images/spatula.png
 
 My character: [[note:characters/darq-night.md|Darq Night]]
 
+## Sessions
+
+### Session 1
+
+Some things happened. And others. And ...
+
 ## PCs
 
 ### Spatula

@@ -138,6 +138,13 @@ window.SIDEBAR_SECTIONS = [];
       }
     }
 
+    const clueMatch = String(target || '').trim().match(/^clue:([a-z0-9_-]+)$/i);
+    if (clueMatch) {
+      const clueId = escapeHtml(clueMatch[1]);
+      const safeLabel = renderLabel(label || clueId);
+      return `<a class="sidebar-clue-link" href="#" data-clue-id="${clueId}"><span class="sidebar-note-link-icon" aria-hidden="true">🧩</span>${safeLabel}</a>`;
+    }
+
     const sessionMatch = String(target || '').trim().match(/^session:([a-z0-9-]+)(?:\?(initiative|map))?$/i);
     if (sessionMatch) {
       const sessionId = escapeHtml(sessionMatch[1]);
@@ -1079,7 +1086,7 @@ window.SIDEBAR_SECTIONS = [];
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function importMarkdownFromText(kind, text, sectionKind = kind) {
+  function importMarkdownFromText(kind, text, sectionKind = kind, options = {}) {
     const markdown = sanitizeMarkdownSource(text);
     const sections = normalizeSectionList(markdown, sectionKind);
     if (kind === 'current') {
@@ -1090,7 +1097,7 @@ window.SIDEBAR_SECTIONS = [];
       rulesSections = sections;
     }
     persistStoredMarkdown(kind, markdown);
-    applySections(true);
+    if (!options?.silent) applySections(true);
     return sections;
   }
 
@@ -1470,6 +1477,20 @@ window.SIDEBAR_SECTIONS = [];
       window.GM.map?.openSavedMap?.(mapLink.dataset.mapPath).catch?.((error) => {
         window.GM.ui?.showToast?.(`Could not open map: ${error?.message || error}`);
       });
+      return;
+    }
+    const clueLink = event.target?.closest?.('.sidebar-clue-link[data-clue-id]');
+    if (clueLink) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = String(clueLink.dataset.clueId || '').trim();
+      if (id) {
+        try { window.GM.ui?.setWorkspaceMode?.('tools'); } catch {}
+        try { window.GM.tools?.sendMessage?.({ type: 'gm-open-tool-panel', panel: 'clues' }); } catch {}
+        window.setTimeout(() => {
+          try { window.GM.tools?.sendMessage?.({ type: 'gm-open-clue-entry', id }); } catch {}
+        }, 60);
+      }
       return;
     }
     const sessionLink = event.target?.closest?.('.sidebar-session-link[data-session-id]');

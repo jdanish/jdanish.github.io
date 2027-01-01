@@ -1462,7 +1462,7 @@
       if (emptyEl) {
         emptyEl.hidden = false;
         emptyEl.textContent = store.entries.length
-          ? 'No entries match your current filter.'
+          ? (unlinkedOnly ? 'No unlinked entries match your current filter.' : 'No entries match your current filter.')
           : (player ? 'No player-safe clues or contacts have been shared yet.' : 'Add entries and connections to see the network.');
       }
       renderNetworkInspector(byId, player);
@@ -1852,6 +1852,7 @@
         const hasSummary = Boolean(entry.summary);
         const isSummaryExpanded = hasSummary && expandedEntrySummaries.has(entry.id);
         const card = document.createElement('article');
+        card.dataset.clueId = entry.id;
         card.className = `clue-card is-${entry.kind}${entry.playerSafe ? ' is-player-safe' : ' is-gm-secret'}`;
         card.innerHTML = `
           <div class="clue-card-head">
@@ -2069,7 +2070,7 @@
     if (gridEl) gridEl.hidden = activeView === 'network';
     if (netEl) netEl.hidden = activeView !== 'network';
     if (activeView === 'network') {
-      renderNetwork(filteredEntries, filteredLinks, byId, player);
+      renderNetwork(filteredEntries, unlinkedOnly ? [] : filteredLinks, byId, player);
     }
   }
 
@@ -2975,6 +2976,29 @@ ${summary}` : `# ${noteName}`;
     render();
   }
 
+  function openEntry(id) {
+    const targetId = String(id || '').trim();
+    if (!targetId) return false;
+    const entry = store.entries.find((item) => item && item.id === targetId);
+    if (!entry) return false;
+    activeView = 'list';
+    if (activeKindFilter && activeKindFilter !== 'all' && activeKindFilter !== entry.kind) {
+      activeKindFilter = 'all';
+    }
+    if (searchQuery) {
+      searchQuery = '';
+      const searchInput = $('#clueSearchInput');
+      if (searchInput) searchInput.value = '';
+    }
+    if (entry.summary) expandedEntrySummaries.add(targetId);
+    render();
+    window.setTimeout(() => {
+      const card = document.querySelector(`[data-clue-id="${CSS.escape(targetId)}"]`);
+      card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }, 30);
+    return true;
+  }
+
   window.WildCardClues = {
     init,
     render,
@@ -2982,6 +3006,7 @@ ${summary}` : `# ${noteName}`;
     getActiveFile: () => activeFile,
     getConnectionsForDocument,
     openPrefilledEntry,
+    openEntry,
     applyStatusOptions,
     applyLinkTypes,
     setActiveFile: (filePath) => loadStore(filePath).then(() => { render(); notifyCluesUpdated(); }),
