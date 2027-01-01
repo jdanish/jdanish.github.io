@@ -33,9 +33,9 @@
   <link rel="stylesheet" href="libs/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="libs/easymde/easymde.min.css">
   <link rel="stylesheet" href="libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/theme.css?v=gm-v224-20270101">
-  <link rel="stylesheet" href="css/styles.css?v=gm-v224-20270101">
-  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v224-20270101">
+  <link rel="stylesheet" href="css/theme.css?v=gm-v225-20270101">
+  <link rel="stylesheet" href="css/styles.css?v=gm-v225-20270101">
+  <link rel="stylesheet" href="css/nav-icons.css?v=gm-v225-20270101">
 </head>
 <body>
   <div class="app">
@@ -106,9 +106,9 @@
         </div>
         <div class="frame" id="viewerFrame">
           <button id="openPdfNativeButton" type="button" class="pdf-viewer-popout-btn icon-button" aria-label="Open current PDF in the browser PDF viewer" title="Open current PDF in the browser PDF viewer">↗</button>
-          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=gm-v224-20270101" title="Savage Worlds table tools" loading="lazy"></iframe>
-          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=gm-v224-20270101" title="LAN session chat" loading="eager"></iframe>
-          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v224-20270101" title="Local map whiteboard" loading="lazy"></iframe>
+          <iframe class="tools-frame" id="toolsFrame" src="tools/index.html?embedded=1&amp;v=gm-v225-20270101" title="Savage Worlds table tools" loading="lazy"></iframe>
+          <iframe class="chat-frame" id="chatFrame" src="tools/index.html?embedded=1&amp;chatOnly=1&amp;v=gm-v225-20270101" title="LAN session chat" loading="eager"></iframe>
+          <iframe class="map-frame" id="mapFrame" src="map/index.html?v=gm-v225-20270101" title="Local map whiteboard" loading="lazy"></iframe>
         </div>
       </section>
       <section class="sessions-panel" id="sessionsPanel" hidden aria-labelledby="sessionsTitle">
@@ -254,7 +254,8 @@
             <p>In LAN mode, each character, monster, and note tab also shows a compact visibility icon (<span class="help-vis-icon" data-visibility-state="shared" aria-hidden="true"><svg viewBox="0 0 16 16"><use href="#gm-icon-vis-shared"/></svg></span> shared, <span class="help-vis-icon" data-visibility-state="hidden" aria-hidden="true"><svg viewBox="0 0 16 16"><use href="#gm-icon-vis-lock"/></svg></span> private or GM-only hidden, <span class="help-vis-icon" data-visibility-state="partial" aria-hidden="true"><svg viewBox="0 0 16 16"><use href="#gm-icon-vis-people"/></svg></span> partially shared or GM + you only), keeping plain circles reserved for online presence. Full labeled badges appear in the sticky document header, document browser, search results, and editor.</p>
             <p>Renaming a note automatically updates references and links across notes, maps, clues, and table tools (Initiative combatants and Adventure Deck players). The Current pane’s create buttons open a focused folder chooser. In <strong>Data Documents</strong>, folder rows are indented; use the arrows to expand or collapse them and select a destination. <strong>＋ New Folder</strong> adds a subfolder there, and <strong>Move to…</strong> moves a file to a chosen folder. File and folder deletion asks for confirmation, and nested notes remain searchable.</p>
             <p>To modify <code>rules.md</code>, click the pencil icon (<span class="help-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#gm-icon-pencil"/></svg></span>) inside the <strong>Rules</strong> tab—it opens the same edit/save Markdown editor used by other notes. <strong>Settings</strong> → <strong>Data Management</strong> manages the data folder, browses documents, and opens the Reference Index. Markdown headings, lists, tables, checkboxes, and PDF links render in the sidebar. In a connected writable folder, edits can be saved to the active file.</p>
-            <p>In the editor, <strong>Link note</strong> opens a picker for characters, monsters, and notes, then inserts a link that opens the chosen document in Current. Its Markdown format is <code>[[note:characters/hero.md|Hero]]</code>. <strong>Insert map</strong> lists saved maps and inserts a link at the cursor; selecting that link opens the map in the Map workspace and loads it if needed. Save maps in <code>maps/</code> first. <strong>Insert image</strong> opens the image gallery (copying imported images into <code>images/</code> in your connected data folder) with <strong>Insert HTML</strong> and <strong>Insert Markdown</strong> (including measured width, e.g. <code>{width=240}</code>) plus matching <strong>Copy HTML</strong> and <strong>Copy Markdown</strong> buttons. Identical image content is reused; a same-name image with different content gets a numbered filename. These actions require a writable local data folder. Pressing Return inside a Markdown bullet or numbered list automatically continues the list style (and increments numbers) on the next line.</p>
+            <p>In the editor, notes (<code>notes/</code> or <code>type: note</code>) open for <strong>inline editing</strong> directly inside the Current sidebar with the compact floating nav bar pinned above, a single-row toolbar (<strong>✓</strong> Done, <strong>[[</strong> Quick Link, formatting controls including the task list checkbox <strong>☑</strong>, <strong>↗</strong> pop-out to the full modal editor, and a <strong>Saving… / Saved</strong> pill), and automatic debounced autosave (~1.8 s after pausing). Characters and monsters still open in the full modal editor, where <strong>Save</strong> turns orange when there are unsaved changes.</p>
+            <p>In both the inline and full modal editors, type <strong>[[</strong> (or click the <strong>[[</strong> button) to open the <strong>Quick Link Picker</strong> for rulebook pages (including direct jumps like <code>swade 42</code>), notes/characters/monsters (<code>[[note:characters/hero.md|Hero]]</code>), and Clues &amp; NPCs entries. When a rulebook is open, <strong>Current</strong> appears at the top—linking straight to any text selected in the open PDF (using <code>?highlight=</code>) or to the current page as a whole. <strong>Insert map</strong> lists saved maps and inserts a link at the cursor; selecting that link opens the map in the Map workspace and loads it if needed. Save maps in <code>maps/</code> first. <strong>Insert image</strong> opens the image gallery (copying imported images into <code>images/</code> in your connected data folder) with <strong>Insert HTML</strong> and <strong>Insert Markdown</strong> (including measured width, e.g. <code>{width=240}</code>) plus matching <strong>Copy HTML</strong> and <strong>Copy Markdown</strong> buttons. Identical image content is reused; a same-name image with different content gets a numbered filename. These actions require a writable local data folder. Pressing Return inside a Markdown bullet or numbered list automatically continues the list style (and increments numbers) on the next line.</p>
           </section>
 
           <section id="help-tools" class="gm-help-section">
@@ -273,7 +274,7 @@
               <li id="help-tool-adventure-deck"><strong>Adventure Deck:</strong> deal and track Adventure Cards for active characters (45 <code>SWADE Core</code> cards by default, customizable via <strong>Manage cards</strong>). Expand the <strong>Rules</strong> section (available in both GM and LAN player views) for quick reference. Use <strong>Trade</strong> on any active card to move it to another character, or <strong>Give</strong> on any entry in the discard pile to return it to an active character. Adventure Deck state is shared between static and LAN modes in <code>data/system/tools/lan-active.json</code> and updates immediately on both the Adventure Deck tab and linked character notes in GM and player views.</li>
               <li id="help-tool-chase"><strong>Chase:</strong> deal cards, move participant tokens with arrows or drag and drop, and refer to maneuver choices and complications. Club cards highlight the relevant complication. In LAN mode, players can drag tokens along the track (dealing cards and editing participants remain GM-only).</li>
               <li id="help-tool-dramatic-task"><strong>Dramatic Task:</strong> add participants, deal a card each round, track task tokens and rounds, and toggle <strong>⧉ Display</strong> to share the task on the Player Display. The tool shows a complication when a participant draws a Club.</li>
-              <li id="help-tool-clues"><strong>Clues &amp; NPCs:</strong> track clues, NPCs, locations, and the links between them in saved sets under <code>data/clues/</code> (hidden from Data Documents). Switch between <strong>List</strong> and <strong>Network</strong> views, toggle <strong>Sort: Type / Sort: A–Z</strong>, filter by <strong>Unlinked</strong> to spot orphan entries, and use the visibility dropdown (<strong>GM view (All)</strong>, <strong>Player-safe</strong>, <strong>GM secret</strong>). Connections support relationship presets with custom directions (<code>→</code> one-way, <code>↔</code> mutual, <code>—</code> undirected) and colors, with full preset editing under <strong>Settings → Clues → Relationship types</strong> (alongside custom status dropdown options). Use <strong>Save &amp; add another</strong> (or <code>Ctrl/⌘+Shift+Enter</code>) when adding multiple entries quickly. In Network mode, drag nodes to arrange them, pan/zoom the canvas, and inspect details in the side panel (with a divider separating the header and actions from details)—your node positions and view are saved between sessions. Inside a node’s inspector, toggle <strong>Focus (1-hop)</strong> to dim nodes and links more than one step away (available in both GM and LAN player views). Use <strong>Reset layout</strong> to run a fresh auto-layout and <strong>Undo reset</strong> to revert if needed. Solid outlines and lines are <strong>player-safe</strong>, while dashed outlines and lines are <strong>GM secret</strong>. In LAN mode, players only receive player-safe entries and links (enforced server-side), and updates sync immediately to linked character note strips. Opening an edit form expands to full height and scrolls cleanly inside the panel.</li>
+              <li id="help-tool-clues"><strong>Clues &amp; NPCs:</strong> track clues, NPCs, locations, and the links between them in saved sets under <code>data/clues/</code> (hidden from Data Documents). Switch between <strong>List</strong> and <strong>Network</strong> views, toggle <strong>Sort: Type / Sort: A–Z</strong> (List view only; hidden in Network view), filter by <strong>Unlinked</strong> to spot orphan entries (in Network view this shows only unlinked nodes with edges hidden), and use the visibility dropdown (<strong>GM view (All)</strong>, <strong>Player-safe</strong>, <strong>GM secret</strong>). Connections support relationship presets with custom directions (<code>→</code> one-way, <code>↔</code> mutual, <code>—</code> undirected) and colors, with full preset editing under <strong>Settings → Clues → Relationship types</strong> (alongside custom status dropdown options). Use <strong>Save &amp; add another</strong> (or <code>Ctrl/⌘+Shift+Enter</code>) when adding multiple entries quickly. In Network mode, drag nodes to arrange them, pan/zoom the canvas, and inspect details in the side panel (with a divider separating the header and actions from details)—your node positions and view are saved between sessions. Inside a node’s inspector, toggle <strong>Focus (1-hop)</strong> to dim nodes and links more than one step away (available in both GM and LAN player views). Use <strong>Reset layout</strong> to run a fresh auto-layout and <strong>Undo reset</strong> to revert if needed. Solid outlines and lines are <strong>player-safe</strong>, while dashed outlines and lines are <strong>GM secret</strong>. In LAN mode, players only receive player-safe entries and links (enforced server-side), and updates sync immediately to linked character note strips. Opening an edit form expands to full height and scrolls cleanly inside the panel.</li>
               <li id="help-tool-external-links"><strong>External Links:</strong> keep a reusable list of web tools and references. Add a name, URL, and brief description; select a link to open it in a new window. Use <strong>Edit</strong> or <strong>Delete</strong> to manage entries, and reorder them by dragging the handle or using the up/down buttons.</li>
               <li id="help-tool-chat"><strong>Chat (LAN mode):</strong> send a message to everyone, the GM, or one player. Use <strong>Insert link</strong> to add a link to a character, monster, note, or a page in a rulebook; selecting the link opens that document or PDF page. Messages show the sender and time, support emoji, and stay in the session history until the GM clears them.</li>
             </ul>
@@ -429,26 +430,26 @@
   </dialog>
 
   <script src="js/utils.js"></script>
-  <script src="data/config.js?v=gm-v224-20270101"></script>
+  <script src="data/config.js?v=gm-v225-20270101"></script>
   <script src="libs/codemirror/lib/codemirror.js"></script>
   <script src="libs/codemirror/mode/markdown/markdown.js"></script>
   <script src="libs/easymde/easymde.min.js"></script>
-  <script src="js/sidebar.js?v=gm-v224-20270101"></script>
-  <script src="js/storage.js?v=gm-v224-20270101"></script>
-  <script src="js/popup.js?v=gm-v224-20270101"></script>
-  <script src="js/bookmarks.js?v=gm-v224-20270101"></script>
+  <script src="js/sidebar.js?v=gm-v225-20270101"></script>
+  <script src="js/storage.js?v=gm-v225-20270101"></script>
+  <script src="js/popup.js?v=gm-v225-20270101"></script>
+  <script src="js/bookmarks.js?v=gm-v225-20270101"></script>
   <script src="js/notes.js"></script>
-  <script src="js/capture.js?v=gm-v224-20270101"></script>
-  <script src="js/search.js?v=gm-v224-20270101"></script>
-  <script src="js/rule-preview.js?v=gm-v224-20270101"></script>
-  <script src="js/help.js?v=gm-v224-20270101"></script>
-  <script src="js/dice-pills.js?v=gm-v224-20270101"></script>
-  <script src="js/theme-colors.js?v=gm-v224-20270101"></script>
-  <script src="js/settings.js?v=gm-v224-20270101"></script>
-  <script src="js/pdfviewer.js?v=gm-v224-20270101"></script>
-  <script src="js/ui.js?v=gm-v224-20270101"></script>
-  <script src="js/lan-client.js?v=gm-v224-20270101"></script>
-  <script src="js/app.js?v=gm-v224-20270101"></script>
-  <script src="js/sessions.js?v=gm-v224-20270101"></script>
+  <script src="js/capture.js?v=gm-v225-20270101"></script>
+  <script src="js/search.js?v=gm-v225-20270101"></script>
+  <script src="js/rule-preview.js?v=gm-v225-20270101"></script>
+  <script src="js/help.js?v=gm-v225-20270101"></script>
+  <script src="js/dice-pills.js?v=gm-v225-20270101"></script>
+  <script src="js/theme-colors.js?v=gm-v225-20270101"></script>
+  <script src="js/settings.js?v=gm-v225-20270101"></script>
+  <script src="js/pdfviewer.js?v=gm-v225-20270101"></script>
+  <script src="js/ui.js?v=gm-v225-20270101"></script>
+  <script src="js/lan-client.js?v=gm-v225-20270101"></script>
+  <script src="js/app.js?v=gm-v225-20270101"></script>
+  <script src="js/sessions.js?v=gm-v225-20270101"></script>
 </body>
 </html>

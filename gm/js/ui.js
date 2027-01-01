@@ -3655,6 +3655,9 @@
     if (isInlineNoteEditing) {
       const stickyHeader = renderCurrentDocumentStickyHeader(activeDocument);
       panelBody.appendChild(stickyHeader);
+      // Cancel the scroll observer so the compact floating nav bar stays pinned during inline
+      // editing. renderWorkspaceTabs() builds a fresh element each render, so hiding it here
+      // resets automatically when returning to reading mode.
       currentDocumentStickyCleanup?.();
       documentTabs.hidden = true;
       stickyHeader.hidden = false;
@@ -4645,15 +4648,20 @@
       });
     };
 
-    const selectedText = replaceTrigger
-      ? ''
-      : (cm && typeof cm.getSelection === 'function'
-          ? String(cm.getSelection() || '').trim()
-          : (textarea && Number.isFinite(textarea.selectionStart) && Number.isFinite(textarea.selectionEnd) && textarea.selectionEnd > textarea.selectionStart
-              ? String(textarea.value.slice(textarea.selectionStart, textarea.selectionEnd) || '').trim()
-              : ''));
+    // When opened via the typed `[[` trigger, ignore editor selection (the cursor is right after `[[`).
+    let selectedText = '';
+    if (!replaceTrigger) {
+      if (cm && typeof cm.getSelection === 'function') {
+        selectedText = String(cm.getSelection() || '').trim();
+      } else if (textarea && Number.isFinite(textarea.selectionStart) && Number.isFinite(textarea.selectionEnd) && textarea.selectionEnd > textarea.selectionStart) {
+        selectedText = String(textarea.value.slice(textarea.selectionStart, textarea.selectionEnd) || '').trim();
+      }
+    }
 
     const buildCurrentRulebookItems = (rawQuery) => {
+      // Reuse capture.js so we pick up both live PDF iframe selections and the cached
+      // snapshot from before focus moved into the note editor. Intentionally avoid falling
+      // back to the first configured book so "Current" only appears when one is open.
       const pdfCtx = window.GM.capture?.getSelectionContext?.() || null;
       const activeBookTab = pdfCtx?.tab || window.GM.pdfviewer?.getActiveTab?.() || getState().activeTab || '';
       const activeBook = activeBookTab ? getBooks()[activeBookTab] : null;
@@ -4699,28 +4707,28 @@
       return out;
     };
 
+    const applyItems = (nextItems) => {
+      items = nextItems;
+      activeIdx = items.length ? 0 : -1;
+      renderList();
+    };
+
     const runQuery = async () => {
       const seq = ++searchSeq;
       const q = input.value;
       const currentItems = buildCurrentRulebookItems(q);
       if (typeof window.GM.search?.searchLinkCatalog !== 'function') {
-        items = currentItems;
-        activeIdx = items.length ? 0 : -1;
-        renderList();
+        applyItems(currentItems);
         return;
       }
       try {
         const nextItems = await window.GM.search.searchLinkCatalog(q, { limitPerGroup: 6 });
         if (closed || seq !== searchSeq) return;
         const catalogItems = Array.isArray(nextItems) ? nextItems : [];
-        items = [...currentItems, ...catalogItems];
-        activeIdx = items.length ? 0 : -1;
-        renderList();
+        applyItems([...currentItems, ...catalogItems]);
       } catch {
         if (closed || seq !== searchSeq) return;
-        items = currentItems;
-        activeIdx = items.length ? 0 : -1;
-        renderList();
+        applyItems(currentItems);
       }
     };
 
