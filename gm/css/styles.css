@@ -4029,6 +4029,21 @@ html[data-theme="light"] .gm-workspace-tab-edit {
   cursor: not-allowed !important;
 }
 
+/* On mobile, hide unusable (read-only or lock-disabled) edit/rename controls instead of graying them out
+   so document tabs and the floating header have more room for titles. */
+@media (max-width: 760px) {
+  .gm-workspace-tab-edit:disabled,
+  .gm-workspace-tab-edit.is-lock-disabled,
+  .gm-workspace-tab-rename:disabled,
+  .gm-workspace-tab-rename.is-lock-disabled,
+  .gm-current-document-sticky-action.gm-workspace-tab-edit:disabled,
+  .gm-current-document-sticky-action.gm-workspace-tab-edit.is-lock-disabled,
+  .gm-current-document-sticky-action.gm-workspace-tab-rename:disabled,
+  .gm-current-document-sticky-action.gm-workspace-tab-rename.is-lock-disabled {
+    display: none !important;
+  }
+}
+
 /* Sidebar Data popup: consistent three-section layout. */
 .sidebar-data-panel {
   display: flex;

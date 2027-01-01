@@ -1184,7 +1184,7 @@
 
     const rename = document.createElement('button');
     rename.type = 'button';
-    rename.className = 'gm-current-document-sticky-action';
+    rename.className = 'gm-current-document-sticky-action gm-workspace-tab-rename';
     rename.textContent = 'Aa';
     rename.title = `Rename ${name.textContent}`;
     rename.setAttribute('aria-label', `Rename ${name.textContent}`);
