@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#17191d">
   <title>Map · GM</title>
   <script>try{const theme=new URLSearchParams(location.search).get('theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme;}catch{}</script>
-  <link rel="stylesheet" href="../css/theme.css?v=gm-v226-20270101">
-  <link rel="stylesheet" href="map.css?v=gm-v226-20270101">
+  <link rel="stylesheet" href="../css/theme.css?v=gm-v227-20270101">
+  <link rel="stylesheet" href="map.css?v=gm-v227-20270101">
 </head>
 <body>
   <main class="map-app">
@@ -54,6 +54,7 @@
               <div class="map-setup-grid">
                 <button class="tool-button" id="chooseBackgroundButton" type="button" title="Choose or import a map background image">▧ <span>Background</span></button>
                 <button class="tool-button" id="shiftBackground" data-mode="shift-bg" type="button" aria-pressed="false" title="Use arrow keys to shift the background image to align with the grid (hold Shift for 10 px steps)">✥ <span>Shift bg</span></button>
+                <button class="tool-button" id="rotateBackground" type="button" title="Rotate the background image 90° clockwise">↻ <span>Rotate 90°</span></button>
                 <button class="tool-button" id="clearBackground" type="button" title="Remove the map image">Clear image</button>
                 <label class="map-color" title="Map background color"><span>Bg</span><input id="backgroundColor" type="color" value="#ffffff" aria-label="Map background color"></label>
                 <button class="tool-button" id="calibrateScale" type="button" title="Click the left and right ends of a one-inch square; the grid stays horizontal">⌖ <span>Set 1 inch</span></button>
@@ -447,7 +448,7 @@
       </footer>
     </form>
   </dialog>
-  <script src="../js/theme-colors.js?v=gm-v226-20270101"></script>
-  <script src="map.js?v=gm-v226-20270101"></script>
+  <script src="../js/theme-colors.js?v=gm-v227-20270101"></script>
+  <script src="map.js?v=gm-v227-20270101"></script>
 </body>
 </html>

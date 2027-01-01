@@ -33,7 +33,10 @@
       volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.35,
     };
   }
-  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', backgroundOffsetX: 0, backgroundOffsetY: 0, sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, movementTrailEnabled: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
+  function normalizeBackgroundRotation(deg) {
+    return ((Math.round((Number(deg) || 0) / 90) * 90) % 360 + 360) % 360;
+  }
+  const initial = { background: '', backgroundAssetPath: '', backgroundColor: '#ffffff', backgroundOffsetX: 0, backgroundOffsetY: 0, backgroundRotation: 0, sceneName: '', scenePath: '', savedFileHash: '', markers: [], strokes: [], fogStrokes: [], scale: { pixelsPerInch: 60, yardsPerSquare: 2 }, grid: { spacing: 60, originX: 0, originY: 0, angle: 0 }, gridVisible: true, movementTrailEnabled: true, objectIcons: copyDefaultObjectIcons(), atmosphere: defaultAtmosphere(), zoom: 0.7 };
   function normalizeSceneState(raw, overrides = {}) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const grid = { ...initial.grid, ...(src.grid || {}), angle: 0 };
@@ -46,6 +49,7 @@
       backgroundColor: normalizeTokenColor(overrides.backgroundColor ?? src.backgroundColor, '#ffffff'),
       backgroundOffsetX: Number(overrides.backgroundOffsetX ?? src.backgroundOffsetX) || 0,
       backgroundOffsetY: Number(overrides.backgroundOffsetY ?? src.backgroundOffsetY) || 0,
+      backgroundRotation: normalizeBackgroundRotation(overrides.backgroundRotation ?? src.backgroundRotation),
       sceneName: String(overrides.sceneName ?? src.sceneName ?? '').trim(),
       scenePath: String(overrides.scenePath ?? src.scenePath ?? '').trim(),
       savedFileHash: String(overrides.savedFileHash ?? src.savedFileHash ?? '').trim(),
@@ -1617,11 +1621,25 @@
     if (!scene.background) return;
     const image = imgFor(scene.background);
     if (!image?.complete || !image.naturalWidth) return;
-    const ratio = Math.min(W / image.naturalWidth, H / image.naturalHeight);
-    const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
+    const rotation = normalizeBackgroundRotation(scene.backgroundRotation);
+    const swapped = rotation === 90 || rotation === 270;
+    const effW = swapped ? image.naturalHeight : image.naturalWidth;
+    const effH = swapped ? image.naturalWidth : image.naturalHeight;
+    const ratio = Math.min(W / effW, H / effH);
+    const drawW = image.naturalWidth * ratio, drawH = image.naturalHeight * ratio;
     const offsetX = Number(scene.backgroundOffsetX) || 0;
     const offsetY = Number(scene.backgroundOffsetY) || 0;
-    ctx.drawImage(image, (W - width) / 2 + offsetX, (H - height) / 2 + offsetY, width, height);
+    const cx = W / 2 + offsetX;
+    const cy = H / 2 + offsetY;
+    if (rotation) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation * Math.PI / 180);
+      ctx.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(image, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+    }
   }
   function drawGrid() {
     if (!scene.gridVisible) return;
@@ -2540,7 +2558,17 @@
     });
   }
 
-  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
+  $('rotateBackground')?.addEventListener('click', () => {
+    if (!scene.background) {
+      status('Add a background image first before rotating it.');
+      return;
+    }
+    scene.backgroundRotation = normalizeBackgroundRotation((Number(scene.backgroundRotation) || 0) + 90);
+    render();
+    saveSoon();
+    status(`Background rotated to ${scene.backgroundRotation}°.`);
+  });
+  $('clearBackground').addEventListener('click', () => { if (!scene.background) return; scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; scene.backgroundRotation = 0; updateEmptyHint(); render(); saveSoon(); status('Background image removed. Your markers and sketch remain.'); });
   $('backgroundColor')?.addEventListener('input', (event) => { scene.backgroundColor = normalizeTokenColor(event.target.value, '#ffffff'); render(); saveSoon(); });
   $('undoButton').addEventListener('click', undoScene);
   $('redoButton').addEventListener('click', redoScene);
@@ -2559,7 +2587,7 @@
     scene.fogStrokes = []; currentFogStroke = null; updateEmptyHint(); render(); saveImmediately();
   });
   function resetToBlankMap(message = 'Map cleared. The white one-inch grid is ready.') {
-    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
+    scene.background = ''; scene.backgroundAssetPath = ''; scene.backgroundColor = '#ffffff'; scene.backgroundOffsetX = 0; scene.backgroundOffsetY = 0; scene.backgroundRotation = 0; scene.sceneName = ''; scene.scenePath = ''; scene.savedFileHash = ''; scene.markers = []; scene.strokes = []; scene.fogStrokes = []; scene.objectIcons = copyDefaultObjectIcons(); scene.atmosphere = defaultAtmosphere(); scene.scale = { ...initial.scale }; scene.grid = { ...initial.grid }; scene.gridVisible = true;
     stopAmbientBed(); ambientPlaying = false;
     selectedId = null; currentStroke = null; currentFogStroke = null; rulerMeasure = null; pendingPin = null; $('gridVisible').checked = true; syncSceneUI(); render(); renderObjectPalette(); renderManagedObjectList(); updateEmptyHint(); updateDeleteButton(); updateScale(); saveImmediately(); status(message);
   }

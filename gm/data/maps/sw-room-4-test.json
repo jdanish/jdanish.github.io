@@ -1,0 +1,65 @@
+{
+  "format": "gm-map-scene",
+  "version": 1,
+  "name": "SW Room 4 Test",
+  "savedAt": "2027-01-01T20:39:08.110Z",
+  "scene": {
+    "background": "images/map-backgrounds/sw_room4.png",
+    "backgroundAssetPath": "images/map-backgrounds/sw_room4.png",
+    "backgroundColor": "#ffffff",
+    "backgroundOffsetX": -17,
+    "backgroundOffsetY": 3,
+    "backgroundRotation": 270,
+    "sceneName": "SW Room 4 Test",
+    "scenePath": "maps/sw-room-4-test.json",
+    "savedFileHash": "e90a5696",
+    "markers": [],
+    "strokes": [],
+    "fogStrokes": [],
+    "scale": {
+      "pixelsPerInch": 62.51953125000003,
+      "yardsPerSquare": 2
+    },
+    "grid": {
+      "spacing": 62.51953125000003,
+      "originX": 246.46763392857142,
+      "originY": 188.85044642857142,
+      "angle": 0
+    },
+    "gridVisible": false,
+    "movementTrailEnabled": false,
+    "objectIcons": [
+      {
+        "icon": "🌲",
+        "name": "Tree"
+      },
+      {
+        "icon": "🚪",
+        "name": "Door"
+      },
+      {
+        "icon": "🏠",
+        "name": "Building"
+      },
+      {
+        "icon": "🔥",
+        "name": "Fire"
+      },
+      {
+        "icon": "⚔️",
+        "name": "Swords"
+      },
+      {
+        "icon": "☠️",
+        "name": "Hazard"
+      }
+    ],
+    "atmosphere": {
+      "particles": "none",
+      "mood": "none",
+      "audio": "none",
+      "volume": 0.35
+    },
+    "zoom": 1.0002641447327023
+  }
+}

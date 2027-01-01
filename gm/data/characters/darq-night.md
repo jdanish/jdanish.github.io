@@ -7,7 +7,7 @@ statuses: []
 
 **Setting**: [[note:notes/starbreaker.md|Starbreaker]] \
 **Adventure**: [[note:notes/red-death.md|Red Death]] \ 
-**Aliases**: [[note:notes/red-death.md#Mine|Red Death — Mine]]
+**Aliases**: [[note:notes/red-death.md#My Aliases|Red Death — My Aliases]]
 
 # Darq Night
 
