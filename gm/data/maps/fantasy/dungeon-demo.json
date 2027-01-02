@@ -2,21 +2,22 @@
   "format": "gm-map-scene",
   "version": 1,
   "name": "Dungeon Demo",
-  "savedAt": "2026-12-31T17:36:05.531Z",
+  "savedAt": "2027-01-02T01:56:50.956Z",
   "scene": {
     "background": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundAssetPath": "images/map-backgrounds/dungeon-test-background.webp",
     "backgroundColor": "#ffffff",
     "backgroundOffsetX": 0,
     "backgroundOffsetY": 0,
+    "backgroundRotation": 0,
     "sceneName": "Dungeon Demo",
     "scenePath": "maps/fantasy/dungeon-demo.json",
-    "savedFileHash": "ca9eed0d",
+    "savedFileHash": "8782a7f9",
     "markers": [
       {
         "id": "197652fa-74d3-4f24-93bc-f23e45c4b562",
-        "x": 101.89760367848616,
-        "y": 125.39095141458756,
+        "x": 117.8353504539534,
+        "y": 73.08802759961117,
         "size": 39.553571428571445,
         "kind": "pin",
         "name": "Red Death Notes",
@@ -26,8 +27,8 @@
       },
       {
         "id": "a0303f4d-6f68-42cd-8947-a07c4e26de3a",
-        "x": 404.4437997080894,
-        "y": 193.13939626158776,
+        "x": 479.6787299528905,
+        "y": 63.871633246563974,
         "size": 39.553571428571445,
         "kind": "token",
         "tokenKind": "person",
@@ -55,8 +56,8 @@
       },
       {
         "id": "b76b8f40-cb1e-43f9-8e33-78032025432c",
-        "x": 239.32198660714283,
-        "y": 148.47377232142856,
+        "x": 279.88002819703496,
+        "y": 159.1167747102308,
         "size": 39.553571428571445,
         "kind": "token",
         "tokenKind": "person",
@@ -81,7 +82,7 @@
       "angle": 0
     },
     "gridVisible": true,
-    "movementTrailEnabled": false,
+    "movementTrailEnabled": true,
     "objectIcons": [
       {
         "icon": "🌲",
@@ -114,6 +115,18 @@
       "audio": "none",
       "volume": 0.35
     },
-    "zoom": 2
+    "zoom": 0.9422131951272043,
+    "lastTrail": {
+      "id": "trail-1798855004304-wv2xj",
+      "start": {
+        "x": 400.7658581445199,
+        "y": 143.5016650314533
+      },
+      "end": {
+        "x": 479.6787299528905,
+        "y": 63.871633246563974
+      },
+      "expiresAt": 1798855009312
+    }
   }
 }

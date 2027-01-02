@@ -66,9 +66,14 @@
     };
   }
   let scene = normalizeSceneState(initial), mode = 'select', selectedId = null, currentStroke = null;
+  let selectedIds = new Set(); // non-empty when multiple tokens are marquee-selected
+  let marqueeSelectDraft = null; // { start: { x, y }, end: { x, y } }
   let currentFogStroke = null;
   let fogRectDraft = null;
   let fogPolyDraft = null;
+  function isMarkerSelected(markerId) {
+    return selectedId === markerId || selectedIds.has(markerId);
+  }
   let movementTrail = null;
   let movementTrailTimer = 0;
   const seenRemoteTrailIds = new Set();
@@ -1743,7 +1748,7 @@
   function drawToken(marker) {
     const size = marker.size || scene.grid.spacing, x = marker.x, y = marker.y;
     const tokenColor = marker.color || '#497fb9';
-    const isSelected = selectedId === marker.id;
+    const isSelected = isMarkerSelected(marker.id);
     const image = marker.image ? imgFor(marker.image) : null;
     const hasPortrait = Boolean(image?.complete && image.naturalWidth);
     const outerWidth = isSelected ? 4 : hasPortrait ? 3.5 : 2;
@@ -1965,7 +1970,7 @@
       else if (marker.kind === 'pin') drawPin(marker);
       else drawObject(marker);
       if (showGmHidden) { ctx.restore(); drawHiddenBadge(marker); }
-      if (selectedId === marker.id && marker.kind !== 'template') drawResizeHandle(marker);
+      if (selectedIds.size <= 1 && selectedId === marker.id && marker.kind !== 'template') drawResizeHandle(marker);
     });
   }
   function drawResizeHandle(marker) {
@@ -1978,8 +1983,22 @@
     }
     ctx.restore();
   }
+  function drawMarqueeSelect() {
+    if (!marqueeSelectDraft) return;
+    const { start, end } = marqueeSelectDraft;
+    const x = Math.min(start.x, end.x), y = Math.min(start.y, end.y);
+    const w = Math.abs(end.x - start.x), h = Math.abs(end.y - start.y);
+    ctx.save();
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.14)';
+    ctx.strokeStyle = window.GMThemeColors?.readVar('--accent-solid', '#60a5fa') || '#60a5fa';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
   function render() {
-    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawMovementTrail(); drawRuler();
+    ctx.clearRect(0, 0, W, H); drawBackground(); drawGrid(); drawStrokes(); drawMarkers(); drawFog(); drawMapPings(); drawMovementTrail(); drawRuler(); drawMarqueeSelect();
     if (calibration?.points?.length === 1) { const point = calibration.points[0]; ctx.save(); ctx.fillStyle = '#ffedac'; ctx.beginPath(); ctx.arc(point.x, point.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   }
   function drawMapPings() {
@@ -2296,7 +2315,7 @@
       }
       render(); event.preventDefault(); return;
     }
-    const selected = scene.markers.find((item) => item.id === selectedId);
+    const selected = selectedIds.size <= 1 ? scene.markers.find((item) => item.id === selectedId) : null;
     if (selected && selected.kind !== 'template' && hostGM()?.lan?.me?.role !== 'player') {
       const { w, h } = markerDimensions(selected);
       const isStretchable = selected.kind === 'shape' || selected.kind === 'object';
@@ -2314,7 +2333,23 @@
         event.preventDefault(); return;
       }
     }
-    const marker = nearestMarker(point, Boolean(hostGM()?.lan?.me && hostGM()?.lan?.me.role === 'player'));
+    const isPlayer = Boolean(hostGM()?.lan?.me && hostGM()?.lan?.me.role === 'player');
+    const marker = nearestMarker(point, isPlayer);
+    if (marker && selectedIds.size > 1 && selectedIds.has(marker.id)) {
+      // Group drag: keep multi-selection intact and suppress the movement trail to avoid visual clutter.
+      clearMovementTrail(true);
+      const groupMarkers = scene.markers.filter((m) => selectedIds.has(m.id));
+      pointer = {
+        kind: 'marker-group',
+        markers: groupMarkers,
+        startX: point.x,
+        startY: point.y,
+        origins: groupMarkers.map((m) => ({ x: m.x, y: m.y })),
+        didMove: false,
+      };
+      render(); updateDeleteButton(); return;
+    }
+    selectedIds.clear();
     selectedId = marker?.id || null;
     updateSelectedColorControl();
     if (marker) {
@@ -2336,6 +2371,9 @@
           openMarkerEditor(targetMarker);
         }, 550);
       }
+    } else if (mode === 'select') {
+      marqueeSelectDraft = { start: point, end: point };
+      pointer = { kind: 'marquee-select', isPlayer };
     }
     render(); updateDeleteButton();
   });
@@ -2354,7 +2392,18 @@
     if (!pointer && !currentStroke && !currentFogStroke) return;
     const point = canvasPoint(event);
     if (pointer?.kind === 'fog-rect' && fogRectDraft) { fogRectDraft.end = point; render(); return; }
+    if (pointer?.kind === 'marquee-select' && marqueeSelectDraft) { marqueeSelectDraft.end = point; render(); return; }
     if (pointer?.kind === 'pan') { workspace.scrollLeft = pointer.left - (event.clientX - pointer.x); workspace.scrollTop = pointer.top - (event.clientY - pointer.y); }
+    else if (pointer?.kind === 'marker-group') {
+      const dx = point.x - pointer.startX;
+      const dy = point.y - pointer.startY;
+      if (Math.hypot(dx, dy) > 6) pointer.didMove = true;
+      pointer.markers.forEach((m, i) => {
+        m.x = pointer.origins[i].x + dx;
+        m.y = pointer.origins[i].y + dy;
+      });
+      render();
+    }
     else if (pointer?.kind === 'marker') {
       if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 6) {
         pointer.didMove = true;
@@ -2419,6 +2468,34 @@
       }
       render();
     }
+    if (pointer?.kind === 'marquee-select' && marqueeSelectDraft) {
+      const { start, end } = marqueeSelectDraft;
+      const minX = Math.min(start.x, end.x), maxX = Math.max(start.x, end.x);
+      const minY = Math.min(start.y, end.y), maxY = Math.max(start.y, end.y);
+      const isPlayer = Boolean(pointer.isPlayer);
+      marqueeSelectDraft = null;
+      if (maxX - minX >= 6 || maxY - minY >= 6) {
+        const matches = scene.markers.filter((m) =>
+          m.kind === 'token'
+          && (!isPlayer || !m.hidden)
+          && m.x >= minX && m.x <= maxX
+          && m.y >= minY && m.y <= maxY
+        );
+        if (matches.length === 1) {
+          selectedId = matches[0].id;
+          selectedIds.clear();
+        } else if (matches.length > 1) {
+          selectedId = null;
+          selectedIds = new Set(matches.map((m) => m.id));
+          status(`Selected ${matches.length} characters. Drag any selected character to move the group.`);
+        }
+      }
+      pointer = null;
+      updateSelectedColorControl();
+      updateDeleteButton();
+      render();
+      return;
+    }
     const completedPointer = pointer;
     if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'token' && completedPointer.didMove && movementTrail && scene.movementTrailEnabled !== false) {
       movementTrail.expiresAt = Date.now() + 4000;
@@ -2430,7 +2507,7 @@
     } else if (completedPointer?.kind === 'marker' && !completedPointer.didMove) {
       clearMovementTrail(true);
     }
-    if (completedPointer?.kind === 'marker' || completedPointer?.kind === 'resize') saveSoon();
+    if (completedPointer?.kind === 'marker' || (completedPointer?.kind === 'marker-group' && completedPointer.didMove) || completedPointer?.kind === 'resize') saveSoon();
     pointer = null;
     if (completedPointer?.kind === 'ping') releaseMapPing();
     if (completedPointer?.kind === 'marker' && completedPointer.marker.kind === 'pin' && !completedPointer.didMove && !completedPointer.longPressed && completedPointer.marker.linkPath) openPinDocument(completedPointer.marker);
@@ -2456,6 +2533,7 @@
     if (!['fog-paint', 'fog-erase'].includes(next)) currentFogStroke = null;
     if (next !== 'fog-rect') fogRectDraft = null;
     if (next !== 'fog-poly') fogPolyDraft = null;
+    if (next !== 'select') { marqueeSelectDraft = null; selectedIds.clear(); }
     mode = next; workspace.dataset.mode = next;
     document.querySelectorAll('[data-mode]').forEach((button) => { const active = button.dataset.mode === next; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
     $('addPinButton').classList.toggle('active', next === 'place-pin');
